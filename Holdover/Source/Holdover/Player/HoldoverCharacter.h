@@ -202,6 +202,7 @@ private:
 	void OnSelect1911();
 	void OnSelectFAL();
 	void OnSelectAR();
+	void OnSelectM16();
 	void OnResetRange();
 
 	// Gun and animation glue

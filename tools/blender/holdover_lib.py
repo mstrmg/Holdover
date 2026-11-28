@@ -49,13 +49,19 @@ def box(name, x0, x1, y0, y1, z0, z1, c, material=None):
     return profile(name, [(x0,z0),(x1,z0),(x1,z1),(x0,z1)], y0, y1, c, material)
 
 def lathe(name, prof, c, material=None, seg=32):
+    """profile points with r <= 0.05 mm become a single pole vertex (a fan), not a tiny ring: tiny rings capped with
+    an n-gon are degenerate and make EXACT booleans with coaxial cutters return an empty mesh"""
     bm = bmesh.new(); rings = []
     for a, r in prof:
-        rings.append([bm.verts.new((a*MM, r*math.cos(2*math.pi*i/seg)*MM, r*math.sin(2*math.pi*i/seg)*MM)) for i in range(seg)])
+        if r <= 0.05: rings.append([bm.verts.new((a*MM, 0, 0))]*seg)
+        else: rings.append([bm.verts.new((a*MM, r*math.cos(2*math.pi*i/seg)*MM, r*math.sin(2*math.pi*i/seg)*MM)) for i in range(seg)])
     for k in range(len(rings)-1):
         for i in range(seg):
             j = (i+1) % seg
-            bm.faces.new((rings[k][i], rings[k][j], rings[k+1][j], rings[k+1][i]))
+            q = []
+            for v in (rings[k][i], rings[k][j], rings[k+1][j], rings[k+1][i]):
+                if v not in q: q.append(v)
+            if len(q) >= 3: bm.faces.new(q)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     bnd = [e for e in bm.edges if e.is_boundary]
     if bnd: bmesh.ops.holes_fill(bm, edges=bnd, sides=0)
@@ -280,7 +286,39 @@ def shoot(folder, name, loc, tgt, lens=85, samples=64):
     sc.render.filepath = os.path.join(folder, "renders", name + ".png"); bpy.ops.render.render(write_still=True)
 
 # ---------------- UV + bake ----------------
-def unwrap(obs, margin=0.003):
+def kill_slivers(me, h_max=2e-5, iters=60):
+    """Collapse needle triangles left by booleans (text engravings bridge to far vertices). Flat-shaded for the bake,
+    their noisy normals came out as thin dark lines running across a part. Each needle's apex is welded onto its long
+    edge, which keeps the mesh closed. Returns how many were collapsed."""
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3], quad_method="BEAUTY", ngon_method="BEAUTY")
+    total = 0
+    for _ in range(iters):
+        bm.faces.ensure_lookup_table(); done = 0
+        for v in bm.verts: v.tag = False
+        for f in list(bm.faces):
+            if not f.is_valid or len(f.verts) != 3: continue
+            es = sorted(f.edges, key=lambda e: e.calc_length())
+            L = es[-1].calc_length()
+            if L < 1e-9: continue
+            h = 2.0 * f.calc_area() / L
+            if h >= h_max or L < 8 * h_max: continue
+            e = es[-1]; apex = [v for v in f.verts if v not in e.verts][0]
+            if apex.tag or e.verts[0].tag or e.verts[1].tag: continue
+            apex.tag = e.verts[0].tag = e.verts[1].tag = True
+            a, b = e.verts[0].co, e.verts[1].co
+            t = max(0.02, min(0.98, (apex.co - a).dot(b - a) / (b - a).length_squared))
+            ne, nv = bmesh.utils.edge_split(e, e.verts[0], t)
+            bmesh.ops.pointmerge(bm, verts=[nv, apex], merge_co=apex.co.copy())
+            done += 1
+        bmesh.ops.dissolve_degenerate(bm, dist=1e-7, edges=bm.edges)
+        total += done
+        if not done: break
+    bm.to_mesh(me); bm.free(); me.update()
+    return total
+
+def unwrap(obs, margin=0.003, angle=50):
     area = next(a for w in bpy.context.window_manager.windows for a in w.screen.areas if a.type == "VIEW_3D")
     win = next(w for w in bpy.context.window_manager.windows if area in w.screen.areas[:])
     region = next(r for r in area.regions if r.type == "WINDOW")
@@ -291,7 +329,7 @@ def unwrap(obs, margin=0.003):
     with bpy.context.temp_override(window=win, area=area, region=region, active_object=obs[0], selected_objects=obs, selected_editable_objects=obs):
         bpy.context.view_layer.objects.active = obs[0]
         bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+        bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
         bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.average_islands_scale()
         bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", rotate=True, margin_method="FRACTION", margin=margin)
         bpy.ops.object.mode_set(mode="OBJECT")

@@ -617,10 +617,40 @@ namespace
 	}
 }
 
-float UHoldoverBodyRig::GetHoldEyeRelief(bool bPistol) const
+float UHoldoverBodyRig::GetHoldEyeRelief(const UHoldoverGunData* Data)
 {
-	const FHoldPose& Hold = bPistol ? PistolHold : RifleHold;
+	if (!Data)
+	{
+		return 0.f;
+	}
+	LoadHoldPoses();
+	const FHoldPose& Hold = FindHold(Data);
 	return (bUseHoldPoses && Hold.bValid) ? Hold.EyeRelief : 0.f;
+}
+
+const UHoldoverBodyRig::FHoldPose& UHoldoverBodyRig::FindHoldConst(const UHoldoverGunData* Data) const
+{
+	// Each gun is posed on its own model (grips and handguards sit in different places); guns without their own
+	// pose use the shared one for their kind.
+	if (const FHoldPose* Own = GunHolds.Find(Data->GunId))
+	{
+		if (Own->bValid)
+		{
+			return *Own;
+		}
+	}
+	return Data->bIsPistol ? PistolHold : RifleHold;
+}
+
+const UHoldoverBodyRig::FHoldPose& UHoldoverBodyRig::FindHold(const UHoldoverGunData* Data)
+{
+	const UPoseableMeshComponent* ArmsMesh = Arms.Get();
+	if (ArmsMesh && ArmsMesh->GetSkinnedAsset() && !GunHolds.Contains(Data->GunId))
+	{
+		FHoldPose& Own = GunHolds.Add(Data->GunId);
+		LoadHoldPose(Data->GunId.ToString(), Own, false);
+	}
+	return FindHoldConst(Data);
 }
 
 void UHoldoverBodyRig::LoadHoldPoses()
@@ -634,11 +664,12 @@ void UHoldoverBodyRig::LoadHoldPoses()
 	HoldCachedFor = Asset;
 	PistolHold = FHoldPose();
 	RifleHold = FHoldPose();
+	GunHolds.Reset();
 	LoadHoldPose(TEXT("Pistol"), PistolHold);
 	LoadHoldPose(TEXT("Rifle"), RifleHold);
 }
 
-bool UHoldoverBodyRig::LoadHoldPose(const FString& Name, FHoldPose& Out) const
+bool UHoldoverBodyRig::LoadHoldPose(const FString& Name, FHoldPose& Out, bool bWarnIfMissing) const
 {
 	const UPoseableMeshComponent* ArmsMesh = Arms.Get();
 	const USkinnedAsset* Asset = ArmsMesh ? ArmsMesh->GetSkinnedAsset() : nullptr;
@@ -649,9 +680,17 @@ bool UHoldoverBodyRig::LoadHoldPose(const FString& Name, FHoldPose& Out) const
 	const FString Path = FPaths::Combine(FPaths::ProjectDir(), TEXT("Data"), TEXT("HoldPoses"), Name + TEXT(".json"));
 	FString Text;
 	TSharedPtr<FJsonObject> Root;
-	if (!FFileHelper::LoadFileToString(Text, *Path) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid())
+	if (!FFileHelper::LoadFileToString(Text, *Path))
 	{
-		UE_LOG(LogHoldover, Warning, TEXT("Hold pose %s not found or unreadable; the arms use the idle animation."), *Path);
+		if (bWarnIfMissing)
+		{
+			UE_LOG(LogHoldover, Warning, TEXT("Hold pose %s not found; the arms use the idle animation."), *Path);
+		}
+		return false;
+	}
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid())
+	{
+		UE_LOG(LogHoldover, Warning, TEXT("Hold pose %s is unreadable."), *Path);
 		return false;
 	}
 	const TSharedPtr<FJsonObject>* Bones = nullptr;
@@ -719,7 +758,7 @@ bool UHoldoverBodyRig::LoadHoldPose(const FString& Name, FHoldPose& Out) const
 bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, const AHoldoverGun* Gun, const UHoldoverGunData* Data,
 	const FTransform& CamTM)
 {
-	const FHoldPose& Hold = Data->bIsPistol ? PistolHold : RifleHold;
+	const FHoldPose& Hold = FindHold(Data);
 	if (!bUseHoldPoses || !Hold.bValid || !Gun->UsesSkeletalMesh() || Hold.Local.Num() != ArmsMesh->BoneSpaceTransforms.Num()
 		|| !RightArm.bValid || !LeftArm.bValid)
 	{

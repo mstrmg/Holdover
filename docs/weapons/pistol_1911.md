@@ -15,17 +15,17 @@ Millimetres in gun space (X forward, Y left, Z up, bore axis at Z = 0, rear of t
 |---|---|---|
 | `Root` | 0, 0, 0 | Frame, grip panels and grip screws. |
 | `Slide` | 0, 0, 0 | Slides straight back along -X, about 62 mm. Locks back on the slide stop after the last round. The barrel bushing and recoil spring plug ride on this bone. |
-| `Barrel` | 92, 0, -17 (link pin) | Rides back with the slide for about 3 mm, then the rear swings down about 2 mm on the link to unlock. |
-| `Hammer` | 5, 0, -21 | Rotates about the left-right axis: down = 0, cocked = about 55 degrees rearward. |
-| `Trigger` | 88, 0, -33 | Slides straight back along -X, about 3 mm (a 1911 trigger slides, it does not pivot). |
-| `GripSafety` | 2, 0, -18 | Rotates forward about 6 degrees when the hand squeezes the grip. Gun only fires while it is pressed. |
-| `ThumbSafety` | 12, 12, -20.3 | Left side lever. Up = safe, rotate about 20 degrees down = fire. Only goes on safe with the hammer cocked. |
-| `SlideStop` | 92, 12, -17 | Left side lever. Rotates up about 6 degrees to hold the slide open on an empty magazine; push down to release. |
-| `MagRelease` | 66, 12, -31 | Left side button. Pushes in about 2.5 mm (toward -Y) to drop the magazine. |
-| `Magazine` | 59, 0, -18 | Slides out along its own axis, raked 18 degrees (down and back). About 120 mm to clear the grip. |
-| `MagFollower` | 57, 0, -25 (child of `Magazine`) | Drops about 4.5 mm per round along the magazine axis. |
+| `Barrel` | 68, 0, -12.9 (link pin) | Rides back with the slide for about 3 mm, then the rear swings down about 2 mm on the link to unlock. |
+| `Hammer` | -2.9, 0, -17.3 | Rotates about the left-right axis: down = 0, cocked = about 55 degrees rearward. |
+| `Trigger` | 62.5, 0, -29.7 | Slides straight back along -X, about 3 mm (a 1911 trigger slides, it does not pivot). |
+| `GripSafety` | -0.5, 0, -17.3 | Rotates forward about 6 degrees when the hand squeezes the grip. Gun only fires while it is pressed. |
+| `ThumbSafety` | 3.1, 11.6, -20.1 | Left side lever. Up = safe, rotate about 20 degrees down = fire. Only goes on safe with the hammer cocked. |
+| `SlideStop` | 75.1, 11.6, -18.9 | Left side lever. Rotates up about 6 degrees to hold the slide open on an empty magazine; push down to release. |
+| `MagRelease` | 50.5, 11.6, -46.3 | Left side button. Pushes in about 2.5 mm (toward -Y) to drop the magazine. |
+| `Magazine` | 38.4, 0, -17.7 | Slides out along its own axis, raked 18 degrees (down and back). About 120 mm to clear the grip. |
+| `MagFollower` | 37.6, 0, -20.6 (child of `Magazine`) | Drops about 4.5 mm per round along the magazine axis. |
 
-Socket bones: `Muzzle` (207, 0, 0), `Chamber` (90, 0, 0), `EjectionPort` (98, -12, 5), `SightRear` (18.5, 0, 15.5, bottom of the notch), `SightFront` (187, 0, 15.8, top of the blade), `MagWell` (59, 0, -18), `GripHand` (45, 0, -56). Casings eject to the right (-Y) and up.
+Socket bones: `Muzzle` (191.1, 0, 0), `Chamber` (69.5, 0, 0), `EjectionPort` (78.5, -9, 5.3), `SightRear` (17.7, 0, 13.6, bottom of the notch), `SightFront` (179.1, 0, 13.9, top of the blade), `MagWell` (38.4, 0, -17.7), `GripHand` (16.5, 0, -80). Casings eject to the right (-Y) and up.
 
 ## Unreal import
 

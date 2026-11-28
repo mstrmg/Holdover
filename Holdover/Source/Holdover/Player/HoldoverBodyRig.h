@@ -201,8 +201,8 @@ public:
 	float ClosestToEye = 1.e6f;
 	FName ClosestToEyeBone;
 
-	/** Eye relief (cm, eye to rear sight) of the hold pose for this kind of gun, or 0 when there is no hold pose. */
-	float GetHoldEyeRelief(bool bPistol) const;
+	/** Eye relief (cm, eye to rear sight) of the hold pose for this gun, or 0 when there is no hold pose. */
+	float GetHoldEyeRelief(const class UHoldoverGunData* Data);
 
 	/** Named finger poses used by the gun timelines. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
@@ -233,7 +233,10 @@ private:
 
 	void CacheBones();
 	void LoadHoldPoses();
-	bool LoadHoldPose(const FString& Name, FHoldPose& Out) const;
+	bool LoadHoldPose(const FString& Name, FHoldPose& Out, bool bWarnIfMissing = true) const;
+	/** The gun's own hold pose (Data/HoldPoses/<GunId>.json) if it has one, else the shared Pistol or Rifle pose. */
+	const FHoldPose& FindHold(const class UHoldoverGunData* Data);
+	const FHoldPose& FindHoldConst(const class UHoldoverGunData* Data) const;
 	bool UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, const class AHoldoverGun* Gun, const class UHoldoverGunData* Data,
 		const FTransform& CamTM);
 	void PoseCopy(UPoseableMeshComponent* Mesh, bool bHideHead);
@@ -264,5 +267,6 @@ private:
 	TArray<int32> Parents;
 	FHoldPose PistolHold;
 	FHoldPose RifleHold;
+	TMap<FName, FHoldPose> GunHolds; // per gun, loaded on first use (an invalid entry means the gun has none)
 	const void* HoldCachedFor = nullptr;
 };

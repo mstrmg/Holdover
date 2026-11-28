@@ -1570,7 +1570,7 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 		EyeRelief = AimGripX - AimRot.RotateVector(GripLocal0 - Rear).X;
 	}
 	// The hand-made hold pose was posed with the gun at this distance from the eye: aim the gun there.
-	const float HoldRelief = (BodyRig && Gun->UsesSkeletalMesh()) ? BodyRig->GetHoldEyeRelief(D->bIsPistol) : 0.f;
+	const float HoldRelief = (BodyRig && Gun->UsesSkeletalMesh()) ? BodyRig->GetHoldEyeRelief(D) : 0.f;
 	if (HoldRelief > 0.f)
 	{
 		EyeRelief = HoldRelief;
@@ -1664,6 +1664,7 @@ void AHoldoverCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	EIC->BindAction(Inputs->Select1911, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelect1911);
 	EIC->BindAction(Inputs->SelectFAL, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectFAL);
 	EIC->BindAction(Inputs->SelectAR, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectAR);
+	EIC->BindAction(Inputs->SelectM16, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectM16);
 	EIC->BindAction(Inputs->ResetRange, ETriggerEvent::Started, this, &AHoldoverCharacter::OnResetRange);
 }
 
@@ -1942,4 +1943,5 @@ void AHoldoverCharacter::OnSelectRifle() { SelectGun(1); }
 void AHoldoverCharacter::OnSelect1911() { SelectGun(2); }
 void AHoldoverCharacter::OnSelectFAL() { SelectGun(3); }
 void AHoldoverCharacter::OnSelectAR() { SelectGun(4); }
+void AHoldoverCharacter::OnSelectM16() { SelectGun(5); }
 void AHoldoverCharacter::OnResetRange() { ResetLoadout(); }

@@ -15,18 +15,18 @@ Millimetres in gun space (X forward, Y left, Z up, bore axis at Z = 0, bolt face
 | Bone | Pivot (mm) | Motion |
 |---|---|---|
 | `Root` | 0, 0, 0 | Receiver, barrel, gas block, gas tube, sight bases, handguard retainer, cleaning rod, all wood, butt plate, trigger guard. |
-| `DustCover` | -90, 0, 16 | Lifts off for takedown (rear end up first). Not needed for normal shooting. |
+| `DustCover` | -6, 0, 14.2 | Lifts off for takedown (rear end up first). Not needed for normal shooting. |
 | `BoltCarrier` | 0, 0, 10 | Slides straight back along -X, about 75 mm of travel in the animations (a real AK moves about 110 mm, but on this model the carrier would come out of the back of the dust cover; fix the model to restore full travel). Includes the gas piston and the charging handle (right side). The AK has no bolt hold-open: after the last round it closes on an empty chamber. |
 | `Bolt` | -50, 0, 0 (child of `BoltCarrier`) | Rotates about the bore axis about 35 degrees to unlock in the first 8 mm of carrier travel, then rides back with the carrier. Visible through the ejection port. |
-| `Trigger` | -118, 0, -30 | Rotates rearward about the left-right axis, about 12 degrees. |
-| `Selector` | -178, -16.6, -4 | Long lever on the right side. Rotates about the left-right axis, front end down: safe (up, covers the charging handle slot), full auto (about 12 degrees), semi (about 24 degrees). In safe it blocks the charging handle's travel. |
-| `MagRelease` | -84, 0, -40 | Paddle just behind the magazine. Rotates forward about 12 degrees to release the mag. |
-| `Magazine` | -12, 0, -20 (front lug) | AK "rock in": the front lug hooks into the receiver at this pivot and the mag rotates back about 20 degrees until the rear lug clicks into the catch. Removal is the reverse, then it drops. |
-| `MagFollower` | -45, 0, -23.5 (child of `Magazine`) | Top position when empty; moves down the curved mag about 6 mm per round. |
-| `RearSightLeaf` | 88, 0, 31 | Hinged at its front end; tilts up a few degrees for range settings (cosmetic in v1). |
-| `RearSightSlider` | 65, 0, 31.7 | Slides along the leaf (cosmetic in v1). |
+| `Trigger` | -125, 0, -24 | Rotates rearward about the left-right axis, about 12 degrees. |
+| `Selector` | -154.4, -13.6, -3.2 | Long lever on the right side. Rotates about the left-right axis, front end down: safe (up, covers the charging handle slot), full auto (about 12 degrees), semi (about 24 degrees). In safe it blocks the charging handle's travel. |
+| `MagRelease` | -82.7, 0, -50 | Paddle just behind the magazine. Rotates forward about 12 degrees to release the mag. |
+| `Magazine` | -2.7, 0, -29.1 (front lug) | AK "rock in": the front lug hooks into the receiver at this pivot and the mag rotates back about 20 degrees until the rear lug clicks into the catch. Removal is the reverse, then it drops. |
+| `MagFollower` | -39, 0, -31.9 (child of `Magazine`) | Top position when empty; moves down the curved mag about 6 mm per round. |
+| `RearSightLeaf` | 65.4, 0, 41 | Hinged at its front end; tilts up a few degrees for range settings (cosmetic in v1). |
+| `RearSightSlider` | 31.5, 0, 42.6 | Slides along the leaf (cosmetic in v1). |
 
-Socket bones: `Muzzle` (447, 0, 0), `Chamber` (20, 0, 0), `EjectionPort` (-58, -16, -2), `SightRear` (29.7, 0, 37, bottom of the rear notch), `SightFront` (404, 0, 37, top of the front post), `MagWell` (-45, 0, -38), `ChargingHandle` (12, -30, 5), `GripHand` (-188, 0, -84), `SupportHand` (180, 0, -12, lower handguard), `Shoulder` (-444, 0, -112, butt plate). Sight line is 37 mm above the bore; sight radius 374 mm. Casings eject to the right (-Y) and slightly forward.
+Socket bones: `Muzzle` (429.1, 0, 0), `Chamber` (20, 0, 0), `EjectionPort` (-52, -12.6, 10), `SightRear` (16.9, 0, 47.4, bottom of the rear notch), `SightFront` (384.1, 0, 48.3, top of the front post), `MagWell` (-40, 0, -29), `ChargingHandle` (-48, -23.6, 21.5), `GripHand` (-183.6, 0, -84), `SupportHand` (130, 0, -12, lower handguard), `Shoulder` (-450.5, 0, -50.5, butt plate). Sight line is 37 mm above the bore; sight radius 374 mm. Casings eject to the right (-Y) and slightly forward.
 
 ## Unreal import
 

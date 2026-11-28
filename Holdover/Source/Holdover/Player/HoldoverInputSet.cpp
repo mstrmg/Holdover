@@ -33,6 +33,7 @@ void UHoldoverInputSet::Build()
 	Select1911 = MakeAction(TEXT("IA_Select1911"), false);
 	SelectFAL = MakeAction(TEXT("IA_SelectFAL"), false);
 	SelectAR = MakeAction(TEXT("IA_SelectAR"), false);
+	SelectM16 = MakeAction(TEXT("IA_SelectM16"), false);
 	ResetRange = MakeAction(TEXT("IA_ResetRange"), false);
 	Reload = MakeAction(TEXT("IA_Reload"), false);
 
@@ -92,5 +93,6 @@ void UHoldoverInputSet::MapCommon(UInputMappingContext* C)
 	C->MapKey(Select1911, EKeys::Three);
 	C->MapKey(SelectFAL, EKeys::Four);
 	C->MapKey(SelectAR, EKeys::Five);
+	C->MapKey(SelectM16, EKeys::Six);
 	C->MapKey(ResetRange, EKeys::BackSpace);
 }
