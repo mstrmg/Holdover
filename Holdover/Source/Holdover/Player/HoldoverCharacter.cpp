@@ -1062,7 +1062,7 @@ void AHoldoverCharacter::UpdateAnimSweep(float DeltaSeconds)
 			PC->ConsoleCommand(TEXT("quit"));
 		}
 	};
-	static const TCHAR* SlotNames[] = { TEXT("m9"), TEXT("ak"), TEXT("1911"), TEXT("fal"), TEXT("ar") };
+	static const TCHAR* SlotNames[] = { TEXT("m9"), TEXT("ak"), TEXT("1911"), TEXT("fal"), TEXT("ar"), TEXT("m16") };
 	const FString GunName = (SweepSlot >= 0 && SweepSlot < static_cast<int32>(UE_ARRAY_COUNT(SlotNames))) ? SlotNames[SweepSlot] : TEXT("gun");
 	switch (SweepPhase)
 	{
