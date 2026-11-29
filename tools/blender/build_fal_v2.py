@@ -71,7 +71,7 @@ boolean(ap, [cyl_axis("c_aph", (-256, 0, 42.0), (-242, 0, 42.0), 0.9, CUT, None,
 SR = (-249.3, 42.0)
 
 # ---------------- lower receiver ----------------
-low = slab("LowerReceiver", outl(REC.intersection(zbox(-268, 8.5, -60, Z_UL + 0.3))), -W_UR + 0.4, W_UR - 0.4, G, M_PARK, bev=0.8)
+low = slab("LowerReceiver", outl(REC.simplify(0.7, preserve_topology=True).intersection(zbox(-268, 8.5, -60, Z_UL + 0.3))), -W_UR + 0.4, W_UR - 0.4, G, M_PARK, bev=0.8)
 mwell = hb["box"]("c_mwell", -77.0, 2.5, -13.4, 13.4, -50.0, Z_UL - 2.0, CUT)
 twell = hb["box"]("c_twell", -156.0, -137.0, -4.2, 4.2, -50.0, -30.0, CUT)
 boolean(low, [mwell, twell])
@@ -195,7 +195,10 @@ sbase = slab("SwivelBase", outl(Polygon([(-474.0, -116.0), (-440.0, -103.0), (-4
 stock_parts = joinp("StockParts", [butt, swiv, sbase])
 
 # pistol grip: rounded, finely textured sides, hollow bottom
-GRP = poly("grip_s").intersection(zbox(-267.6, -160, -200, -36.5))
+# the traced outline keeps the photo's pixel steps (a jagged lip at the top front, faceted straps): straighten them
+# and round the corners again
+GRP = poly("grip_s").simplify(0.9, preserve_topology=True).buffer(-2.0, join_style=1).buffer(2.0, join_style=1)
+GRP = GRP.intersection(zbox(-267.6, -160, -200, -36.5))
 grip = slab("Grip", outl(GRP), -14.0, 14.0, G, M_POLY, bev=4.6)
 boolean(grip, [front("c_grx", superq(14.0, -200, -36.0, 3.2, 3.2, 40), -320, -150, CUT)], "INTERSECT")
 gfield = outl(GRP.intersection(zbox(-300, 0, -200, -48)).buffer(-5.5, join_style=1))
