@@ -652,7 +652,22 @@ void UHoldoverBodyRig::SolveArmTo(UPoseableMeshComponent* Mesh, const FArmBones&
 		const FQuat Step = FQuat::Slerp(FQuat::Identity, FQuat::FindBetweenNormals(PrevN, N), Alpha);
 		FVector Eased = Step.RotateVector(PrevN);
 		Eased -= U * FVector::DotProduct(Eased, U);
-		if (Eased.Normalize())
+		bool bUseEased = Eased.Normalize();
+		if (bUseEased && Camera.IsValid() && ArmEyeClearance > 0.f)
+		{
+			// Easing must not drag the arm through the eyes (the sweep caught this at the start of quick actions):
+			// if the eased elbow is in front of the eyes and the chosen one is clearer, go straight to the chosen one.
+			const FVector EyePos = Camera->GetComponentLocation();
+			auto EyeNear = [&](const FVector& Dir)
+			{
+				const FVector E = A + U * (L1 * CosA) + Dir * (L1 * SinA);
+				return FMath::Min(FMath::PointDistToSegment(EyePos, A, E) - ArmEyeRadius.X,
+					FMath::PointDistToSegment(EyePos, E, HandPos) - ArmEyeRadius.Y);
+			};
+			const float NearEased = EyeNear(Eased);
+			bUseEased = NearEased >= ArmEyeClearance || NearEased >= EyeNear(N);
+		}
+		if (bUseEased)
 		{
 			N = Eased;
 		}
