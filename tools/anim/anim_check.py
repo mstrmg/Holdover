@@ -1,5 +1,4 @@
-"""Frame-by-frame check of the gun timelines with the per-gun hold poses (cloud container, bpy module).
-Plays every gun action of one gun the way the game does (hold pose + timeline), frame by frame, and measures:
+"""Plays every gun action of one gun the way the game does (hold pose + timeline), frame by frame, and measures:
 eye clearance of arms and hands, wrist bend and forearm twist, palm inside the gun. Writes out/anim_<GUN>.json.
 Run: GUN=Pistol_M9 [ACTS=RackSlide,MagIn] [FPS=20] [SHOTS=Action@t,...] python3 anim_check.py"""
 import bpy, json, math, os, numpy as np
@@ -147,6 +146,9 @@ LIM = dict(ext=35.0, flex=35.0, uln=25.0, rad=15.0)
 def wrist_cost(s, Rh, f):
     ext, dev = D["wrist_from"](ob, s, Rh, f)
     return (max(0, ext - LIM["ext"]) ** 2 + max(0, -ext - LIM["flex"]) ** 2 + max(0, dev - LIM["uln"]) ** 2 + max(0, -dev - LIM["rad"]) ** 2), ext, dev
+EYE_CLEAR = float(os.environ.get("EYE_CLEAR", "10"))
+def seg_dist(P, A, B):
+    AB = B - A; t = max(0.0, min(1.0, (P - A).dot(AB) / max(AB.dot(AB), 1e-9))); return (A + AB * t - P).length
 def circle_pick(s, A, U, N0, ca, sa, L1, Hp, Rh):
     """elbow on its circle: closest to the pose's elbow direction that keeps the wrist inside a real hand's range,
     and never above the shoulder line toward the face"""
@@ -157,6 +159,9 @@ def circle_pick(s, A, U, N0, ca, sa, L1, Hp, Rh):
         ext, dev = D["wrist_from"](ob, s, Rh, f)             # same as the game: symmetric limits
         wc = max(0, abs(ext) - 35) ** 2 + max(0, abs(dev) - 22) ** 2
         c = wc + 40 * max(0.0, Nv.z) + 0.002 * (k * 7.5) ** 2
+        if EYE_CLEAR > 0:                                     # keep the upper arm and forearm out of the eye
+            dmin = min(seg_dist(E, A, Eb), seg_dist(E, Eb, Hp))
+            c += 10 * max(0.0, EYE_CLEAR - dmin) ** 2
         if best is None or c < best[0]: best = (c, Nv)
     return best[1]
 def slide_off(off, s, W):
@@ -262,6 +267,10 @@ def shoot(name, t, Gt, off):
     CAM.location = ew; CAM.rotation_euler = fw.to_track_quat('-Z', 'Y').to_euler()
     CAM.data.clip_start = 0.10
     sc.render.filepath = "/tmp/bt/hp/rend/anim/%s_%s_%03d.png" % (GUN, name, int(round(t * 100))); bpy.ops.render.render(write_still=True)
+    if os.environ.get("OUTSIDE"):     # also from outside, front-left, to see where the elbows really are
+        p0 = OW @ (E + C3 @ Vector((110, 70, 10))); p1 = OW @ (E + C3 @ Vector((30, 0, -25)))
+        CAM.location = p0; CAM.rotation_euler = (p1 - p0).to_track_quat('-Z', 'Y').to_euler(); CAM.data.clip_start = 0.01
+        sc.render.filepath = "/tmp/bt/hp/rend/anim/%s_%s_%03d_out.png" % (GUN, name, int(round(t * 100))); bpy.ops.render.render(write_still=True)
     ob.matrix_world = OW; g.matrix_world = GW; upd()
 
 if __name__ == "__main__":

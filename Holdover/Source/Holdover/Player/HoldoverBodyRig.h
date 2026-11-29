@@ -175,6 +175,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "90"))
 	float WristSideLimit = 22.f;
 
+	/** While picking where the elbow goes, keep the upper arm and forearm at least this far (cm, along the bones) from
+	 *  the eyes, so the arm never swings up in front of the face. 0 turns it off. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "30"))
+	float ArmEyeClearance = 10.f;
+
 	/** Bone hidden on the body you see (hides the head and everything above it). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	FName HiddenBone = TEXT("neck_01");

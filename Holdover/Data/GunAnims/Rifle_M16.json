@@ -1283,8 +1283,10 @@
       },
       "handL": [
         {"t": 0, "hold": true, "ease": "smooth"},
-        {"t": 0.22, "space": "gun", "pos": [-70.0, 46.6, -17.0], "fingersDir": [0.1, -0.6, -0.8], "palmNormal": [-0.07, -0.8, 0.59], "ease": "smooth"},
-        {"t": 0.27, "space": "gun", "pos": [-66.0, 38.6, -23.0], "fingersDir": [0.1, -0.6, -0.8], "palmNormal": [-0.07, -0.8, 0.59], "ease": "smooth"},
+        {"t": 0.1, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
+        {"t": 0.22, "space": "gun", "pos": [-70.0, 46.6, -17.0], "fingersDir": [0.6, -0.3, -0.75], "palmNormal": [-0.19, -0.95, 0.23], "ease": "smooth"},
+        {"t": 0.27, "space": "gun", "pos": [-66.0, 38.6, -23.0], "fingersDir": [0.6, -0.3, -0.75], "palmNormal": [-0.19, -0.95, 0.23], "ease": "smooth"},
+        {"t": 0.4, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 0.5, "hold": true, "ease": "smooth"}
       ],
       "fingersL": [
@@ -1327,8 +1329,10 @@
       },
       "handL": [
         {"t": 0.0, "hold": true, "ease": "smooth"},
-        {"t": 0.2009, "space": "gun", "pos": [-70.0, 46.6, -17.0], "fingersDir": [0.1, -0.6, -0.8], "palmNormal": [-0.07, -0.8, 0.59], "ease": "smooth"},
-        {"t": 0.2429, "space": "gun", "pos": [-66.0, 38.6, -23.0], "fingersDir": [0.1, -0.6, -0.8], "palmNormal": [-0.07, -0.8, 0.59], "ease": "smooth"},
+        {"t": 0.0936, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
+        {"t": 0.2009, "space": "gun", "pos": [-70.0, 46.6, -17.0], "fingersDir": [0.6, -0.3, -0.75], "palmNormal": [-0.19, -0.95, 0.23], "ease": "smooth"},
+        {"t": 0.2429, "space": "gun", "pos": [-66.0, 38.6, -23.0], "fingersDir": [0.6, -0.3, -0.75], "palmNormal": [-0.19, -0.95, 0.23], "ease": "smooth"},
+        {"t": 0.3443, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 0.4161, "hold": true, "ease": "smooth"}
       ],
       "fingersL": [
@@ -1371,8 +1375,10 @@
       },
       "handL": [
         {"t": 0.0, "hold": true, "ease": "smooth"},
-        {"t": 0.234, "space": "gun", "pos": [-70.0, 46.6, -17.0], "fingersDir": [0.1, -0.6, -0.8], "palmNormal": [-0.07, -0.8, 0.59], "ease": "smooth"},
-        {"t": 0.2925, "space": "gun", "pos": [-66.0, 38.6, -23.0], "fingersDir": [0.1, -0.6, -0.8], "palmNormal": [-0.07, -0.8, 0.59], "ease": "smooth"},
+        {"t": 0.103, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
+        {"t": 0.234, "space": "gun", "pos": [-70.0, 46.6, -17.0], "fingersDir": [0.6, -0.3, -0.75], "palmNormal": [-0.19, -0.95, 0.23], "ease": "smooth"},
+        {"t": 0.2925, "space": "gun", "pos": [-66.0, 38.6, -23.0], "fingersDir": [0.6, -0.3, -0.75], "palmNormal": [-0.19, -0.95, 0.23], "ease": "smooth"},
+        {"t": 0.4562, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 0.5911, "hold": true, "ease": "smooth"}
       ],
       "fingersL": [
@@ -2680,8 +2686,10 @@
         {"t": 1.15, "space": "gun", "pos": [-29.0, 30.0, -100.0], "fingersDir": [0.25, -0.35, -0.9], "palmNormal": [-0.09, -0.94, 0.34], "ease": "smooth"},
         {"t": 1.4, "hold": true, "ease": "smooth"},
         {"t": 1.5, "hold": true, "ease": "smooth"},
-        {"t": 1.72, "space": "gun", "pos": [-70.0, 46.6, -17.0], "fingersDir": [0.1, -0.6, -0.8], "palmNormal": [-0.07, -0.8, 0.59], "ease": "smooth"},
-        {"t": 1.77, "space": "gun", "pos": [-66.0, 38.6, -23.0], "fingersDir": [0.1, -0.6, -0.8], "palmNormal": [-0.07, -0.8, 0.59], "ease": "smooth"},
+        {"t": 1.6, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
+        {"t": 1.72, "space": "gun", "pos": [-70.0, 46.6, -17.0], "fingersDir": [0.6, -0.3, -0.75], "palmNormal": [-0.19, -0.95, 0.23], "ease": "smooth"},
+        {"t": 1.77, "space": "gun", "pos": [-66.0, 38.6, -23.0], "fingersDir": [0.6, -0.3, -0.75], "palmNormal": [-0.19, -0.95, 0.23], "ease": "smooth"},
+        {"t": 1.9, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 2.0, "hold": true, "ease": "smooth"}
       ],
       "fingersL": [
@@ -2838,8 +2846,10 @@
         {"t": 1.0218, "space": "gun", "pos": [-29.0, 30.0, -100.0], "fingersDir": [0.25, -0.35, -0.9], "palmNormal": [-0.09, -0.94, 0.34], "ease": "smooth"},
         {"t": 1.2154, "hold": true, "ease": "smooth"},
         {"t": 1.2899, "hold": true, "ease": "smooth"},
-        {"t": 1.4493, "space": "gun", "pos": [-70.0, 46.6, -17.0], "fingersDir": [0.1, -0.6, -0.8], "palmNormal": [-0.07, -0.8, 0.59], "ease": "smooth"},
-        {"t": 1.4848, "space": "gun", "pos": [-66.0, 38.6, -23.0], "fingersDir": [0.1, -0.6, -0.8], "palmNormal": [-0.07, -0.8, 0.59], "ease": "smooth"},
+        {"t": 1.3631, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
+        {"t": 1.4493, "space": "gun", "pos": [-70.0, 46.6, -17.0], "fingersDir": [0.6, -0.3, -0.75], "palmNormal": [-0.19, -0.95, 0.23], "ease": "smooth"},
+        {"t": 1.4848, "space": "gun", "pos": [-66.0, 38.6, -23.0], "fingersDir": [0.6, -0.3, -0.75], "palmNormal": [-0.19, -0.95, 0.23], "ease": "smooth"},
+        {"t": 1.5763, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 1.6461, "hold": true, "ease": "smooth"}
       ],
       "fingersL": [
@@ -3010,8 +3020,10 @@
         {"t": 1.2647, "space": "gun", "pos": [-29.0, 30.0, -100.0], "fingersDir": [0.25, -0.35, -0.9], "palmNormal": [-0.09, -0.94, 0.34], "ease": "smooth"},
         {"t": 1.5814, "hold": true, "ease": "smooth"},
         {"t": 1.7123, "hold": true, "ease": "smooth"},
-        {"t": 2.0071, "space": "gun", "pos": [-70.0, 46.6, -17.0], "fingersDir": [0.1, -0.6, -0.8], "palmNormal": [-0.07, -0.8, 0.59], "ease": "smooth"},
-        {"t": 2.0751, "space": "gun", "pos": [-66.0, 38.6, -23.0], "fingersDir": [0.1, -0.6, -0.8], "palmNormal": [-0.07, -0.8, 0.59], "ease": "smooth"},
+        {"t": 1.8453, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
+        {"t": 2.0071, "space": "gun", "pos": [-70.0, 46.6, -17.0], "fingersDir": [0.6, -0.3, -0.75], "palmNormal": [-0.19, -0.95, 0.23], "ease": "smooth"},
+        {"t": 2.0751, "space": "gun", "pos": [-66.0, 38.6, -23.0], "fingersDir": [0.6, -0.3, -0.75], "palmNormal": [-0.19, -0.95, 0.23], "ease": "smooth"},
+        {"t": 2.2532, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 2.391, "hold": true, "ease": "smooth"}
       ],
       "fingersL": [
@@ -3388,6 +3400,12 @@
       },
       "gun": {
         "pivot": "GripHand",
+        "loc": [
+          {"t": 0, "v": [0.0, 0.0, 0.0], "ease": "smooth"},
+          {"t": 0.3, "v": [120.0, 0.0, -90.0], "ease": "linear"},
+          {"t": 1.05, "v": [120.0, 0.0, -90.0], "ease": "smooth"},
+          {"t": 1.3, "v": [0.0, 0.0, 0.0], "ease": "smooth"}
+        ],
         "rot": [
           {"t": 0, "v": {"axis": [1, 0, 0], "deg": 0}, "ease": "smooth"},
           {"t": 0.3, "v": {"axis": [1, 0, 0], "deg": -30}, "ease": "linear"},
@@ -3397,10 +3415,12 @@
       },
       "handL": [
         {"t": 0, "hold": true, "ease": "smooth"},
+        {"t": 0.15, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 0.3, "space": "gun", "pos": [-184.0, 28.0, 27.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
         {"t": 0.45, "space": "gun", "pos": [-209.0, 28.0, 27.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
         {"t": 0.95, "space": "gun", "pos": [-209.0, 28.0, 27.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
         {"t": 1.05, "space": "gun", "pos": [-184.0, 28.0, 27.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
+        {"t": 1.2, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 1.35, "hold": true, "ease": "smooth"}
       ],
       "fingersL": [
@@ -3460,6 +3480,12 @@
       },
       "gun": {
         "pivot": "GripHand",
+        "loc": [
+          {"t": 0.0, "v": [0.0, 0.0, 0.0], "ease": "smooth"},
+          {"t": 0.2802, "v": [120.0, 0.0, -90.0], "ease": "linear"},
+          {"t": 0.8998, "v": [120.0, 0.0, -90.0], "ease": "smooth"},
+          {"t": 1.0782, "v": [0.0, 0.0, 0.0], "ease": "smooth"}
+        ],
         "rot": [
           {"t": 0.0, "v": {"axis": [0, 0, 1], "deg": 0.0}, "ease": "linear"},
           {"t": 0.0165, "v": {"axis": [-0.99, 0.0, 0.16], "deg": 0.379}, "ease": "linear"},
@@ -3504,10 +3530,12 @@
       },
       "handL": [
         {"t": 0.0, "hold": true, "ease": "smooth"},
+        {"t": 0.1411, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 0.2802, "space": "gun", "pos": [-184.0, 28.0, 27.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
         {"t": 0.4154, "space": "gun", "pos": [-209.0, 28.0, 27.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
         {"t": 0.8254, "space": "gun", "pos": [-209.0, 28.0, 27.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
         {"t": 0.8998, "space": "gun", "pos": [-184.0, 28.0, 27.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
+        {"t": 1.0078, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 1.1131, "hold": true, "ease": "smooth"}
       ],
       "fingersL": [
@@ -3567,6 +3595,12 @@
       },
       "gun": {
         "pivot": "GripHand",
+        "loc": [
+          {"t": 0.0, "v": [0.0, 0.0, 0.0], "ease": "smooth"},
+          {"t": 0.31, "v": [120.0, 0.0, -90.0], "ease": "linear"},
+          {"t": 1.2033, "v": [120.0, 0.0, -90.0], "ease": "smooth"},
+          {"t": 1.5422, "v": [0.0, 0.0, 0.0], "ease": "smooth"}
+        ],
         "rot": [
           {"t": 0.0, "v": {"axis": [0, 0, 1], "deg": 0.0}, "ease": "linear"},
           {"t": 0.0163, "v": {"axis": [-0.99, 0.0, -0.15], "deg": 0.195}, "ease": "linear"},
@@ -3669,10 +3703,12 @@
       },
       "handL": [
         {"t": 0.0, "hold": true, "ease": "smooth"},
+        {"t": 0.1535, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 0.31, "space": "gun", "pos": [-184.0, 28.0, 27.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
         {"t": 0.4721, "space": "gun", "pos": [-209.0, 28.0, 27.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
         {"t": 1.0721, "space": "gun", "pos": [-209.0, 28.0, 27.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
         {"t": 1.2033, "space": "gun", "pos": [-184.0, 28.0, 27.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
+        {"t": 1.4052, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 1.611, "hold": true, "ease": "smooth"}
       ],
       "fingersL": [
@@ -3922,8 +3958,9 @@
       },
       "handL": [
         {"t": 0, "hold": true, "ease": "smooth"},
-        {"t": 0.12, "space": "gun", "pos": [-29.0, 30.0, -108.0], "fingersDir": [0.25, -0.35, -0.9], "palmNormal": [-0.09, -0.94, 0.34], "ease": "smooth"},
-        {"t": 0.16, "space": "gun", "pos": [-29.0, 30.0, -98.0], "fingersDir": [0.25, -0.35, -0.9], "palmNormal": [-0.09, -0.94, 0.34], "ease": "smooth"},
+        {"t": 0.12, "space": "gun", "pos": [-55.0, 0.0, -234.0], "fingersDir": [1.0, 0.0, 0.1], "palmNormal": [-0.1, 0.0, 1.0], "ease": "smooth"},
+        {"t": 0.16, "space": "gun", "pos": [-55.0, 0.0, -197.0], "fingersDir": [1.0, 0.0, 0.1], "palmNormal": [-0.1, 0.0, 1.0], "ease": "smooth"},
+        {"t": 0.22, "space": "gun", "pos": [-55.0, 0.0, -229.0], "fingersDir": [1.0, 0.0, 0.1], "palmNormal": [-0.1, 0.0, 1.0], "ease": "smooth"},
         {"t": 0.28, "hold": true, "ease": "smooth"},
         {"t": 0.38, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 0.5, "space": "gun", "pos": [-174.0, 43.0, 57.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
@@ -4058,8 +4095,9 @@
       },
       "handL": [
         {"t": 0.0, "hold": true, "ease": "smooth"},
-        {"t": 0.1129, "space": "gun", "pos": [-29.0, 30.0, -108.0], "fingersDir": [0.25, -0.35, -0.9], "palmNormal": [-0.09, -0.94, 0.34], "ease": "smooth"},
-        {"t": 0.1504, "space": "gun", "pos": [-29.0, 30.0, -98.0], "fingersDir": [0.25, -0.35, -0.9], "palmNormal": [-0.09, -0.94, 0.34], "ease": "smooth"},
+        {"t": 0.1129, "space": "gun", "pos": [-55.0, 0.0, -234.0], "fingersDir": [1.0, 0.0, 0.1], "palmNormal": [-0.1, 0.0, 1.0], "ease": "smooth"},
+        {"t": 0.1504, "space": "gun", "pos": [-55.0, 0.0, -197.0], "fingersDir": [1.0, 0.0, 0.1], "palmNormal": [-0.1, 0.0, 1.0], "ease": "smooth"},
+        {"t": 0.2062, "space": "gun", "pos": [-55.0, 0.0, -229.0], "fingersDir": [1.0, 0.0, 0.1], "palmNormal": [-0.1, 0.0, 1.0], "ease": "smooth"},
         {"t": 0.2614, "hold": true, "ease": "smooth"},
         {"t": 0.3519, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 0.4572, "space": "gun", "pos": [-174.0, 43.0, 57.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
@@ -4217,8 +4255,9 @@
       },
       "handL": [
         {"t": 0.0, "hold": true, "ease": "smooth"},
-        {"t": 0.1227, "space": "gun", "pos": [-29.0, 30.0, -108.0], "fingersDir": [0.25, -0.35, -0.9], "palmNormal": [-0.09, -0.94, 0.34], "ease": "smooth"},
-        {"t": 0.1639, "space": "gun", "pos": [-29.0, 30.0, -98.0], "fingersDir": [0.25, -0.35, -0.9], "palmNormal": [-0.09, -0.94, 0.34], "ease": "smooth"},
+        {"t": 0.1227, "space": "gun", "pos": [-55.0, 0.0, -234.0], "fingersDir": [1.0, 0.0, 0.1], "palmNormal": [-0.1, 0.0, 1.0], "ease": "smooth"},
+        {"t": 0.1639, "space": "gun", "pos": [-55.0, 0.0, -197.0], "fingersDir": [1.0, 0.0, 0.1], "palmNormal": [-0.1, 0.0, 1.0], "ease": "smooth"},
+        {"t": 0.2263, "space": "gun", "pos": [-55.0, 0.0, -229.0], "fingersDir": [1.0, 0.0, 0.1], "palmNormal": [-0.1, 0.0, 1.0], "ease": "smooth"},
         {"t": 0.2895, "hold": true, "ease": "smooth"},
         {"t": 0.3971, "space": "gun", "pos": [170.0, 72.0, 12.0], "fingersDir": [0.89, 0.0, 0.45], "palmNormal": [0.0, -1.0, 0.0], "ease": "smooth"},
         {"t": 0.5309, "space": "gun", "pos": [-174.0, 43.0, 57.5], "fingersDir": [0.2, -0.97, 0.1], "palmNormal": [-0.21, -0.15, -0.97], "ease": "smooth"},
@@ -6990,8 +7029,8 @@
         "pivot": "GripHand",
         "loc": [
           {"t": 0, "v": [0.0, 0.0, 0.0], "ease": "smooth"},
-          {"t": 0.4, "v": [-80.0, 0.0, 0.0], "ease": "linear"},
-          {"t": 2.2, "v": [-80.0, 0.0, 0.0], "ease": "smooth"},
+          {"t": 0.4, "v": [-50.0, 0.0, -30.0], "ease": "linear"},
+          {"t": 2.2, "v": [-50.0, 0.0, -30.0], "ease": "smooth"},
           {"t": 2.6, "v": [0.0, 0.0, 0.0], "ease": "smooth"}
         ],
         "rot": [
@@ -7010,8 +7049,8 @@
         "pivot": "GripHand",
         "loc": [
           {"t": 0.0, "v": [0.0, 0.0, 0.0], "ease": "smooth"},
-          {"t": 0.3753, "v": [-80.0, 0.0, 0.0], "ease": "linear"},
-          {"t": 1.8513, "v": [-80.0, 0.0, 0.0], "ease": "smooth"},
+          {"t": 0.3753, "v": [-50.0, 0.0, -30.0], "ease": "linear"},
+          {"t": 1.8513, "v": [-50.0, 0.0, -30.0], "ease": "smooth"},
           {"t": 2.132, "v": [0.0, 0.0, 0.0], "ease": "smooth"}
         ],
         "rot": [
@@ -7032,8 +7071,8 @@
         "pivot": "GripHand",
         "loc": [
           {"t": 0.0, "v": [0.0, 0.0, 0.0], "ease": "smooth"},
-          {"t": 0.4108, "v": [-80.0, 0.0, 0.0], "ease": "linear"},
-          {"t": 2.5708, "v": [-80.0, 0.0, 0.0], "ease": "smooth"},
+          {"t": 0.4108, "v": [-50.0, 0.0, -30.0], "ease": "linear"},
+          {"t": 2.5708, "v": [-50.0, 0.0, -30.0], "ease": "smooth"},
           {"t": 3.12, "v": [0.0, 0.0, 0.0], "ease": "smooth"}
         ],
         "rot": [
