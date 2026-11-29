@@ -28,6 +28,16 @@ enum class EHoldoverMuzzleDevice : uint8
 	SlottedHider   // FAL: long open-pronged flash hider, thin jets between the prongs
 };
 
+/** A set of interchangeable recordings of one sound; one is picked at random each time. */
+USTRUCT(BlueprintType)
+struct FHoldoverSoundList
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds")
+	TArray<TObjectPtr<USoundBase>> Sounds;
+};
+
 /** A bone motion in gun component space: move along an axis and/or turn about an axis through the bone's own pivot. */
 USTRUCT(BlueprintType)
 struct FHoldoverBoneMotion
@@ -499,6 +509,14 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds", meta = (ClampMin = "0", ClampMax = "4"))
 	float MechVolume = 1.f;
+
+	/** Hand work (racking, bolts, mags, safeties, holster), keyed by the timelines' Sound:<Name> events.
+	 *  Filled from /Game/Audio/Guns/<GunId>/SW_<GunId>_<Name>_NN if empty. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds")
+	TMap<FName, FHoldoverSoundList> HandlingSounds;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds", meta = (ClampMin = "0", ClampMax = "4"))
+	float HandlingVolume = 1.f;
 
 	/** Size class of this gun's brass for the bouncing sounds ("Pistol" or "Rifle"). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds")

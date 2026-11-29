@@ -210,6 +210,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms")
 	bool bUseHoldPoses = true;
 
+	/** Chance (0..1) that after a gun action the hands settle into one of the gun's other holds
+	 *  (Data/HoldPoses/<GunId>_Alt*.json) instead of the main one. It stays until the next action. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1"))
+	float AltHoldChance = 0.1f;
+
+	/** Seconds the hands take to move into a new hold when no action carried them there (a visible regrip). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0.05", ClampMax = "2"))
+	float HoldRegripTime = 0.45f;
+
 	/** Test shots: the largest gap (cm) between where a wrist is drawn and where it should be on the gun since the
 	 *  last reset, both hands. Near zero means the drawn hands keep up with the gun. */
 	float MaxHandMiss = 0.f;
@@ -286,5 +295,17 @@ private:
 	FHoldPose PistolHold;
 	FHoldPose RifleHold;
 	TMap<FName, FHoldPose> GunHolds; // per gun, loaded on first use (an invalid entry means the gun has none)
+	TMap<FName, TArray<FHoldPose>> GunAltHolds; // per gun, its other holds (may be empty)
+	/** Which hold the hands are in or moving to: -1 = the main hold, else an index into the gun's other holds. */
+	int32 HoldFrom = -1;
+	int32 HoldTo = -1;
+	float HoldBlend = 1.f;       // 0 = HoldFrom, 1 = HoldTo
+	FName HoldForGun;
+	FName LastHoldAction;
+	bool bHoldWasBusy = false;
+	FHoldPose BlendedHold;
+	const FHoldPose& HoldByIndex(const class UHoldoverGunData* Data, int32 Index) const;
+	/** The hold to draw this frame: picks a new hold when a gun action starts, and blends into it. */
+	const FHoldPose& UpdateActiveHold(const class UHoldoverGunData* Data);
 	const void* HoldCachedFor = nullptr;
 };

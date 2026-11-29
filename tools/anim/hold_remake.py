@@ -1,12 +1,5 @@
 """Per-gun hold poses for the rebuilt guns.
-Run (Blender as a Python module, bpy): GUN=Rifle_M16 PAR={...} python3 tools/anim/hold_remake.py
-(paths at the top point at the cloud session's copies of hands_pose.blend and the exported gun meshes; writes <OUT>/<GUN>.json/.blend)
-Settings used for the committed poses:
-  Pistol_M9   PAR={"trig_up":0.016,"open_w":0.012,"l_dx":[0,0.6],"l_dz":[1.5,2.25,3.0],"l_rot":[12,20,28]}
-  Pistol_1911 PAR={"open_w":0.012,"l_dx":[0,0.6],"l_dz":[1.5,2.25,3.0],"l_rot":[12,20,28]}
-  Rifle_AK    PAR={"open_w":0.012,"r_dx":[0,0.5,1.0],"r_dz":[-0.5,0,0.5]}
-  Rifle_M16   PAR={"open_w":0.012}
-  Rifle_FAL   PAR={"open_w":0.012,"r_dx":[1.0,1.5,2.0],"r_dz":[0.5,1.0,1.5],"sup_dx":-0.05}
+Run: GUN=Rifle_M16 python3 remake.py   (writes /tmp/bt/hp/out/<GUN>.json, .blend and a report)
 Starts from the hand-made poses in hands_pose.blend (Hold_AK for rifles, Hold_M9 for pistols), puts the new
 gun mesh in, moves the gun so the eye is on its sight line (rifles: butt in the same shoulder pocket; pistols:
 backstrap in the same palm), carries the hands over to the new grip and handguard, refits the fingers to the new
@@ -23,6 +16,7 @@ BLEND = "/mnt/user-data/uploads/Holdover/art/hands/hands_pose.blend"
 OLDJ = "/home/claude/Holdover/Holdover/Data/HoldPoses/%s.json" % ("Rifle" if RIFLE else "Pistol")
 S3 = Matrix.Diagonal((1, -1, 1))
 PAR = json.loads(os.environ.get("PAR", "{}"))          # per-run tweaks
+NAME = os.environ.get("NAME", GUN)                    # output name (alternate holds: <GUN>_Alt<Name>)
 
 bpy.ops.wm.open_mainfile(filepath=BLEND)
 sc = bpy.data.scenes["HandsAK" if RIFLE else "HandsPose"]
@@ -382,6 +376,45 @@ def export_json(path, note):
 # =====================================================================================
 def P(*a):
     print(*a, flush=True)
+def mag_hold():
+    """support hand on the magazine: palm on its left side, fingers forward round its front, wrist low and behind,
+    so the forearm runs down and back (fingers pointing down would lift the elbow beside the face)"""
+    import itertools
+    log = {}
+    idx = np.unique(fN[oN == "Magazine"].ravel()); MP = vN[idx]
+    z0, z1 = MP[:, 2].min(), MP[:, 2].max()
+    p_, l_, n_ = hand_basis("l"); GRi = GR.inverted()
+    sgn = 1.0 if (GRi @ n_).z > 0 else -1.0                      # the rest pose's palm faces up into the handguard
+    pl, ll, nl = hand_axes_local(ob, "l"); nl = nl * sgn
+    hand_ = 1.0 if nl.cross(pl).dot(ll) > 0 else -1.0
+    Ml = Matrix((pl, ll, nl)).transposed()
+    LB = [n for n in pb.keys() if n.endswith("_l") and n.startswith(("index", "middle", "ring", "pinky", "thumb"))]
+    Q0 = {n: pb[n].rotation_quaternion.copy() for n in LB}; trials = []
+    for frac, tilt, dx in itertools.product(PAR.get("mag_h", (0.35, 0.5)), PAR.get("mag_tilt", (20, 35, 50)), PAR.get("mag_dx", (0.0, 0.01))):
+        for n in LB: pb[n].rotation_quaternion = Q0[n]
+        zc = z1 - frac * (z1 - z0); band = MP[np.abs(MP[:, 2] - zc) < 0.012]
+        Pm = Vector((float(band[:, 0].mean()) + dx, float(band[:, 1].max()) + 0.012, zc))
+        a = math.radians(tilt); F = GR @ Vector((math.cos(a), 0, math.sin(a))); N = GR @ Vector((0, -1, 0))
+        F = (F - N * F.dot(N)).normalized(); L = N.cross(F) * hand_
+        Rn = Matrix((F, L, N)).transposed() @ Ml.inverted()
+        M = Rn.to_4x4(); M.translation = gl(Pm) - F * 4.5 - N * 1.5
+        if not solve("l", M).get("ok"):
+            P("STEP mag trial", (frac, tilt, dx), "out of reach"); continue
+        rec = {"off": (frac, tilt, dx), "settle": settle("l", PALM("l"), (0, -1, 0))}
+        rep = arm_report(ob, "l")
+        cost = 0.02 * max(0, abs(rep["ext"]) - 25) ** 2 + 0.02 * max(0, abs(rep["ulnar"]) - 20) ** 2
+        for fn in FING:
+            r = close_finger("l", fn); rec[fn] = r; cost += r[0]
+        r = fix_thumb("l"); rec["thumb"] = [round(x, 2) if isinstance(x, float) else x for x in r]; cost += r[0]
+        rec["cost"] = round(cost, 2); rec["arm"] = (rep["ext"], rep["ulnar"]); P("STEP mag trial", rec["off"], rec["cost"], rec["arm"])
+        rec["pose"] = (hand_M("l"), {n: pb[n].rotation_quaternion.copy() for n in LB}); trials.append(rec)
+    best = min(trials, key=lambda r: r["cost"])
+    for n in LB: pb[n].rotation_quaternion = best["pose"][1][n]
+    solve("l", best["pose"][0])
+    for r in trials: r.pop("pose")
+    log["mag_trials"] = [(r["off"], r["cost"], r["arm"]) for r in trials]; log["mag_best"] = best["off"]
+    return log
+
 def run():
     log = {"gun": GUN}
     Mr0 = hand_M("r"); Ml0 = hand_M("l")
@@ -428,7 +461,9 @@ def run():
     log.update({k: v for k, v in best.items() if k != "cost"}); log["right_trials"] = [(r["off"], r["cost"]) for r in rtrials]
     log["thumb_r"] = fix_thumb("r")
     # support hand
-    if RIFLE:
+    if RIFLE and PAR.get("mag"):
+        log.update(mag_hold())
+    elif RIFLE:
         log["settle_l_z"] = settle("l", PALM("l"), (0, 0, 1))        # handguard down into the palm
         for fn in FING:
             log["fit_" + fn + "_l"] = close_finger("l", fn)
@@ -475,7 +510,7 @@ if __name__ == "__main__" and os.environ.get("RUN", "1") == "1":
     NOTE = {"Pistol_M9": "Two-hand thumbs-forward hold of the M9", "Pistol_1911": "Two-hand thumbs-forward hold of the 1911",
             "Rifle_AK": "Shouldered hold of the AKM", "Rifle_M16": "Shouldered hold of the M16A2", "Rifle_FAL": "Shouldered hold of the FAL"}[GUN]
     W = LOG["arm_r"], LOG["arm_l"]
-    export_json("%s/%s.json" % (OUT, GUN), NOTE + ", fitted in Blender to the rebuilt gun from the hand-made pose in art/hands/hands_pose.blend "
+    export_json("%s/%s.json" % (OUT, NAME), os.environ.get("NOTE", NOTE) + ", fitted in Blender to the rebuilt gun from the hand-made pose in art/hands/hands_pose.blend "
         "(tools/anim/hold_remake.py): hands carried onto the new grip, fingers closed onto its surfaces, trigger finger on the trigger face, "
         "arms re-solved with wrists inside a real hand's range (right %.0f deg up / %.0f deg sideways, left %.0f / %.0f). "
         "Component space of the Manny mesh, cm. Bone rotations are deltas from the reference pose (dx/dy/dz = rotated X/Y/Z axes)."
@@ -483,4 +518,4 @@ if __name__ == "__main__" and os.environ.get("RUN", "1") == "1":
     # the hand-made poses are keyed: drop the keys so the saved file keeps the fitted pose and gun place
     for o in (ob, g):
         if o.animation_data: o.animation_data_clear()
-    bpy.ops.wm.save_as_mainfile(filepath="%s/%s.blend" % (OUT, GUN))
+    bpy.ops.wm.save_as_mainfile(filepath="%s/%s.blend" % (OUT, NAME))

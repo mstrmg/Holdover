@@ -414,6 +414,11 @@ void AHoldoverCharacter::OnAnimEvent(FName EventName)
 	const UHoldoverGunData* Data = Gun->GetData();
 	const FString Name = EventName.ToString();
 
+	if (Name.StartsWith(TEXT("Sound:")))
+	{
+		Gun->PlayHandlingSound(FName(*Name.RightChop(6)));
+		return;
+	}
 	if (Name == TEXT("MagDetach"))
 	{
 		FHoldoverMagazine M;

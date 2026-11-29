@@ -15,6 +15,7 @@
 #include "Weapons/HoldoverGunData.h"
 #include "Holdover.h"
 #include "Dom/JsonObject.h"
+#include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
@@ -689,8 +690,98 @@ const UHoldoverBodyRig::FHoldPose& UHoldoverBodyRig::FindHold(const UHoldoverGun
 	{
 		FHoldPose& Own = GunHolds.Add(Data->GunId);
 		LoadHoldPose(Data->GunId.ToString(), Own, false);
+		// The gun's other holds: <GunId>_Alt<Name>.json next to the main one.
+		TArray<FHoldPose>& Alts = GunAltHolds.Add(Data->GunId);
+		TArray<FString> Files;
+		const FString Dir = FPaths::Combine(FPaths::ProjectDir(), TEXT("Data"), TEXT("HoldPoses"));
+		IFileManager::Get().FindFiles(Files, *FPaths::Combine(Dir, Data->GunId.ToString() + TEXT("_Alt*.json")), true, false);
+		Files.Sort();
+		for (const FString& File : Files)
+		{
+			FHoldPose Alt;
+			if (Own.bValid && LoadHoldPose(FPaths::GetBaseFilename(File), Alt, false) && Alt.Local.Num() == Own.Local.Num())
+			{
+				Alts.Add(MoveTemp(Alt));
+			}
+		}
 	}
 	return FindHoldConst(Data);
+}
+
+const UHoldoverBodyRig::FHoldPose& UHoldoverBodyRig::HoldByIndex(const UHoldoverGunData* Data, int32 Index) const
+{
+	const TArray<FHoldPose>* Alts = GunAltHolds.Find(Data->GunId);
+	return (Alts && Alts->IsValidIndex(Index)) ? (*Alts)[Index] : FindHoldConst(Data);
+}
+
+const UHoldoverBodyRig::FHoldPose& UHoldoverBodyRig::UpdateActiveHold(const UHoldoverGunData* Data)
+{
+	const FHoldPose& Main = FindHold(Data);
+	const TArray<FHoldPose>* Alts = GunAltHolds.Find(Data->GunId);
+	if (HoldForGun != Data->GunId || !Main.bValid)
+	{
+		HoldForGun = Data->GunId;
+		HoldFrom = HoldTo = -1;
+		HoldBlend = 1.f;
+		bHoldWasBusy = false;
+		return Main;
+	}
+	// A new gun action (not a shot): choose where the hands go back to afterwards. The support hand leaves the gun
+	// during the action, so it simply comes back to the new place; if it never left, it regrips once the action ends.
+	UHoldoverGunAnimator* Anim = Animator.Get();
+	const bool bBusy = Anim && Anim->IsBusy();
+	const FName Action = Anim ? Anim->GetCurrentAction() : NAME_None;
+	if (bBusy && (!bHoldWasBusy || Action != LastHoldAction) && Alts && Alts->Num() > 0
+		&& !Action.ToString().StartsWith(TEXT("Fire")) && !Action.ToString().StartsWith(TEXT("DryFire")))
+	{
+		const int32 Next = FMath::FRand() < AltHoldChance ? FMath::RandRange(0, Alts->Num() - 1) : -1;
+		if (Next != HoldTo)
+		{
+			// Start from wherever the hands are now (mid-blend included).
+			if (HoldBlend < 1.f)
+			{
+				HoldFrom = HoldBlend < 0.5f ? HoldFrom : HoldTo;
+			}
+			else
+			{
+				HoldFrom = HoldTo;
+			}
+			HoldTo = Next;
+			HoldBlend = 0.f;
+		}
+	}
+	LastHoldAction = bBusy ? Action : NAME_None;
+	bHoldWasBusy = bBusy;
+	if (HoldBlend < 1.f)
+	{
+		const float Away = bBusy ? FMath::Clamp(Anim->GetHandAway(true), 0.f, 1.f) : 0.f;
+		const float Dt = GetWorld() ? GetWorld()->GetDeltaSeconds() : 1.f / 60.f;
+		// While the support hand is off the gun the switch is hidden; otherwise it moves over HoldRegripTime once idle.
+		HoldBlend = FMath::Max(HoldBlend, Away >= 0.98f ? 1.f : 0.f);
+		if (!bBusy)
+		{
+			HoldBlend = FMath::Min(1.f, HoldBlend + Dt / FMath::Max(HoldRegripTime, 0.05f));
+		}
+	}
+	if (HoldBlend >= 1.f || HoldFrom == HoldTo)
+	{
+		HoldBlend = 1.f;
+		HoldFrom = HoldTo;
+		return HoldByIndex(Data, HoldTo);
+	}
+	const FHoldPose& A = HoldByIndex(Data, HoldFrom);
+	const FHoldPose& B = HoldByIndex(Data, HoldTo);
+	const float T = FMath::SmoothStep(0.f, 1.f, HoldBlend);
+	BlendedHold = B;
+	for (int32 i = 0; i < BlendedHold.Local.Num() && i < A.Local.Num(); ++i)
+	{
+		BlendedHold.Local[i].Blend(A.Local[i], B.Local[i], T);
+	}
+	BlendedHold.HandRInGun.Blend(A.HandRInGun, B.HandRInGun, T);
+	BlendedHold.HandLInGun.Blend(A.HandLInGun, B.HandLInGun, T);
+	BlendedHold.Eye = Main.Eye;
+	BlendedHold.EyeRelief = Main.EyeRelief;
+	return BlendedHold;
 }
 
 void UHoldoverBodyRig::LoadHoldPoses()
@@ -705,6 +796,8 @@ void UHoldoverBodyRig::LoadHoldPoses()
 	PistolHold = FHoldPose();
 	RifleHold = FHoldPose();
 	GunHolds.Reset();
+	GunAltHolds.Reset();
+	HoldForGun = NAME_None;
 	LoadHoldPose(TEXT("Pistol"), PistolHold);
 	LoadHoldPose(TEXT("Rifle"), RifleHold);
 }
@@ -798,7 +891,7 @@ bool UHoldoverBodyRig::LoadHoldPose(const FString& Name, FHoldPose& Out, bool bW
 bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, const AHoldoverGun* Gun, const UHoldoverGunData* Data,
 	const FTransform& CamTM)
 {
-	const FHoldPose& Hold = FindHold(Data);
+	const FHoldPose& Hold = UpdateActiveHold(Data);
 	if (!bUseHoldPoses || !Hold.bValid || !Gun->UsesSkeletalMesh() || Hold.Local.Num() != ArmsMesh->BoneSpaceTransforms.Num()
 		|| !RightArm.bValid || !LeftArm.bValid)
 	{

@@ -913,6 +913,19 @@ void AHoldoverGun::PlayShotSounds()
 	HoldoverAudio::PlayAtEars(this, HoldoverAudio::PickVariant(Data->TailSounds, LastTailVariant), Data->TailVolume * FMath::FRandRange(0.85f, 1.f), 0.02f, HoldoverAudio::TailConcurrency());
 }
 
+void AHoldoverGun::PlayHandlingSound(FName Name)
+{
+	if (!Data)
+	{
+		return;
+	}
+	if (const FHoldoverSoundList* List = Data->HandlingSounds.Find(Name))
+	{
+		int32& Last = LastHandlingVariant.FindOrAdd(Name, -1);
+		HoldoverAudio::PlayAtEars(this, HoldoverAudio::PickVariant(List->Sounds, Last), Data->HandlingVolume * FMath::FRandRange(0.85f, 1.f), 0.04f);
+	}
+}
+
 void AHoldoverGun::PlayGunSound(USoundBase* Sound) const
 {
 	if (Sound)

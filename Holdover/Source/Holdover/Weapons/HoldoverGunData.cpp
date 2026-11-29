@@ -572,9 +572,25 @@ void UHoldoverGunData::LoadImportedArt(UHoldoverGunData* D)
 	LoadSet(D->ShotSounds, TEXT("Shot"));
 	LoadSet(D->TailSounds, TEXT("Tail"));
 	LoadSet(D->MechSounds, TEXT("Mech"));
+	static const TCHAR* HandlingNames[] = { TEXT("SlideBack"), TEXT("SlideForward"), TEXT("SlideLock"), TEXT("SlideSeat"),
+		TEXT("ChargeBack"), TEXT("BoltForward"), TEXT("BoltLock"), TEXT("DryFire"), TEXT("Decock"), TEXT("SafetyClick"),
+		TEXT("MagRelease"), TEXT("MagIn"), TEXT("MagTap"), TEXT("MagPouch"), TEXT("Draw"), TEXT("Holster") };
+	for (const TCHAR* HName : HandlingNames)
+	{
+		if (D->HandlingSounds.Contains(HName))
+		{
+			continue;
+		}
+		TArray<TObjectPtr<USoundBase>> Found;
+		LoadSet(Found, HName);
+		if (Found.Num() > 0)
+		{
+			D->HandlingSounds.Add(HName).Sounds = MoveTemp(Found);
+		}
+	}
 
-	UE_LOG(LogHoldover, Log, TEXT("Gun art for %s: model %s, magazine %s, sounds %d shot / %d tail / %d action"), *Id,
+	UE_LOG(LogHoldover, Log, TEXT("Gun art for %s: model %s, magazine %s, sounds %d shot / %d tail / %d action / %d handling"), *Id,
 		D->GunMesh ? TEXT("imported") : TEXT("missing (gray stand-in)"),
 		D->MagazineMesh ? TEXT("imported") : TEXT("missing"),
-		D->ShotSounds.Num(), D->TailSounds.Num(), D->MechSounds.Num());
+		D->ShotSounds.Num(), D->TailSounds.Num(), D->MechSounds.Num(), D->HandlingSounds.Num());
 }
