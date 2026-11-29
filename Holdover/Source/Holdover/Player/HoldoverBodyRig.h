@@ -219,6 +219,50 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0.05", ClampMax = "2"))
 	float HoldRegripTime = 0.45f;
 
+	/** Small hand life (all bounded so a hand never goes into the gun or toward the eye). */
+	/** How far (cm) the support hand lifts off the gun at the middle of a regrip, and how far its fingers open (0..1). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "0", ClampMax = "1.5"))
+	float SupportRegripLift = 0.8f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "0", ClampMax = "0.5"))
+	float SupportRegripOpen = 0.3f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "0.3", ClampMax = "2"))
+	float SupportRegripTime = 0.9f;
+	/** Chance that the support hand regrips after a gun action it stayed on the gun for. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "0", ClampMax = "1"))
+	float RegripAfterActionChance = 0.5f;
+	/** Trigger finger laid along the frame (hand-fitted per gun) during gun actions; how fast it moves off and back (1/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life")
+	bool bTriggerFingerOffDuringActions = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "1", ClampMax = "30"))
+	float TriggerOffSpeed = 6.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "1", ClampMax = "30"))
+	float TriggerOnSpeed = 10.f;
+	/** Seconds the trigger finger rests on the frame during an idle shift. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "0.3", ClampMax = "5"))
+	float TriggerShiftTime = 1.6f;
+	/** Extra curl (deg) of the firing hand's lower three fingers when aiming (a firmer grip). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "0", ClampMax = "3"))
+	float AimSqueezeDegrees = 1.5f;
+	/** The firing hand slowly creeps down the grip in quick strings of shots, then regrips after a pause (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "0", ClampMax = "0.2"))
+	float GripCreepPerShot = 0.07f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "0", ClampMax = "0.6"))
+	float GripCreepMax = 0.4f;
+	/** Fast turns loosen the support hand a little (cm at most), so it seems to lag the gun. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "0", ClampMax = "0.8"))
+	float TurnLiftMax = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "0"))
+	float TurnLiftPerDegPerSec = 0.0025f;
+
+	/** Idle moves called by the character: the support hand loosens and takes the gun again; the trigger finger
+	 *  rests on the frame for a moment. */
+	void StartSupportRegrip(float Strength);
+	void StartTriggerShift();
+	/** How far into aiming the player is (0..1), for the firmer grip. */
+	void SetAimAlpha(float A) { AimAlphaNow = A; }
+	/** A shot broke (for the grip creeping in quick strings). */
+	void NotifyShot();
+
 	/** Test shots: the largest gap (cm) between where a wrist is drawn and where it should be on the gun since the
 	 *  last reset, both hands. Near zero means the drawn hands keep up with the gun. */
 	float MaxHandMiss = 0.f;
@@ -256,6 +300,7 @@ private:
 		FTransform HandLInGun;      // hand_l relative to the gun mesh
 		FVector Eye = FVector::ZeroVector; // the eye, in the mesh's component space (cm)
 		float EyeRelief = 0.f;
+		TArray<FQuat> IndexOff;     // index_01..03_r parent-relative rotations with the finger off the trigger (may be empty)
 	};
 
 	void CacheBones();
@@ -308,4 +353,23 @@ private:
 	/** The hold to draw this frame: picks a new hold when a gun action starts, and blends into it. */
 	const FHoldPose& UpdateActiveHold(const class UHoldoverGunData* Data);
 	const void* HoldCachedFor = nullptr;
+
+	/** Small hand life state (see the Arms|Life settings). */
+	void UpdateHandLife(const class AHoldoverGun* Gun, const FTransform& CamTM, float Dt);
+	float AimAlphaNow = 0.f;
+	float RegripT = -1.f;          // 0..1 through a support regrip, < 0 = none
+	float RegripStrength = 1.f;
+	float PendingRegripIn = -1.f;  // seconds until a regrip after an action, < 0 = none
+	float TriggerShiftLeft = 0.f;  // seconds left of an idle trigger-finger shift
+	float TriggerOff = 0.f;        // 0 = on the trigger, 1 = along the frame
+	float Squeeze = 0.f;
+	float GripCreep = 0.f;         // cm down the grip
+	int32 QuickShots = 0;
+	float SinceShot = 100.f;
+	float TurnLift = 0.f;
+	float LastViewYaw = 0.f;
+	bool bLifeHasYaw = false;
+	FName LifeLastAction;
+	bool bLifeWasBusy = false;
+	float MaxAwayInAction = 0.f;
 };

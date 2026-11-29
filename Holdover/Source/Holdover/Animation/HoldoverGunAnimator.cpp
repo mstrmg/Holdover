@@ -131,14 +131,22 @@ bool UHoldoverGunAnimator::Play(FName Action, bool bInHoldable, float StartTime)
 		}
 		else
 		{
-			const int32 N = Versions->Num();
+			// Rare versions (a fumbled mag, a slipped grab) now and then; otherwise one of the usual versions, never the
+			// same one twice in a row.
+			TArray<FName> Usual, Rare;
+			for (const FName& V : *Versions)
+			{
+				(V.ToString().Contains(TEXT("_rare")) ? Rare : Usual).Add(V);
+			}
+			const TArray<FName>& Pool = (Rare.Num() > 0 && (Usual.Num() == 0 || FMath::FRand() < RareChance)) ? Rare : Usual;
+			const int32 N = Pool.Num();
 			int32 Pick = FMath::RandRange(0, N - 1);
 			const FName* Last = LastVersion.Find(Action);
-			if (Last && (*Versions)[Pick] == *Last)
+			if (N > 1 && Last && Pool[Pick] == *Last)
 			{
 				Pick = (Pick + 1 + FMath::RandRange(0, N - 2)) % N;
 			}
-			Key = (*Versions)[Pick];
+			Key = Pool[Pick];
 			LastVersion.Add(Action, Key);
 		}
 	}
@@ -163,6 +171,7 @@ bool UHoldoverGunAnimator::PlayExact(FName Key, bool bInHoldable, float StartTim
 	}
 
 	Current = A;
+	PlaySpeed = SpeedScale * (1.f + FMath::FRandRange(-PlaySpeedJitter, PlaySpeedJitter));
 	Time = FMath::Clamp(StartTime, 0.f, A->Duration);
 	bHoldable = bInHoldable;
 	bHoldInput = bInHoldable;
@@ -217,7 +226,7 @@ void UHoldoverGunAnimator::Update(float DeltaSeconds, const FHoldoverAnimFrame& 
 	float Prev = Time;
 	if (Current)
 	{
-		float Next = Time + DeltaSeconds * SpeedScale;
+		float Next = Time + DeltaSeconds * PlaySpeed;
 		if (bHoldable && bHoldInput && Current->HoldAt >= 0.f && Time <= Current->HoldAt && Next >= Current->HoldAt)
 		{
 			Next = Current->HoldAt;
@@ -392,7 +401,7 @@ void UHoldoverGunAnimator::SampleFingers(float T)
 
 	static const FName Poses[] = {
 		TEXT("Grip"), TEXT("IndexTrigger"), TEXT("SupportWrap"), TEXT("PinchRack"),
-		TEXT("OverhandRack"), TEXT("OverhandRake"), TEXT("PalmMag"), TEXT("ThumbPress"), TEXT("Relaxed") };
+		TEXT("OverhandRack"), TEXT("OverhandRake"), TEXT("PalmMag"), TEXT("PalmMagIndex"), TEXT("ThumbPress"), TEXT("Relaxed") };
 
 	for (const FName& Pose : Poses)
 	{

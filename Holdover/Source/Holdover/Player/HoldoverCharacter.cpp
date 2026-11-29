@@ -365,6 +365,11 @@ void AHoldoverCharacter::OnGunFired(AHoldoverGun* InGun)
 	ShakeTime = 0.f;
 	ShakePhase = FVector(FMath::FRandRange(0.f, 2.f * PI), FMath::FRandRange(0.f, 2.f * PI), FMath::FRandRange(0.f, 2.f * PI));
 
+	if (BodyRig)
+	{
+		BodyRig->NotifyShot();
+	}
+
 	// The trigger finger's press and release. The shot has already broken, so start the timeline at its break.
 	if (!Animator->IsBusy())
 	{
@@ -541,6 +546,7 @@ void AHoldoverCharacter::Tick(float DeltaSeconds)
 	UpdateRecoil(DeltaSeconds);
 	ApplyHeadKick();
 	UpdateSway(DeltaSeconds);
+	UpdateLife(DeltaSeconds);
 	UpdateHold(DeltaSeconds);
 	UpdateDebugView();
 	UpdateTestShots(DeltaSeconds);
@@ -1603,7 +1609,8 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 	Kicked.SetLocation(Pivot + KickRot.RotateVector(Hold.GetLocation() - Pivot) + FVector(-BackInHands, Kick[5], Kick[4]));
 
 	// Gun weight: it trails the view and body motion, turning about the wrist and forearm behind the grip.
-	const float SwayScale = FMath::Max(SwayStrength, 0.f) * FMath::Lerp(1.f, SwayWhileAiming, A);
+	// Tired arms (rifles held up a long time) sway more.
+	const float SwayScale = FMath::Max(SwayStrength, 0.f) * FMath::Lerp(1.f, SwayWhileAiming, A) * (1.f + TiredSwayGain * Tired);
 	const float LagPitch = SoftLimit(SwayAngle.X * SwayScale, SwayMaxDegrees);
 	const float LagYaw = SoftLimit(SwayAngle.Y * SwayScale, SwayMaxDegrees);
 	const FQuat SwayRot = FRotator(LagPitch, LagYaw, LagYaw * SwayRollPerYaw).Quaternion();
@@ -1612,7 +1619,7 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 	Swayed.SetRotation((SwayRot * Kicked.GetRotation()).GetNormalized());
 	Swayed.SetLocation(SwayPivot + SwayRot.RotateVector(Kicked.GetLocation() - SwayPivot)
 		+ SoftLimit(MoveSway * SwayScale, MoveSwayMaxCm));
-	BaseGunInCamera = Swayed;
+	BaseGunInCamera = LifeOffset(Swayed, GripLocal, A);
 
 	FHoldoverAnimFrame Frame;
 	Frame.BaseGunInCamera = BaseGunInCamera;
@@ -1621,6 +1628,156 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 	Animator->Update(DeltaSeconds, Frame);
 
 	GunHold->SetRelativeTransform(Animator->GetGunInCamera());
+}
+
+// =====================================================================
+// Life: breathing, tired arms, tremor, steps, fidgets, relaxing, shooter style
+// =====================================================================
+
+void AHoldoverCharacter::UpdateLife(float DeltaSeconds)
+{
+	const float Dt = FMath::Min(DeltaSeconds, 0.1f);
+	LifeTime += Dt;
+	if (LifeTime <= Dt)
+	{
+		// This session's shooter style.
+		StyleCant = FMath::FRandRange(-StyleCantRange, StyleCantRange);
+		StyleHeight = FMath::FRandRange(-StyleHeightRange, StyleHeightRange);
+		NextFidgetAt = FMath::FRandRange(FidgetMin, FidgetMax);
+	}
+	BreathPhase += Dt * 2.f * PI * BreathRate * (1.f + 0.15f * FMath::Sin(LifeTime * 0.37f));   // breaths are never quite even
+
+	// Tired arms: only rifles, only while aimed; they recover twice as fast as they tire.
+	const bool bRifle = Gun && Gun->GetData() && !Gun->GetData()->bIsPistol;
+	if (bRifle && AimAlpha > 0.9f)
+	{
+		AimHeldTime += Dt;
+	}
+	else
+	{
+		AimHeldTime = FMath::Max(0.f, AimHeldTime - 2.f * Dt);
+	}
+	Tired = FMath::Clamp((AimHeldTime - TiredAfterSeconds) / FMath::Max(TiredRampSeconds, 1.f), 0.f, 1.f);
+
+	if (BodyRig)
+	{
+		BodyRig->SetAimAlpha(AimAlpha);
+	}
+
+	// A little shake after each gun action.
+	const bool bBusy = Animator && Animator->IsBusy();
+	if (bWasAnimBusy && !bBusy)
+	{
+		TremorAmp = 1.f;
+	}
+	bWasAnimBusy = bBusy;
+	TremorAmp *= FMath::Exp(-Dt / FMath::Max(TremorFade, 0.1f));
+
+	// Idle: anything the player does resets it.
+	const FRotator Rot = GetControlRotation();
+	const bool bLooking = FMath::Abs(FRotator::NormalizeAxis(Rot.Yaw - LastControlRot.Yaw)) + FMath::Abs(Rot.Pitch - LastControlRot.Pitch) > 0.05f;
+	LastControlRot = Rot;
+	const bool bActive = bBusy || bAimHeld || bLooking || GetVelocity().Size2D() > 10.f || (Gun && Gun->IsTriggerHeld());
+	if (bActive)
+	{
+		IdleTime = 0.f;
+		NextFidgetAt = FMath::FRandRange(FidgetMin, FidgetMax);
+	}
+	else
+	{
+		IdleTime += Dt;
+	}
+	const float RelaxTarget = IdleTime > RelaxAfterSeconds ? 1.f : 0.f;
+	RelaxWeight = FMath::FInterpConstantTo(RelaxWeight, RelaxTarget, Dt, RelaxTarget > RelaxWeight ? 1.f / 0.9f : 1.f / 0.35f);
+
+	// Fidgets: a gun-only move from the timelines, or the support hand's regrip and the trigger finger's shift (rig).
+	if (!bActive && IdleTime > NextFidgetAt && RelaxWeight < 0.01f && AimAlpha < 0.05f && Animator && !Animator->IsPlaying())
+	{
+		NextFidgetAt = IdleTime + FMath::FRandRange(FidgetMin, FidgetMax);
+		TArray<FName> Options;
+		for (const TCHAR* N : { TEXT("Fidget_Roll"), TEXT("Fidget_Shoulder"), TEXT("Fidget_MagPat") })
+		{
+			if (Animator->HasAction(N))
+			{
+				Options.Add(N);
+			}
+		}
+		Options.Add(TEXT("Rig_Regrip"));
+		Options.Add(TEXT("Rig_Trigger"));
+		const FName Pick = Options[FMath::RandRange(0, Options.Num() - 1)];
+		if (Pick == TEXT("Rig_Regrip"))
+		{
+			if (BodyRig) BodyRig->StartSupportRegrip(1.f);
+		}
+		else if (Pick == TEXT("Rig_Trigger"))
+		{
+			if (BodyRig) BodyRig->StartTriggerShift();
+		}
+		else
+		{
+			Animator->Play(Pick, false);
+		}
+	}
+}
+
+FTransform AHoldoverCharacter::LifeOffset(const FTransform& Held, const FVector& GripLocal, float Aim) const
+{
+	const UHoldoverGunData* D = Gun ? Gun->GetData() : nullptr;
+	const bool bPistol = !D || D->bIsPistol;
+	const float NotAimed = 1.f - Aim;
+	// Rotations about a point behind the grip (the wrist / the shoulder pocket).
+	float Pitch = 0.f, Yaw = 0.f, Roll = 0.f;
+	FVector Move = FVector::ZeroVector;
+
+	// Breathing (smaller when aimed and braced).
+	const float B = FMath::Sin(BreathPhase);
+	const float Breath = FMath::Lerp(1.f, 0.6f, Aim);
+	Move.Z += BreathHeight * B * Breath;
+	Pitch += BreathPitch * FMath::Sin(BreathPhase - 0.6f) * Breath;
+
+	// Tired arms: a slow, uneven wobble on top of the bigger sway.
+	if (Tired > 0.f)
+	{
+		Pitch += 0.25f * Tired * (FMath::Sin(LifeTime * 4.1f) + 0.6f * FMath::Sin(LifeTime * 7.3f + 1.f));
+		Yaw += 0.2f * Tired * FMath::Sin(LifeTime * 3.3f + 2.f);
+	}
+
+	// Shake after a quick action.
+	if (TremorAmp > 0.01f)
+	{
+		const float T = LifeTime;
+		Pitch += TremorDegrees * TremorAmp * (FMath::Sin(T * 53.f) + 0.7f * FMath::Sin(T * 71.f + 1.3f)) * 0.6f;
+		Yaw += TremorDegrees * TremorAmp * (FMath::Sin(T * 61.f + 0.4f) + 0.5f * FMath::Sin(T * 83.f)) * 0.6f;
+	}
+
+	// Steps.
+	const float Speed = GetVelocity().Size2D();
+	const float Step = FMath::Clamp(Speed / FMath::Max(WalkSpeed, 1.f), 0.f, 1.5f) * FMath::Lerp(1.f, 0.5f, Aim);
+	if (Step > 0.01f)
+	{
+		Move.Z += -GunStepBob * FMath::Abs(FMath::Sin(WalkPhase)) * Step;
+		Move.Y += 0.6f * GunStepBob * FMath::Sin(WalkPhase) * Step;
+		Roll += GunStepRoll * FMath::Sin(WalkPhase) * Step;
+	}
+
+	// Relaxed: the gun sinks and the muzzle dips (never while aimed).
+	const float R = RelaxWeight * NotAimed;
+	const float Drop = bPistol ? RelaxDrop.X : RelaxDrop.Y;
+	const float Dip = bPistol ? RelaxPitch.X : RelaxPitch.Y;
+	const float Rs = R * R * (3.f - 2.f * R);
+	Move.Z -= Drop * Rs;
+	Pitch -= Dip * Rs;
+
+	// Shooter style: the gun carried a touch canted, higher or lower (sights stay true when aimed).
+	Roll += StyleCant * FMath::Lerp(1.f, 0.3f, Aim);
+	Move.Z += StyleHeight * NotAimed;
+
+	const FQuat Q = FRotator(Pitch, Yaw, Roll).Quaternion();
+	const FVector Pivot = Held.TransformPosition(GripLocal) - FVector(bPistol ? 8.f : 0.f, 0.f, 0.f);
+	FTransform Out = Held;
+	Out.SetRotation((Q * Held.GetRotation()).GetNormalized());
+	Out.SetLocation(Pivot + Q.RotateVector(Held.GetLocation() - Pivot) + Move);
+	return Out;
 }
 
 // =====================================================================

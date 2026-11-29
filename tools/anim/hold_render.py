@@ -30,7 +30,9 @@ gm = sc.objects["NewGun"]; gmat = gm.data.materials[0]; gmat.use_nodes = True; g
 def look(pos, tgt, lens):
     cam.location = pos; d = (Vector(tgt) - Vector(pos)).normalized()
     cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler(); cam_d.lens = lens
+VIEWS = os.environ.get("VIEWS", "eye,left,right,front,top,under").split(",")
 def shot(name):
+    if name not in VIEWS: return
     sc.render.filepath = "/tmp/bt/hp/rend/%s_%s%s.png" % (GUN, name, TAG); bpy.ops.render.render(write_still=True)
 # eye view: 90 degree horizontal field of view
 look(E, E + fwd, 18.0); cam_d.sensor_width = 36; cam_d.clip_start = EYE_CLIP; shot("eye"); cam_d.clip_start = 0.01
@@ -38,6 +40,7 @@ gc = g.matrix_world.translation
 side = Vector((-fwd.y, fwd.x, 0)).normalized()     # gun's left
 look(gc + side * 0.55 + Vector((0, 0, 0.12)) + fwd * 0.05, gc + fwd * 0.02, 50); shot("left")
 look(gc - side * 0.55 + Vector((0, 0, 0.10)) + fwd * 0.05, gc + fwd * 0.02, 50); shot("right")
+look(gc - side * 0.30 + Vector((0, 0, 0.04)) + fwd * 0.02, gc + fwd * 0.02, 50); shot("rightclose")
 look(gc + fwd * 0.9 + Vector((0, 0, 0.25)) - side * 0.3, gc - fwd * 0.1, 35); shot("front")
 look(E + Vector((0,0,0.6)) - fwd*0.4, gc, 30); shot("top")
 look(gc + fwd * 0.35 - Vector((0, 0, 0.30)) + side * 0.2, gc + fwd * 0.03 - Vector((0, 0, 0.06)), 50); shot("under")

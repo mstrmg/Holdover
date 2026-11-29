@@ -574,7 +574,7 @@ void UHoldoverGunData::LoadImportedArt(UHoldoverGunData* D)
 	LoadSet(D->MechSounds, TEXT("Mech"));
 	static const TCHAR* HandlingNames[] = { TEXT("SlideBack"), TEXT("SlideForward"), TEXT("SlideLock"), TEXT("SlideSeat"),
 		TEXT("ChargeBack"), TEXT("BoltForward"), TEXT("BoltLock"), TEXT("DryFire"), TEXT("Decock"), TEXT("SafetyClick"),
-		TEXT("MagRelease"), TEXT("MagIn"), TEXT("MagTap"), TEXT("MagPouch"), TEXT("Draw"), TEXT("Holster") };
+		TEXT("MagRelease"), TEXT("MagIn"), TEXT("MagBump"), TEXT("MagTap"), TEXT("MagPouch"), TEXT("Draw"), TEXT("Holster") };
 	for (const TCHAR* HName : HandlingNames)
 	{
 		if (D->HandlingSounds.Contains(HName))

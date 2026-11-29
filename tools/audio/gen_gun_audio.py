@@ -459,6 +459,10 @@ def handling(gid, g, name):
         add_at(y, plastic(0.35, 1100), 0.058)
         add_at(y, tick(1.0, 9000), 0.062)
         add_at(y, impact(h, 0.6, ring_mul=1.5, body_mul=0.8), 0.064)
+    elif name == "MagBump":                                               # mag front catches the lip of the well
+        add_at(y, tick(0.8, 8000), 0)
+        add_at(y, impact(h, 0.4, ring_mul=1.7, body_mul=0.4, seconds=0.15), 0.001)
+        add_at(y, plastic(0.2, 1200), 0.002)
     elif name == "MagTap":                                                # palm slaps the base plate
         thud = lowpass(noise(int(0.03 * SR)) * np.exp(-np.arange(int(0.03 * SR)) / 160), 700)
         add_at(y, thud, 0, 1.2)
@@ -493,7 +497,7 @@ def used_handling(gun):
 
 
 HANDLING_NAMES = ("SlideBack", "SlideForward", "SlideLock", "SlideSeat", "ChargeBack", "BoltForward", "BoltLock", "DryFire",
-                  "Decock", "SafetyClick", "MagRelease", "MagIn", "MagTap", "MagPouch", "Draw", "Holster")
+                  "Decock", "SafetyClick", "MagRelease", "MagIn", "MagBump", "MagTap", "MagPouch", "Draw", "Holster")
 
 
 # ---------------------------------------------------------------- main
