@@ -594,7 +594,7 @@ void UHoldoverBodyRig::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 }
 
 // =====================================================================
-// Hold poses (Data/HoldPoses/<Pistol|Rifle>.json, posed in Blender around each gun model)
+// Hold poses (Data/HoldPoses/<GunId>.json per gun, else <Pistol|Rifle>.json; posed in Blender around each gun model)
 // =====================================================================
 
 namespace
