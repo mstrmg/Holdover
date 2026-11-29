@@ -56,6 +56,7 @@ Only these names are used. The game defines the curls; weights blend.
 | `OverhandRake` | Rifle charging handle (AK): hand over the top of the receiver, palm down, fingers nearly straight and flat down the right side, little finger just ahead of the knob, thumb opened out clear of the receiver, to rake it back. |
 | `PalmMag` | Hand cupped around a magazine body, index finger along the front. |
 | `PalmMagIndex` | Like `PalmMag`, with the index finger straight along the front of the magazine as it goes in (used in every other version of the reloads). |
+| `Open` | Flat, open hand (straighter than the mannequin's bent resting fingers). Used while the support hand travels palm-toward-the-gun (FAL charging and press check), so the fingers never reach into the gun. |
 | `ThumbPress` | Thumb extended to push a lever or button (safety, slide stop, mag release). |
 | `Relaxed` | Open hand. |
 

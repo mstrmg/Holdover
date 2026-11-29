@@ -7,7 +7,7 @@ docs/weapons/<gun>.md. Edit this file, not the JSON.
 import json, math, os, random, sys, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT = os.path.join(ROOT, "Holdover", "Data", "GunAnims")
+OUT = os.environ.get("ANIM_OUT") or os.path.join(ROOT, "Holdover", "Data", "GunAnims")
 
 # ---------------------------------------------------------------- small vector / rigid-transform helpers
 def add(a, b): return [a[i] + b[i] for i in range(3)]
@@ -94,6 +94,8 @@ FINGER_POSES = {
     "PalmMagIndex": {"thumb": [30, 20, 10], "index": [0, 0, 0],    "middle": [60, 70, 35], "ring": [65, 75, 35], "pinky": [70, 75, 30]},
     "ThumbPress":   {"thumb": [-10, 0, 0]},
     "Relaxed":      {"thumb": [5, 5, 5],    "index": [10, 15, 10], "middle": [15, 20, 10], "ring": [20, 20, 10], "pinky": [20, 25, 10]},
+    # flat, open hand (the mannequin's reference fingers are bent; this straightens them)
+    "Open":         {"thumb": [0, 0, 0],    "index": [-10, -20, -10], "middle": [-10, -20, -10], "ring": [-10, -20, -10], "pinky": [-10, -20, -10]},
 }
 
 # ---------------------------------------------------------------- gun data (from docs/weapons/*.md)
@@ -625,6 +627,8 @@ BR_F = _T.get("br_f", [0.6, -0.3, -0.75])
 FAL_PC_OUT = _T.get("fal_pc_out", [40, -90]); FAL_PC_ROLL = _T.get("fal_pc_roll", 10)   # FAL press check: lower, less roll
 RAKE_FX = _T.get("rake_fx", 0.5)          # AK rake: fingers angled forward (wrist straight)
 FAL_HF = _T.get("fal_hf", [0.7, -0.2, -0.7])
+FAL_OFF = _T.get("fal_off", [0, 44, -12])   # palm 4.4 cm out from the handle: curled fingers reach it, not the receiver
+FAL_PALM = _T.get("fal_palm", [0, -1, 0]); FAL_POSE = _T.get("fal_pose", "PinchRack")
 AR_OUT = _T.get("ar_out", [120, -90])     # AR charge: rifle out 12 cm and down 9 cm
 UNDER_F = _T.get("under_f", [0.9, -0.45, 0])
 SIDE_F = _T.get("side_f", [0.9, 0, 0.45]); SIDE_Z = _T.get("side_z", 30)
@@ -681,8 +685,8 @@ def rifle_actions(g):
         elif g["style"] == "fal":
             # support hand comes back to the left-side handle (the handle does not move when firing)
             side, fingers_hold = "L", "SupportWrap"
-            hf, hpalm = FAL_HF, [0, -1, 0]
-            off = [0, 14, 6]
+            hf, hpalm = FAL_HF, FAL_PALM
+            off = FAL_OFF
         else:
             # AR: support hand to the T-handle at the back of the upper, pinch and pull straight back
             side, fingers_hold = "L", "SupportWrap"
@@ -739,7 +743,16 @@ def rifle_actions(g):
             a.fingers(side, fingers_hold, [K(0, 0), K(0.18, 1), K(pulled + 0.12, 1), K(0.85, 0)])
         else:
             a.fingers(side, fingers_hold, [K(0, 1), K(0.15, 0), K(0.75, 0), K(0.92, 1)])
-            a.fingers(side, "PinchRack", [K(0.15, 0), K(grab, 1), K(pulled + 0.04, 1), K(pulled + 0.12, 0)])
+            if g["style"] == "fal" and not g.get("legacy"):
+                # the fingers stay open while the hand travels with its palm toward the gun (curled, they reached
+                # through the handguard and the receiver) and close on the handle only at the grab
+                a.fingers(side, FAL_POSE, [K(grab - 0.06, 0), K(grab, 1), K(pulled + 0.03, 1), K(pulled + 0.08, 0)])
+                # the mannequin's resting fingers are bent; travelling palm-toward-the-gun they are held open and flat
+                end = 0.80 if not lock_open else 0.95
+                a.fingers(side, "Open", [K(0.04, 0), K(0.13, 1), K(grab - 0.06, 1), K(grab, 0), K(pulled + 0.03, 0), K(pulled + 0.10, 1),
+                                         K(end - 0.04, 1), K(end + 0.08, 0)])
+            else:
+                a.fingers(side, "PinchRack", [K(0.15, 0), K(grab, 1), K(pulled + 0.04, 1), K(pulled + 0.12, 0)])
         roll = 10 if (side == "R" or off is None) else -12
         a.gun("rotX", [K(0, 0), K(0.25, roll), K(0.75, roll), K(0.95, 0)], pivot=g["grip_socket"])
         if g["style"] == "ar" and not g.get("legacy"):
@@ -921,7 +934,7 @@ def rifle_actions(g):
     if g["style"] == "ak":
         side, hf, hpalm, off = "R", [0.3, 0.2, -0.93], [0, 1, 0], [0, -14, 6]
     elif g["style"] == "fal":
-        side, hf, hpalm, off = "L", FAL_HF, [0, -1, 0], [0, 14, 6]
+        side, hf, hpalm, off = "L", FAL_HF, FAL_PALM, FAL_OFF
     elif g.get("legacy"):
         side, hf, hpalm, off = "L", [0.2, -0.95, 0.1], [-0.25, 0, -1], [-6, 10, 14]
     else:
@@ -937,7 +950,10 @@ def rifle_actions(g):
         a.gun("tX", [K(0, 0), K(0.3, out[0]), K(1.05, out[0]), K(1.3, 0)])
         a.gun("tZ", [K(0, 0), K(0.3, out[1]), K(1.05, out[1]), K(1.3, 0)])
     hold_pose = "Grip" if side == "R" else "SupportWrap"
-    a.fingers(side, hold_pose, [K(0, 1), K(0.15, 0), K(1.15, 0), K(1.35, 1)]).fingers(side, "PinchRack", [K(0.15, 0), K(0.3, 1), K(1.05, 1), K(1.15, 0)])
+    a.fingers(side, hold_pose, [K(0, 1), K(0.15, 0), K(1.15, 0), K(1.35, 1)]).fingers(side, FAL_POSE if g["style"] == "fal" else "PinchRack",
+        [K(0.24, 0), K(0.3, 1), K(1.05, 1), K(1.11, 0)] if g["style"] == "fal" else [K(0.15, 0), K(0.3, 1), K(1.05, 1), K(1.15, 0)])
+    if g["style"] == "fal" and not g.get("legacy"):
+        a.fingers(side, "Open", [K(0.05, 0), K(0.15, 1), K(0.24, 1), K(0.3, 0), K(1.05, 0), K(1.11, 1), K(1.18, 1), K(1.3, 0)])
     if g["handle_moves_with_carrier"]:
         a.bone(car, "tX", [K(0.3, 0), K(0.45, -open_mm), K(0.95, -open_mm), K(1.05, 0)])
     else:
@@ -1706,7 +1722,10 @@ def add_variants(acts, gun):
 def main():
     os.makedirs(OUT, exist_ok=True)
     all_errs = []
+    only = [x for x in os.environ.get("ANIM_ONLY", "").split(",") if x]
     for gun, g in GUNS.items():
+        if only and gun not in only:
+            continue
         acts, states, holdd = (pistol_actions if g["kind"] == "pistol" else rifle_actions)(g)
         base = [n for n in acts if "_v" not in n]
         for a in acts.values(): fix_fingers(a, holdd)

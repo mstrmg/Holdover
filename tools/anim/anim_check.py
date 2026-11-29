@@ -7,7 +7,7 @@ from mathutils.bvhtree import BVHTree
 
 GUN = os.environ["GUN"]; RIFLE = GUN.startswith("Rifle"); FPS = float(os.environ.get("FPS", "20"))
 REPO = "/home/claude/Holdover"
-TL = json.load(open("%s/Holdover/Data/GunAnims/%s.json" % (REPO, GUN)))
+TL = json.load(open("%s/%s.json" % (os.environ.get("TL_DIR") or REPO + "/Holdover/Data/GunAnims", GUN)))
 HJ = json.load(open("%s/Holdover/Data/HoldPoses/%s.json" % (REPO, GUN)))
 SOCK = {k: Vector(v) for k, v in json.load(open("/tmp/bt/gm/%s.json" % GUN))["bones"].items()}
 npz = np.load("/tmp/bt/gm/%s.npz" % GUN); VN, FN, ON = npz["v"], npz["f"], npz["obj"]
@@ -212,14 +212,87 @@ def moving_parts(act):
     if any(a.get("bone") for a in act.get("attach", [])): parts |= {"Magazine", "MagFollower", "MagRounds", "Rounds"}
     return {p for p in np.unique(ON) if any(str(p).startswith(m) for m in parts)}
 
+# ---------------- fingers (as UHoldoverBodyRig::CurlFingers, left hand blended from the hold by "away") ----------------
+POSES = {"Relaxed": ([(10, 10, 5), (15, 15, 10), (18, 18, 10), (20, 20, 12), (22, 22, 12)], 0x1F),
+         "Grip": ([(20, 30, 20), (10, 5, 5), (75, 85, 50), (78, 85, 50), (80, 85, 50)], 0x1F),
+         "IndexTrigger": ([(0, 0, 0), (35, 50, 25), (0, 0, 0), (0, 0, 0), (0, 0, 0)], 0x02),
+         "SupportWrap": ([(15, 20, 10), (60, 70, 40), (65, 75, 45), (68, 75, 45), (70, 75, 45)], 0x1F),
+         "PinchRack": ([(10, 25, 20), (45, 60, 40), (70, 80, 50), (72, 80, 50), (75, 80, 50)], 0x1F),
+         "OverhandRack": ([(25, 30, 20), (50, 55, 30), (55, 60, 35), (58, 60, 35), (60, 60, 35)], 0x1F),
+         "OverhandRake": ([(-60, 0, 0), (45, 40, 20), (45, 40, 20), (30, 40, 20), (25, 40, 20)], 0x1F),
+         "PalmMag": ([(30, 30, 15), (20, 25, 15), (55, 60, 35), (58, 60, 35), (60, 60, 35)], 0x1F),
+         "PalmMagIndex": ([(30, 30, 15), (0, 0, 0), (55, 60, 35), (58, 60, 35), (60, 60, 35)], 0x1F),
+         "ThumbPress": ([(0, 0, 0)] * 5, 0x01),
+         "Open": ([(0, 0, 0), (-10, -20, -10), (-10, -20, -10), (-10, -20, -10), (-10, -20, -10)], 0x1F)}
+_extra = os.environ.get("POSES_JSON")
+if _extra: POSES.update({k: (v[0], v[1]) for k, v in json.load(open(_extra)).items()})
+FNAMES = ["thumb", "index", "middle", "ring", "pinky"]
+def finger_weights(keys, t):
+    out = {}
+    for pose in {k["pose"] for k in keys}:
+        ks = [k for k in keys if k["pose"] == pose]
+        if t <= ks[0]["t"]: out[pose] = ks[0]["weight"]; continue
+        v = ks[-1]["weight"]
+        for i in range(len(ks) - 1):
+            if t < ks[i + 1]["t"]:
+                a = ease((t - ks[i]["t"]) / max(ks[i + 1]["t"] - ks[i]["t"], 1e-6), ks[i].get("ease", "linear"))
+                v = ks[i]["weight"] + (ks[i + 1]["weight"] - ks[i]["weight"]) * a; break
+        out[pose] = v
+    return out
+def curls(w):
+    c = [0.0] * 15; tot = 0.0
+    for p, x in w.items():
+        if p in POSES and POSES[p][1] == 0x1F and x > 0:
+            tot += x
+            for f in range(5):
+                for j in range(3): c[f * 3 + j] += POSES[p][0][f][j] * x
+    if tot < 1:
+        for f in range(5):
+            for j in range(3): c[f * 3 + j] += POSES["Relaxed"][0][f][j] * (1 - tot)
+        tot = 1
+    c = [x / tot for x in c]
+    for p, x in w.items():
+        if p in POSES and POSES[p][1] != 0x1F and x > 0:
+            a = min(x, 1.0)
+            for f in range(5):
+                if POSES[p][1] & (1 << f):
+                    for j in range(3): c[f * 3 + j] += (POSES[p][0][f][j] - c[f * 3 + j]) * a
+    return c
+def set_left_fingers(act, t, away):
+    keys = act.get("fingersL") or []
+    c = curls(finger_weights(keys, t)) if keys else None
+    for f in range(5):
+        for j in range(3):
+            n = "%s_%02d_l" % (FNAMES[f], j + 1)
+            if n not in pb: continue
+            q = HOLD_Q[n]
+            if c is not None and away > 0:
+                q = q.slerp(Quaternion((0, 0, 1), math.radians(c[f * 3 + j])), min(away, 1.0))
+            pb[n].rotation_quaternion = q
+LIFT = float(os.environ.get("LIFT", "3.0")); LOPEN = float(os.environ.get("LOPEN", "0.6"))
+def lift_off(W, Q, away):
+    """as the game: while the support hand leaves or comes back to its place on the gun, it lifts off along its palm
+    and opens its fingers (both peak half-way)"""
+    k = math.sin(math.pi * min(max(away, 0.0), 1.0))
+    if k <= 0: return
+    W -= (Q.to_matrix() @ ARM["l"]["lp"]).normalized() * LIFT * k
+    o = LOPEN * k
+    for f in range(5):
+        for j in range(3):
+            n = "%s_%02d_l" % (FNAMES[f], j + 1)
+            if n in pb: pb[n].rotation_quaternion = pb[n].rotation_quaternion.slerp(Quaternion(), o * (0.5 if f == 0 else 1.0))
+FING = {s: np.concatenate([VS[n] for n in VS if n.endswith("_" + s) and n.startswith(("index", "middle", "ring", "pinky", "thumb"))])[::2] for s in "lr"}
+
 def run_action(name, act, shots=()):
-    skip = moving_parts(act); bvh = bvh_for(skip)
+    skip = moving_parts(act) | set(x for x in os.environ.get("SKIP", "").split(",") if x); bvh = bvh_for(skip)
     dur = act["duration"]; n = max(2, int(dur * FPS) + 1); res = []
     for i in range(n + 1):
         t = dur * i / n
         Gt = gun_tm(act, t); Gi = Gt.inverted()
         HR = Gt @ HRg; WR = HR.translation.copy(); QR = HR.to_3x3().normalized().to_quaternion()
         WL, QL, away = sample_left(act, t, Gt)
+        set_left_fingers(act, t, away)
+        lift_off(WL, QL, away)
         off = Vector()
         off = slide_off(off, "r", WR); off = slide_off(off, "l", WL); off = slide_off(off, "r", WR)
         _, missR = solve_arm("r", WR, QR, off); _, missL = solve_arm("l", WL, QL, off)
@@ -233,9 +306,11 @@ def run_action(name, act, shots=()):
         for s in "lr":
             P = co[PALM[s]]; Pl = [Gi @ Vector(p) for p in P]
             pen[s] = round(depth_inside(bvh, Pl), 2)
+            Fl = [Gi @ Vector(p) for p in co[FING[s]]]
+            pen["f" + s] = round(depth_inside(bvh, Fl), 2)
         r = dict(t=round(t, 3), eye=round(d_eye, 1), fore=round(d_fore, 1), away=round(away, 2), off=round(off.length, 1),
                  missL=round(missL, 1), extR=rep["r"]["ext"], ulnR=rep["r"]["ulnar"], extL=rep["l"]["ext"], ulnL=rep["l"]["ulnar"],
-                 twL=rep["l"]["hand_twist"], penR=pen["r"], penL=pen["l"])
+                 twL=rep["l"]["hand_twist"], penR=pen["r"], penL=pen["l"], fpenL=pen["fl"], fpenR=pen["fr"])
         res.append(r)
         for st in shots:
             if abs(st - t) <= dur / n / 2 + 1e-6: shoot(name, t, Gt, off)
@@ -281,6 +356,6 @@ if __name__ == "__main__":
         rs = run_action(a, TL["actions"][a], [float(x.split("@")[1]) for x in os.environ.get("SHOTS", "").split(",") if x.startswith(a + "@")]); out[a] = rs
         w = dict(eye=min(r["eye"] for r in rs), fore=min(r["fore"] for r in rs),
                  ext=max(max(abs(r["extR"]), abs(r["extL"])) for r in rs), uln=max(max(abs(r["ulnR"]), abs(r["ulnL"])) for r in rs),
-                 pen=max(max(r["penR"], r["penL"]) for r in rs), off=max(r["off"] for r in rs), miss=max(r["missL"] for r in rs))
+                 pen=max(max(r["penR"], r["penL"]) for r in rs), fpen=max(r["fpenL"] for r in rs), fpen_t=max(rs, key=lambda r: r["fpenL"])["t"], off=max(r["off"] for r in rs), miss=max(r["missL"] for r in rs))
         print("ACT", a, json.dumps(w), round(time.time() - t0), flush=True)
     json.dump(out, open("/tmp/bt/hp/out/anim_%s.json" % GUN, "w"))

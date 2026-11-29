@@ -102,6 +102,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun Sway", meta = (ClampMin = "0", ClampMax = "1"))
 	float SwayWhileAiming = 0.6f;
 
+	/** During thumb actions done while aiming (safety, slide release), how much less the gun moves (0 = the full
+	 *  timeline move, 1 = none), so the sights stay at the eye. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Aim", meta = (ClampMin = "0", ClampMax = "1"))
+	float AimKeepGunDamping = 0.7f;
+
 	/** Starting, stopping and strafing shift the gun: cm/s of hand speed per cm/s of body speed change. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun Sway")
 	float MoveInertia = 0.05f;
@@ -183,6 +188,14 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Body")
 	TSoftClassPtr<UAnimInstance> BodyAnimClass;
+
+	/** Realistic skin for the first-person arms and hands (fitted to Manny's skeleton, tools/hands/). Missing = mannequin arms. */
+	UPROPERTY(EditAnywhere, Category = "Body")
+	TSoftObjectPtr<USkeletalMesh> ArmsSkinMesh;
+
+	/** Show the realistic arms and hands instead of the mannequin's (same grips: the skin follows the mannequin bone by bone). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
+	bool bRealisticArms = true;
 
 	/** First-person arms: idle hold animation looped while holding a pistol (Manny skeleton). */
 	UPROPERTY(Config, EditAnywhere, Category = "Body")
@@ -300,6 +313,16 @@ private:
 	float SweepWorstT = 0.f;
 	FName SweepWorstBone;
 
+	/** holdover.TestShots 8: arm steadiness. For each gun, with steady elbows off and then on: stand at the ready, aim,
+	 *  look around and fire, and log how far the shoulders, elbows and hands travel as seen from the eye ([Steady]). */
+	void UpdateSteadyTest(float DeltaSeconds);
+	int32 SteadySlot = -1;
+	int32 SteadyPass = 0;
+	int32 SteadyPhase = 0;
+	float SteadyPhaseTime = 0.f;
+	float SteadyShotTime = 0.f;
+	float SteadyBaseYaw = 0.f;
+
 	/** Test runs: put the player back where the run started (a pile of dropped mags underfoot once moved them mid-run). */
 	void ResetTestStand();
 	bool bTestStandSet = false;
@@ -343,6 +366,10 @@ private:
 	/** The first-person arms you see, moved with the gun by the body rig. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UPoseableMeshComponent> ArmsMesh;
+
+	/** Realistic arms and hands drawn in place of ArmsMesh, posed from it every frame. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UPoseableMeshComponent> ArmsSkin;
 
 	void UpdateArmsAnimation();
 

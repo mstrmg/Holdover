@@ -64,6 +64,17 @@ public:
 	 */
 	void SetupArms(USkeletalMeshComponent* InArmsDriver, UPoseableMeshComponent* InArms);
 
+	/**
+	 * Realistic arms: InSkin is a separate mesh skinned in Manny's reference pose (bones matched by name). Every frame each
+	 * matched bone gets the same move from the reference pose as the first-person arms' bone, so grips are unchanged.
+	 */
+	void SetupArmsSkin(UPoseableMeshComponent* InSkin);
+	bool HasArmsSkin() const { return bSkinReady; }
+
+	/** Bones (and everything below them) not drawn on the mannequin arms while the realistic skin is shown. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms")
+	TArray<FName> SkinHidesArmsBones = { TEXT("upperarm_l"), TEXT("upperarm_r") };
+
 	/** Arms follow the gun (false = arms keep the locomotion pose, e.g. no gun in hand). Used on the shadow body. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	bool bArmsOnGun = true;
@@ -183,6 +194,30 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "10"))
 	FVector2D ArmEyeRadius = FVector2D(5.5f, 4.f);
 
+	/** How far (cm) the support hand lifts off along its palm half-way through leaving or returning to the gun. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "0", ClampMax = "10"))
+	float SupportLiftOff = 4.f;
+	/** How far the support hand's fingers open (0..1 toward flat) half-way through leaving or returning to the gun. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms|Life", meta = (ClampMin = "0", ClampMax = "1"))
+	float SupportLiftOffOpen = 0.8f;
+
+	/** Keep the elbows steady: they ease to where the solver wants them instead of jumping there each frame, and
+	 *  prefer staying where they were over a slightly better place across the circle. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms")
+	bool bSteadyElbows = true;
+	/** How quickly a steady elbow follows (seconds to get about two thirds of the way). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1"))
+	float ElbowSmoothTime = 0.09f;
+	/** Cost per degree squared of swinging the elbow away from last frame's place (stops it flipping between two
+	 *  nearly equal choices). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1"))
+	float ElbowStickiness = 0.006f;
+	/** Share of the plain down-and-out elbow direction mixed into the hand-made one, only when an arm is held nearly
+	 *  straight (the pistol's push-out): then the hand-made direction says almost nothing about which way the elbow
+	 *  points, and on its own it made the elbows whip around with every small move of the gun. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1"))
+	float ElbowHintBias = 0.3f;
+
 	/** Bone hidden on the body you see (hides the head and everything above it). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	FName HiddenBone = TEXT("neck_01");
@@ -275,6 +310,20 @@ public:
 	float ClosestToEye = 1.e6f;
 	FName ClosestToEyeBone;
 
+	/** Test shots: how much the first-person arms moved, measured in the eye's frame since the last reset.
+	 *  Path = total distance travelled (cm), Jump = the largest move in one frame (cm). Index 0 right, 1 left. */
+	struct FArmMotion
+	{
+		float HandPath[2] = { 0.f, 0.f };
+		float ElbowPath[2] = { 0.f, 0.f };
+		float ShoulderPath[2] = { 0.f, 0.f };
+		float ElbowJump[2] = { 0.f, 0.f };
+		float Time = 0.f;
+		int32 Frames = 0;
+	};
+	FArmMotion ArmMotion;
+	void ResetArmMotion() { ArmMotion = FArmMotion(); bHaveLastJoints = false; }
+
 	/** Eye relief (cm, eye to rear sight) of the hold pose for this gun, or 0 when there is no hold pose. */
 	float GetHoldEyeRelief(const class UHoldoverGunData* Data);
 
@@ -325,10 +374,34 @@ private:
 	void UpdateArms(const FTransform& CamTM);
 	void ScaleBonesToNothing(UPoseableMeshComponent* Mesh, const TArray<FName>& Bones) const;
 
+	struct FElbowMemory
+	{
+		FVector N = FVector::ZeroVector; // elbow direction off the shoulder-hand line, in the mesh's component space
+		double Time = -1.0;
+	};
+	TMap<uint64, FElbowMemory> ElbowMemory; // per mesh and side
+	FVector LastJoints[6]; // test shots: shoulder, elbow, hand (right, then left) in the eye's frame
+	bool bHaveLastJoints = false;
+
 	bool bElbowFromHand = false; // set while solving the first-person arms
 	float ElbowFromHandWeight = 1.f; // with bElbowFromHand: 1 = elbow fully from the hand, 0 = the down-and-out hint
 	TWeakObjectPtr<USkeletalMeshComponent> ArmsDriver;
 	TWeakObjectPtr<UPoseableMeshComponent> Arms;
+
+	// Realistic arms skin (SetupArmsSkin)
+	TWeakObjectPtr<UPoseableMeshComponent> ArmsSkin;
+	const class USkinnedAsset* SkinCachedFor = nullptr;
+	const class USkinnedAsset* SkinCachedArms = nullptr;
+	bool bSkinReady = false;
+	TArray<int32> SkinToArms;      // per skin bone: the arms bone with the same name, or INDEX_NONE
+	TArray<int32> SkinParents;
+	TArray<int32> ArmsRefParents;
+	TArray<FTransform> SkinRefLocal;
+	TArray<FTransform> SkinRefCS;
+	TArray<FTransform> ArmsRefCSInv; // inverse reference component-space transform per arms bone
+	FTransform SkinAlign;           // skin component space -> arms component space (identity when the export is right)
+	bool CacheArmsSkin();
+	void UpdateArmsSkin();
 	TWeakObjectPtr<USkeletalMeshComponent> Driver;
 	TWeakObjectPtr<UPoseableMeshComponent> Visible;
 	TWeakObjectPtr<UPoseableMeshComponent> Shadow;
