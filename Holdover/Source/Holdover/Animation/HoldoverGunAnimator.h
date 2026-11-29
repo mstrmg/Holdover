@@ -18,6 +18,9 @@ struct FHoldoverAnimFrame
 	FTransform CameraWorld = FTransform::Identity;
 	/** Pawn root between the feet, facing the body's forward. */
 	FTransform FeetWorld = FTransform::Identity;
+	/** How much of the timeline's whole-gun move to use (1 = all). Small thumb actions done while aiming use less,
+	 *  so the sights stay at the eye. */
+	float GunMotionScale = 1.f;
 };
 
 /**
@@ -73,6 +76,13 @@ public:
 
 	/** True while an action other than a cosmetic one (fire, dry fire) is playing. */
 	bool IsBusy() const;
+	/** True while playing an action a shooter does without lowering the gun from the eye (safety, decock, slide or
+	 *  bolt release): aiming carries on through it. */
+	bool KeepsAim() const;
+
+	/** Actions done with the thumb or a quick slap that don't take the gun down from the eye. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation")
+	TArray<FName> AimKeepingActions = { TEXT("SafetyOn"), TEXT("SafetyOff"), TEXT("Decock"), TEXT("SlideRelease"), TEXT("BoltRelease") };
 
 	/** True while paused at holdAt. */
 	bool IsHolding() const { return bPausedAtHold; }

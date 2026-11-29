@@ -715,6 +715,11 @@ void AHoldoverCharacter::UpdateTestShots(float DeltaSeconds)
 		UpdateActionTest();
 		return;
 	}
+	if (Mode == 8)
+	{
+		UpdateSteadyTest(DeltaSeconds);
+		return;
+	}
 
 	// Each step happens at its time; a screenshot is taken one step after the view is set so the frame shows it.
 	struct FStep { float T; int32 Slot; int32 Aim; int32 View; const TCHAR* Shot; int32 Do = 0; }; // Do: 1/2 = press/release rack, 3/4/5 = look down 45/70/level, 8 = look down 30 (as when working the gun), 6/7 = press/release trigger
@@ -1040,6 +1045,122 @@ void AHoldoverCharacter::ResetTestStand()
 	}
 }
 
+void AHoldoverCharacter::UpdateSteadyTest(float DeltaSeconds)
+{
+	// Phases (seconds): 0 select and rack (2.5), then 3 s each: 1 ready still, 2 ready looking around, 3 aimed still,
+	// 4 aimed looking around, 5 aimed firing. Each gun runs twice: steady elbows off, then on.
+	static const int32 Slots[] = { 0, 2, 1, 3, 4 };
+	static const TCHAR* Names[] = { TEXT("m9"), TEXT("1911"), TEXT("ak"), TEXT("fal"), TEXT("ar") };
+	static const TCHAR* PhaseNames[] = { TEXT("setup"), TEXT("ready_still"), TEXT("ready_look"), TEXT("aim_still"), TEXT("aim_look"), TEXT("aim_fire") };
+	constexpr int32 NumGuns = UE_ARRAY_COUNT(Slots);
+	if (TestTime < 4.f || !BodyRig)
+	{
+		return;
+	}
+	if (SteadySlot < 0)
+	{
+		SteadySlot = 0;
+		SteadyPass = 0;
+		SteadyPhase = 0;
+		SteadyPhaseTime = 0.f;
+		ResetTestStand();
+	}
+	if (SteadySlot >= NumGuns)
+	{
+		UE_LOG(LogHoldover, Log, TEXT("[Steady] done"));
+		BodyRig->bSteadyElbows = true;
+		HoldoverDebug::CVarForceAim->Set(0, ECVF_SetByConsole);
+		HoldoverDebug::CVarTestShots->Set(0, ECVF_SetByConsole);
+		if (APlayerController* PC = Cast<APlayerController>(Controller))
+		{
+			PC->ConsoleCommand(TEXT("quit"));
+		}
+		return;
+	}
+	const float PhaseLen = SteadyPhase == 0 ? 2.5f : 3.f;
+	if (SteadyPhaseTime == 0.f)
+	{
+		// Phase start.
+		if (SteadyPhase == 0)
+		{
+			BodyRig->bSteadyElbows = SteadyPass == 1;
+			HoldoverDebug::CVarForceAim->Set(0, ECVF_SetByConsole);
+			Animator->Stop();
+			ResetLoadout();
+			SelectGun(Slots[SteadySlot]);
+			if (Gun)
+			{
+				for (int32 i = 0; i < 3 && Gun->GetFireMode() != EHoldoverFireMode::Semi; ++i)
+				{
+					Gun->CycleSelector();
+				}
+			}
+			SteadyBaseYaw = Controller ? Controller->GetControlRotation().Yaw : 0.f;
+			OnRackPressed();
+		}
+		HoldoverDebug::CVarForceAim->Set(SteadyPhase >= 3 ? 1 : 0, ECVF_SetByConsole);
+		SteadyShotTime = 0.f;
+	}
+	if (SteadyPhase == 0 && SteadyPhaseTime < 0.6f && SteadyPhaseTime + DeltaSeconds >= 0.6f)
+	{
+		OnRackReleased();
+	}
+	// The measured stretch starts half a second into a phase (aiming takes a moment to arrive).
+	const bool bMeasure = SteadyPhase > 0 && SteadyPhaseTime >= 0.5f;
+	if (SteadyPhase > 0 && SteadyPhaseTime < 0.5f && SteadyPhaseTime + DeltaSeconds >= 0.5f)
+	{
+		BodyRig->ResetArmMotion();
+	}
+	if (Controller && (SteadyPhase == 2 || SteadyPhase == 4))
+	{
+		// Look left and right like scanning the lane: 15 degrees each way, a sweep every 2 seconds.
+		FRotator R = Controller->GetControlRotation();
+		R.Yaw = SteadyBaseYaw + 15.f * FMath::Sin(2.f * PI * 0.5f * SteadyPhaseTime);
+		R.Pitch = 0.f;
+		Controller->SetControlRotation(R);
+	}
+	if (SteadyPhase == 5)
+	{
+		SteadyShotTime += DeltaSeconds;
+		if (Gun && Gun->IsTriggerHeld() && SteadyShotTime > 0.08f)
+		{
+			OnTriggerReleased();
+		}
+		if (SteadyShotTime > 0.45f)
+		{
+			SteadyShotTime = 0.f;
+			OnTriggerPressed();
+		}
+	}
+	SteadyPhaseTime += DeltaSeconds;
+	if (SteadyPhaseTime < PhaseLen)
+	{
+		return;
+	}
+	if (bMeasure)
+	{
+		const UHoldoverBodyRig::FArmMotion& M = BodyRig->ArmMotion;
+		const float T = FMath::Max(M.Time, 0.01f);
+		UE_LOG(LogHoldover, Log, TEXT("[Steady] %s steady=%d %s: hands R %.1f L %.1f | elbows R %.1f L %.1f | shoulders R %.1f L %.1f cm/s | biggest elbow jump in one frame R %.2f L %.2f cm"),
+			Names[SteadySlot], SteadyPass, PhaseNames[SteadyPhase], M.HandPath[0] / T, M.HandPath[1] / T, M.ElbowPath[0] / T, M.ElbowPath[1] / T,
+			M.ShoulderPath[0] / T, M.ShoulderPath[1] / T, M.ElbowJump[0], M.ElbowJump[1]);
+	}
+	if (Gun && Gun->IsTriggerHeld())
+	{
+		OnTriggerReleased();
+	}
+	SteadyPhaseTime = 0.f;
+	if (++SteadyPhase > 5)
+	{
+		SteadyPhase = 0;
+		if (++SteadyPass > 1)
+		{
+			SteadyPass = 0;
+			++SteadySlot;
+		}
+	}
+}
+
 void AHoldoverCharacter::UpdateAnimSweep(float DeltaSeconds)
 {
 	// Every action of every gun, at the low ready, looking level. Phase 0: start the next action. Phase 1: play it
@@ -1092,6 +1213,25 @@ void AHoldoverCharacter::UpdateAnimSweep(float DeltaSeconds)
 			SweepIndex = 0;
 			SweepWait = 1.f;
 			return;
+		}
+		{
+			// Thumb actions that keep the aim are played aimed (as they are in play when the player aims).
+			FString Base = SweepActions[SweepIndex].ToString();
+			int32 Cut = INDEX_NONE;
+			if (Base.FindChar(TEXT('_'), Cut))
+			{
+				Base.LeftInline(Cut);
+			}
+			const bool bAimed = Animator->AimKeepingActions.Contains(FName(*Base));
+			HoldoverDebug::CVarForceAim->Set(bAimed ? 1 : 0, ECVF_SetByConsole);
+			if (bAimed && AimAlpha < 0.98f)
+			{
+				return; // wait for the gun to arrive at the eye
+			}
+			if (!bAimed && AimAlpha > 0.02f)
+			{
+				return;
+			}
 		}
 		Animator->Stop();
 		ResetTestStand();
@@ -1554,7 +1694,8 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 	const UHoldoverGunData* D = Gun->GetData();
 
 	// Raise or lower the gun.
-	const bool bWantAim = (bAimHeld || HoldoverDebug::ForceAim()) && !Animator->IsBusy();
+	// Thumb actions (safety, decock, slide or bolt release) keep the gun at the eye; bigger ones bring it down.
+	const bool bWantAim = (bAimHeld || HoldoverDebug::ForceAim()) && (!Animator->IsBusy() || Animator->KeepsAim());
 	UpdateAimAlpha(DeltaSeconds, bWantAim, D->AimTime);
 	const float A = AimAlpha;
 	// The muzzle lines up a little before the gun arrives, as when a real shooter drives the front sight onto the target.
@@ -1625,6 +1766,7 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 	Frame.BaseGunInCamera = BaseGunInCamera;
 	Frame.CameraWorld = Camera->GetComponentTransform();
 	Frame.FeetWorld = FTransform(FRotator(0.f, GetActorRotation().Yaw, 0.f), GetActorLocation() - FVector(0.f, 0.f, CapsuleHalf));
+	Frame.GunMotionScale = Animator->KeepsAim() ? 1.f - AimKeepGunDamping * A : 1.f;
 	Animator->Update(DeltaSeconds, Frame);
 
 	GunHold->SetRelativeTransform(Animator->GetGunInCamera());

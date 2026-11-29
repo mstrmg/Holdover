@@ -95,6 +95,11 @@ bool UHoldoverGunAnimator::IsBusy() const
 	return Current->Name != AnimFire && Current->Name != AnimFireDA && Current->Name != AnimDryFire;
 }
 
+bool UHoldoverGunAnimator::KeepsAim() const
+{
+	return Current && AimKeepingActions.Contains(Current->Name);
+}
+
 float UHoldoverGunAnimator::GetEventTime(FName Action, FName EventName) const
 {
 	const FAction* A = Set.IsValid() ? Set->Find(Action) : nullptr;
@@ -242,8 +247,9 @@ void UHoldoverGunAnimator::Update(float DeltaSeconds, const FHoldoverAnimFrame& 
 	// 2. Whole-gun offset, in camera space, turning about the pivot socket.
 	if (Current && (Current->GunLoc.Num() > 0 || Current->GunRot.Num() > 0))
 	{
-		const FVector Loc = SampleVec(Current->GunLoc, Time, FVector::ZeroVector);
-		const FQuat Rot = SampleRot(Current->GunRot, Time, FQuat::Identity);
+		const float Scale = FMath::Clamp(Frame.GunMotionScale, 0.f, 1.f);
+		const FVector Loc = SampleVec(Current->GunLoc, Time, FVector::ZeroVector) * Scale;
+		const FQuat Rot = FQuat::Slerp(FQuat::Identity, SampleRot(Current->GunRot, Time, FQuat::Identity), Scale).GetNormalized();
 		FVector PivotLocal = FVector::ZeroVector;
 		if (Gun.IsValid() && !Current->GunPivot.IsNone())
 		{
