@@ -189,6 +189,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Body")
 	TSoftClassPtr<UAnimInstance> BodyAnimClass;
 
+	/** Realistic skin for the first-person arms and hands (fitted to Manny's skeleton, tools/hands/). Missing = mannequin arms. */
+	UPROPERTY(EditAnywhere, Category = "Body")
+	TSoftObjectPtr<USkeletalMesh> ArmsSkinMesh;
+
+	/** Show the realistic arms and hands instead of the mannequin's (same grips: the skin follows the mannequin bone by bone). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
+	bool bRealisticArms = true;
+
 	/** First-person arms: idle hold animation looped while holding a pistol (Manny skeleton). */
 	UPROPERTY(Config, EditAnywhere, Category = "Body")
 	TSoftObjectPtr<UAnimSequence> PistolArmsIdle;
@@ -358,6 +366,10 @@ private:
 	/** The first-person arms you see, moved with the gun by the body rig. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UPoseableMeshComponent> ArmsMesh;
+
+	/** Realistic arms and hands drawn in place of ArmsMesh, posed from it every frame. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UPoseableMeshComponent> ArmsSkin;
 
 	void UpdateArmsAnimation();
 

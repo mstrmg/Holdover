@@ -75,6 +75,172 @@ void UHoldoverBodyRig::SetupArms(USkeletalMeshComponent* InArmsDriver, UPoseable
 	Arms = InArms;
 }
 
+void UHoldoverBodyRig::SetupArmsSkin(UPoseableMeshComponent* InSkin)
+{
+	ArmsSkin = InSkin;
+	SkinCachedFor = nullptr;
+	SkinCachedArms = nullptr;
+	bSkinReady = CacheArmsSkin();
+}
+
+namespace
+{
+	void RefComponentSpace(const FReferenceSkeleton& Ref, TArray<int32>& OutParents, TArray<FTransform>& OutLocal, TArray<FTransform>& OutCS)
+	{
+		const TArray<FTransform>& Pose = Ref.GetRefBonePose();
+		const int32 N = Pose.Num();
+		OutParents.SetNum(N);
+		OutLocal = Pose;
+		OutCS.SetNum(N);
+		for (int32 i = 0; i < N; ++i)
+		{
+			OutParents[i] = Ref.GetParentIndex(i);
+			OutCS[i] = OutParents[i] == INDEX_NONE ? Pose[i] : Pose[i] * OutCS[OutParents[i]];
+		}
+	}
+
+	// Frame through both shoulders and the middle of both hands; scale from the shoulder width.
+	bool ShoulderFrame(const TMap<FName, FVector>& P, FTransform& Out, double& OutWidth)
+	{
+		const FVector* UL = P.Find(TEXT("upperarm_l")); const FVector* UR = P.Find(TEXT("upperarm_r"));
+		const FVector* HL = P.Find(TEXT("hand_l")); const FVector* HR = P.Find(TEXT("hand_r"));
+		if (!UL || !UR || !HL || !HR)
+		{
+			return false;
+		}
+		const FVector Mid = (*UL + *UR) * 0.5;
+		const FVector X = *UL - *UR;
+		const FVector Y = (*HL + *HR) * 0.5 - Mid;
+		OutWidth = X.Size();
+		Out = FTransform(FRotationMatrix::MakeFromXY(X, Y).ToQuat(), Mid);
+		return OutWidth > 1.0;
+	}
+}
+
+bool UHoldoverBodyRig::CacheArmsSkin()
+{
+	UPoseableMeshComponent* Skin = ArmsSkin.Get();
+	UPoseableMeshComponent* ArmsMesh = Arms.Get();
+	const USkinnedAsset* SA = Skin ? Skin->GetSkinnedAsset() : nullptr;
+	const USkinnedAsset* AA = ArmsMesh ? ArmsMesh->GetSkinnedAsset() : nullptr;
+	if (!SA || !AA)
+	{
+		return false;
+	}
+	if (SA == SkinCachedFor && AA == SkinCachedArms)
+	{
+		return bSkinReady;
+	}
+	SkinCachedFor = SA;
+	SkinCachedArms = AA;
+	const FReferenceSkeleton& SRef = SA->GetRefSkeleton();
+	const FReferenceSkeleton& ARef = AA->GetRefSkeleton();
+	TArray<FTransform> ArmsLocal, ArmsCS;
+	RefComponentSpace(SRef, SkinParents, SkinRefLocal, SkinRefCS);
+	RefComponentSpace(ARef, ArmsRefParents, ArmsLocal, ArmsCS);
+	ArmsRefCSInv.SetNum(ArmsCS.Num());
+	for (int32 i = 0; i < ArmsCS.Num(); ++i)
+	{
+		ArmsRefCSInv[i] = ArmsCS[i].Inverse();
+	}
+	SkinToArms.Init(INDEX_NONE, SkinRefCS.Num());
+	TMap<FName, FVector> SkinPos, ArmsPos;
+	int32 Matched = 0;
+	for (int32 i = 0; i < SkinRefCS.Num(); ++i)
+	{
+		const FName Name = SRef.GetBoneName(i);
+		const int32 A = ARef.FindBoneIndex(Name);
+		if (A != INDEX_NONE)
+		{
+			SkinToArms[i] = A;
+			SkinPos.Add(Name, SkinRefCS[i].GetLocation());
+			ArmsPos.Add(Name, ArmsCS[A].GetLocation());
+			++Matched;
+		}
+	}
+	// Alignment of the two component spaces (should be identity; logged so a wrong export shows up).
+	FTransform FS, FA;
+	double WS = 0, WA = 0;
+	SkinAlign = FTransform::Identity;
+	if (ShoulderFrame(SkinPos, FS, WS) && ShoulderFrame(ArmsPos, FA, WA))
+	{
+		const FTransform Align = FS.Inverse() * FTransform(FQuat::Identity, FVector::ZeroVector, FVector(WA / WS)) * FA;
+		double Worst = 0, WorstId = 0;
+		FName WorstName, WorstNameId;
+		for (const TPair<FName, FVector>& It : SkinPos)
+		{
+			const double D = FVector::Dist(Align.TransformPosition(It.Value), ArmsPos[It.Key]);
+			const double DId = FVector::Dist(It.Value, ArmsPos[It.Key]);
+			if (D > Worst) { Worst = D; WorstName = It.Key; }
+			if (DId > WorstId) { WorstId = DId; WorstNameId = It.Key; }
+		}
+		const bool bIdentity = WorstId < 1.0;
+		if (!bIdentity)
+		{
+			SkinAlign = Align;
+		}
+		UE_LOG(LogHoldover, Log, TEXT("[Hands] realistic arms: %d of %d bones matched. Without alignment worst bone %s %.2f cm; aligned (moved %.1f cm, turned %.1f deg, scale %.3f) worst %s %.2f cm. Using %s."),
+			Matched, SkinRefCS.Num(), *WorstNameId.ToString(), WorstId, Align.GetLocation().Size(),
+			FMath::RadiansToDegrees(Align.GetRotation().GetAngle()), Align.GetScale3D().X, *WorstName.ToString(), Worst,
+			bIdentity ? TEXT("no alignment") : TEXT("the alignment"));
+		if (!bIdentity && Worst > 2.0)
+		{
+			UE_LOG(LogHoldover, Warning, TEXT("[Hands] the realistic arms do not line up with the mannequin skeleton: showing the mannequin arms."));
+			return false;
+		}
+	}
+	if (Skin)
+	{
+		Skin->SetRelativeTransform(SkinAlign);
+	}
+	return Matched > 10;
+}
+
+void UHoldoverBodyRig::UpdateArmsSkin()
+{
+	UPoseableMeshComponent* Skin = ArmsSkin.Get();
+	UPoseableMeshComponent* ArmsMesh = Arms.Get();
+	if (!Skin || !ArmsMesh || !Skin->GetSkinnedAsset() || !ArmsMesh->GetSkinnedAsset())
+	{
+		return;
+	}
+	bSkinReady = CacheArmsSkin();
+	if (!bSkinReady || !Skin->IsVisible() || Skin->BoneSpaceTransforms.Num() != SkinRefCS.Num()
+		|| ArmsMesh->BoneSpaceTransforms.Num() != ArmsRefCSInv.Num())
+	{
+		return;
+	}
+	const TArray<FTransform>& AL = ArmsMesh->BoneSpaceTransforms;
+	TArray<FTransform> ArmsCS;
+	ArmsCS.SetNum(AL.Num());
+	for (int32 i = 0; i < AL.Num(); ++i)
+	{
+		const int32 P = ArmsRefParents[i];
+		ArmsCS[i] = P == INDEX_NONE ? AL[i] : AL[i] * ArmsCS[P];
+	}
+	const FTransform AlignInv = SkinAlign.Inverse();
+	const int32 N = SkinRefCS.Num();
+	TArray<FTransform> CS;
+	CS.SetNum(N);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const int32 A = SkinToArms[i];
+		const int32 P = SkinParents[i];
+		if (A != INDEX_NONE)
+		{
+			// The skin bone makes the same move from its reference pose as the arms bone (in the arms' space).
+			const FTransform Move = ArmsRefCSInv[A] * ArmsCS[A];
+			CS[i] = SkinRefCS[i] * SkinAlign * Move * AlignInv;
+		}
+		else
+		{
+			CS[i] = P == INDEX_NONE ? SkinRefCS[i] : SkinRefLocal[i] * CS[P];
+		}
+		Skin->BoneSpaceTransforms[i] = P == INDEX_NONE ? CS[i] : CS[i].GetRelativeTransform(CS[P]);
+	}
+	Skin->RefreshBoneTransforms();
+}
+
 void UHoldoverBodyRig::ScaleBonesToNothing(UPoseableMeshComponent* Mesh, const TArray<FName>& Bones) const
 {
 	const USkinnedAsset* Asset = Mesh ? Mesh->GetSkinnedAsset() : nullptr;
@@ -687,6 +853,7 @@ void UHoldoverBodyRig::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 	}
 
 	UpdateArms(CamTM);
+	UpdateArmsSkin();
 }
 
 // =====================================================================

@@ -64,6 +64,13 @@ public:
 	 */
 	void SetupArms(USkeletalMeshComponent* InArmsDriver, UPoseableMeshComponent* InArms);
 
+	/**
+	 * Realistic arms: InSkin is a separate mesh skinned in Manny's reference pose (bones matched by name). Every frame each
+	 * matched bone gets the same move from the reference pose as the first-person arms' bone, so grips are unchanged.
+	 */
+	void SetupArmsSkin(UPoseableMeshComponent* InSkin);
+	bool HasArmsSkin() const { return bSkinReady; }
+
 	/** Arms follow the gun (false = arms keep the locomotion pose, e.g. no gun in hand). Used on the shadow body. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	bool bArmsOnGun = true;
@@ -376,6 +383,21 @@ private:
 	float ElbowFromHandWeight = 1.f; // with bElbowFromHand: 1 = elbow fully from the hand, 0 = the down-and-out hint
 	TWeakObjectPtr<USkeletalMeshComponent> ArmsDriver;
 	TWeakObjectPtr<UPoseableMeshComponent> Arms;
+
+	// Realistic arms skin (SetupArmsSkin)
+	TWeakObjectPtr<UPoseableMeshComponent> ArmsSkin;
+	const class USkinnedAsset* SkinCachedFor = nullptr;
+	const class USkinnedAsset* SkinCachedArms = nullptr;
+	bool bSkinReady = false;
+	TArray<int32> SkinToArms;      // per skin bone: the arms bone with the same name, or INDEX_NONE
+	TArray<int32> SkinParents;
+	TArray<int32> ArmsRefParents;
+	TArray<FTransform> SkinRefLocal;
+	TArray<FTransform> SkinRefCS;
+	TArray<FTransform> ArmsRefCSInv; // inverse reference component-space transform per arms bone
+	FTransform SkinAlign;           // skin component space -> arms component space (identity when the export is right)
+	bool CacheArmsSkin();
+	void UpdateArmsSkin();
 	TWeakObjectPtr<USkeletalMeshComponent> Driver;
 	TWeakObjectPtr<UPoseableMeshComponent> Visible;
 	TWeakObjectPtr<UPoseableMeshComponent> Shadow;

@@ -114,6 +114,15 @@ AHoldoverCharacter::AHoldoverCharacter()
 	ArmsMesh->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::FirstPerson;
 	ArmsMesh->bUseAttachParentBound = false;
 
+	ArmsSkin = CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("ArmsSkin"));
+	ArmsSkin->SetupAttachment(ArmsMesh);
+	ArmsSkin->SetCastShadow(false);
+	ArmsSkin->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ArmsSkin->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::FirstPerson;
+	ArmsSkin->bUseAttachParentBound = false;
+	ArmsSkin->SetVisibility(false);
+	ArmsSkinMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Characters/Hands/SKM_ArmsSkin.SKM_ArmsSkin")));
+
 	PistolArmsIdle = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS.MF_Pistol_Idle_ADS")));
 	RifleArmsIdle = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS.MF_Rifle_Idle_ADS")));
 
@@ -185,6 +194,18 @@ void AHoldoverCharacter::SetupBody()
 	ArmsDriver->SetAnimationMode(EAnimationMode::AnimationSingleNode);
 	ArmsMesh->SetSkinnedAssetAndUpdate(LoadedBody, true);
 	BodyRig->SetupArms(ArmsDriver, ArmsMesh);
+
+	USkeletalMesh* Skin = ArmsSkinMesh.IsNull() ? nullptr : ArmsSkinMesh.LoadSynchronous();
+	if (Skin)
+	{
+		ArmsSkin->SetSkinnedAssetAndUpdate(Skin, true);
+		BodyRig->SetupArmsSkin(ArmsSkin);
+	}
+	else
+	{
+		UE_LOG(LogHoldover, Warning, TEXT("No realistic arms (%s): showing the mannequin arms. Run tools/unreal/import_hands.py."),
+			*ArmsSkinMesh.ToString());
+	}
 }
 
 // =====================================================================
@@ -569,7 +590,9 @@ void AHoldoverCharacter::UpdateDebugView()
 	BodyVisible->SetVisibility(!bArmsOnly);
 	BodyShadow->SetVisibility(!bArmsOnly);
 	// 7 = the normal eye view with the full body hidden (to tell which mesh is which); 8 = eyes with the arms hidden.
-	ArmsMesh->SetVisibility(View != 8);
+	const bool bSkin = bRealisticArms && ArmsSkin->GetSkinnedAsset() && BodyRig->HasArmsSkin();
+	ArmsMesh->SetVisibility(View != 8 && !bSkin);
+	ArmsSkin->SetVisibility(View != 8 && bSkin);
 	if (View == 8)
 	{
 		BodyVisible->SetVisibility(true);
