@@ -162,6 +162,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1"))
 	float TimelineElbowFromHand = 1.f;
 
+	/** Swing each elbow around its circle (shoulder and hand stay put) to the place nearest the posed one that keeps
+	 *  the wrist inside a real hand's range, and never lift it above the shoulder line toward the face. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms")
+	bool bKeepWristsNatural = true;
+
+	/** Most the wrist bends up or down (degrees) before the elbow swings to help. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "90"))
+	float WristBendLimit = 35.f;
+
+	/** Most the wrist bends sideways (degrees) before the elbow swings to help. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "90"))
+	float WristSideLimit = 22.f;
+
 	/** Bone hidden on the body you see (hides the head and everything above it). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	FName HiddenBone = TEXT("neck_01");

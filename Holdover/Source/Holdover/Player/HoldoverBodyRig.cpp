@@ -396,8 +396,39 @@ void UHoldoverBodyRig::SolveArmTo(UPoseableMeshComponent* Mesh, const FArmBones&
 
 	const float CosA = FMath::Clamp((L1 * L1 + D * D - L2 * L2) / (2.f * L1 * D), -1.f, 1.f);
 	const float SinA = FMath::Sqrt(FMath::Max(0.f, 1.f - CosA * CosA));
-	const FVector Elbow = A + U * (L1 * CosA) + N * (L1 * SinA);
 	const FVector HandPos = A + U * D;
+
+	// The elbow can sit anywhere on a circle around the shoulder-to-hand line. Starting from the posed side, swing it
+	// to the nearest place where the wrist bends no more than a real one, and keep it below the shoulder line.
+	if (bKeepWristsNatural && bElbowFromHand && !Arm.LocalFingers.IsNearlyZero() && !Arm.LocalPalm.IsNearlyZero())
+	{
+		const FVector Fingers = HandRot.RotateVector(Arm.LocalFingers).GetSafeNormal();
+		const FVector Palm = HandRot.RotateVector(Arm.LocalPalm).GetSafeNormal();
+		const FVector Side = FVector::CrossProduct(Palm, Fingers).GetSafeNormal();
+		const FVector Swing = FVector::CrossProduct(U, N).GetSafeNormal();
+		const FVector Up = Owner ? Owner->GetActorUpVector() : FVector::UpVector;
+		float BestCost = TNumericLimits<float>::Max();
+		FVector BestN = N;
+		for (int32 K = -12; K <= 12; ++K)
+		{
+			const float Ang = FMath::DegreesToRadians(7.5f * K);
+			const FVector Cand = (N * FMath::Cos(Ang) + Swing * FMath::Sin(Ang)).GetSafeNormal();
+			const FVector E = A + U * (L1 * CosA) + Cand * (L1 * SinA);
+			const FVector F = (HandPos - E).GetSafeNormal();
+			const float Along = FVector::DotProduct(F, Fingers);
+			const float Bend = FMath::RadiansToDegrees(FMath::Abs(FMath::Atan2(FVector::DotProduct(F, Palm), Along)));
+			const float Sway = FMath::RadiansToDegrees(FMath::Abs(FMath::Atan2(FVector::DotProduct(F, Side), Along)));
+			const float Over = FMath::Square(FMath::Max(0.f, Bend - WristBendLimit)) + FMath::Square(FMath::Max(0.f, Sway - WristSideLimit));
+			const float Cost = Over + 40.f * FMath::Max(0.f, FVector::DotProduct(Cand, Up)) + 0.002f * FMath::Square(7.5f * K);
+			if (Cost < BestCost)
+			{
+				BestCost = Cost;
+				BestN = Cand;
+			}
+		}
+		N = BestN;
+	}
+	const FVector Elbow = A + U * (L1 * CosA) + N * (L1 * SinA);
 
 	const FQuat D1 = FQuat::FindBetweenNormals((B - A).GetSafeNormal(), (Elbow - A).GetSafeNormal());
 	const FQuat D2 = FQuat::FindBetweenNormals(D1.RotateVector(C - B).GetSafeNormal(), (HandPos - Elbow).GetSafeNormal());

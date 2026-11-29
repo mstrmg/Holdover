@@ -174,7 +174,7 @@ GUNS = {
         recoil=dict(rotY=-3.2, tX=-13.0, rotZ=0.4, settle=0.19),
         mag_pouch=[170, 100, 90],
     ),
-    "Carbine_AR": dict(
+    "Carbine_AR": dict(legacy=True,     # the AR-15 carbine keeps its earlier timelines unchanged
         kind="rifle", style="ar", hold_open=True,
         carrier="BoltCarrier", carrier_travel=95.0, bolt="Bolt", bolt_chan="rotX", bolt_unlock=22.0, unlock_dist=8.0,
         charging_handle="ChargingHandle", handle_pos=[-168, 20, 13], handle_moves_with_carrier=False,
@@ -309,7 +309,9 @@ def pistol_actions(g):
         a.bone(g["slide"], "tX", [K(grab, start, "easeIn"), K(pulled, -tr, "lin")] +
                ([K(0.40, -tr, "lin"), K(0.43, -lk)] if lock_open else [K(0.385, 0)]))
         # hand rides on the slide: same X offset as the slide while gripping
-        fwd, palm = ([0, -1, -0.4] if pinch else [0, -1, -0.15]), [0, 0, -1]
+        # overhand: fingers across the slide angled forward about 35 degrees, so the wrist stays straight with the
+        # forearm coming in from the left (straight across, the wrist bent sideways about 60 degrees)
+        fwd, palm = ([0, -1, -0.4] if pinch else [0.7, -1, -0.15]), [0, 0, -1]
         hk = [hold(0), hand(0.14, "gun", add(top, [0, 30, 25]), fwd, palm, interp="easeOut"),
               hand(grab, "gun", add(top, [start, 0, 0]), fwd, palm),
               hand(pulled, "gun", add(top, [-tr, 0, 0]), fwd, palm, interp="easeOut")]
@@ -584,6 +586,17 @@ def pistol_actions(g):
     return A, states, {"handR": grip_hold(g), "handL": support_hold(g), "fingersR": {"Grip": 1, "IndexTrigger": 0}, "fingersL": {"SupportWrap": 1}}
 
 # ---------------------------------------------------------------- RIFLE actions
+# Tuning found with the frame-by-frame check (tools/anim/anim_check.py); ANIM_TUNE='{"rake_fx": ...}' overrides
+# any of them for experiments.
+import os as _os, json as _json
+_T = _json.loads(_os.environ.get("ANIM_TUNE", "{}"))
+RAKE_FX = _T.get("rake_fx", 0.5)          # AK rake: fingers angled forward (wrist straight)
+FAL_HF = _T.get("fal_hf", [0.7, -0.2, -0.7])
+AR_OUT = _T.get("ar_out", [120, -90])     # AR charge: rifle out 12 cm and down 9 cm
+UNDER_F = _T.get("under_f", [0.9, -0.45, 0])
+SIDE_F = _T.get("side_f", [0.9, 0, 0.45]); SIDE_Z = _T.get("side_z", 30)
+AR_HF = _T.get("ar_hf", [0.2, -0.95, 0.1]); AR_PALM = _T.get("ar_palm", [-0.25, 0, -1]); AR_OFF = _T.get("ar_off", [-6, 10, 14])
+
 def rifle_actions(g):
     A = {}
     gh, sh = grip_hold(g), support_hold(g)
@@ -630,18 +643,18 @@ def rifle_actions(g):
             # against the gun mesh with the game's own hand placement: nothing inside the gun; the thumb is opened
             # well out, at least 7 mm off the receiver, because a nearly-touching thumb showed inside it in the game)
             side, fingers_hold = "L", "OverhandRake"
-            hf, hpalm = [0, -1, 0], [0, 0, -1]
+            hf, hpalm = [RAKE_FX, -1, 0], [0, 0, -1]
             off = None
         elif g["style"] == "fal":
             # support hand comes back to the left-side handle (the handle does not move when firing)
             side, fingers_hold = "L", "SupportWrap"
-            hf, hpalm = [0.3, -0.2, -0.93], [0, -1, 0]
+            hf, hpalm = FAL_HF, [0, -1, 0]
             off = [0, 14, 6]
         else:
             # AR: support hand to the T-handle at the back of the upper, pinch and pull straight back
             side, fingers_hold = "L", "SupportWrap"
-            hf, hpalm = [0.2, -0.95, 0.1], [-0.25, 0, -1]
-            off = [-6, 10, 14]
+            hf, hpalm = AR_HF, AR_PALM
+            off = AR_OFF
         shift = [start if g["handle_moves_with_carrier"] else 0, 0, 0]
         p0 = add([-15, 15, 48], shift) if off is None else add(hp, add(off, shift))
         approach = [10, 40, 50] if off is None else [10, 15 if side == "L" else -25, 30]
@@ -651,12 +664,17 @@ def rifle_actions(g):
         # waypoint and the moves between them were checked in Blender against the gun mesh (nothing inside it).
         below, under_left, beside = [150, 0, -140], [150, 95, -120], [40, 95, -15]
         up_f, up_p = [0.15, 0, 1], [0, -1, 0]            # fingers up, palm toward the gun
-        under_f, under_p = [0.3, -0.95, 0], [0, 0, 1]    # fingers across under the handguard, palm up
+        under_f, under_p = UNDER_F, [0, 0, 1]            # fingers across under the handguard and forward, palm up
         hk = [hold(0)]
         if off is None:
             hk += [hand(0.07, "gun", below, under_f, under_p), hand(0.12, "gun", under_left, under_f, under_p),
                    hand(0.17, "gun", beside, up_f, up_p), hand(0.22, "gun", [-5, 125, 110], hf, hpalm)]
             approach = [10, 0, 60]
+        # side handles (FAL, AR): the hand first comes out from under the handguard to beside it, so its path to the
+        # handle never cuts through the handguard or the receiver (straight across, the palm went 1 cm into the gun)
+        side_out = hand(0.10, "gun", [0, g["support_radius"] + 45, SIDE_Z], SIDE_F, [0, -1, 0], socket=g["support_socket"])
+        if off is not None and not g.get("legacy"):
+            hk += [side_out]
         hk += [hand(0.26 if off is None else 0.22, "gun", add(p0, approach), hf, hpalm, interp="easeOut"),
               hand(grab, "gun", p0, hf, hpalm), hand(pulled, "gun", add(p0, [-tr - (0 if g["handle_moves_with_carrier"] else 0), 0, 0]), hf, hpalm, interp="easeOut")]
         if g["handle_moves_with_carrier"]:
@@ -678,6 +696,9 @@ def rifle_actions(g):
             a.bone(g["bolt_catch"], "rotY", [K(pulled - 0.02, 0), K(pulled + 0.02, g["bolt_catch_up"])])
             a.ev(pulled + 0.03, "BoltLock").ev(pulled + 0.03, "Sound:BoltLock")
             a.fingers("R", "ThumbPress", [K(0.35, 0), K(0.45, 1), K(0.55, 1), K(0.65, 0)])
+        if off is not None and not g.get("legacy"):
+            back = 0.80 if not lock_open else 0.95
+            hk += [hand(back, "gun", [0, g["support_radius"] + 45, SIDE_Z], SIDE_F, [0, -1, 0], socket=g["support_socket"])]
         hk += [hold(0.90 if not lock_open else 1.05, "easeOut")]
         a.hand(side, hk)
         if off is None:
@@ -688,6 +709,11 @@ def rifle_actions(g):
             a.fingers(side, "PinchRack", [K(0.15, 0), K(grab, 1), K(pulled + 0.04, 1), K(pulled + 0.12, 0)])
         roll = 10 if (side == "R" or off is None) else -12
         a.gun("rotX", [K(0, 0), K(0.25, roll), K(0.75, roll), K(0.95, 0)], pivot=g["grip_socket"])
+        if g["style"] == "ar" and not g.get("legacy"):
+            # the AR's handle sits right under the eye: the rifle comes off the cheek, out and down, so the hand
+            # pulling it works in front of the chin instead of passing through the eye
+            a.gun("tX", [K(0, 0), K(0.25, AR_OUT[0]), K(0.75, AR_OUT[0]), K(0.95, 0)])
+            a.gun("tZ", [K(0, 0), K(0.25, AR_OUT[1]), K(0.75, AR_OUT[1]), K(0.95, 0)])
         if off is None:
             # push the rifle out in front and in toward the middle of the view, a little lower, so the receiver and
             # the hand raking it stay in sight below the eyes (on the cheek the arm crossed the eyes; dropped lower,
