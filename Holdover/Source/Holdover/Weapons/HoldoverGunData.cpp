@@ -454,6 +454,45 @@ void UHoldoverGunData::ApplyPresetAR(UHoldoverGunData* D)
 	D->BrassSoundSet = TEXT("Rifle");
 }
 
+// Numbers from docs/weapons/rifle_m16.md: a 20 inch A2 rifle with the fixed carry handle. Same action as the carbine,
+// longer barrel, rifle-length buffer and a heavier, calmer push.
+void UHoldoverGunData::ApplyPresetM16(UHoldoverGunData* D)
+{
+	ApplyPresetAR(D);
+
+	D->GunId = TEXT("Rifle_M16");
+	D->DisplayName = NSLOCTEXT("Holdover", "GunM16", "5.56 rifle, carry handle");
+
+	D->FallbackMagazineSize = FVector(6.3f, 2.3f, 19.f);
+	D->SlideMotion = MakeMove(TEXT("BoltCarrier"), FVector(-9.5f, 0.f, 0.f));
+	D->CycleTime = 0.085f;      // rifle buffer: a touch slower than the carbine
+	// Selector marked SAFE, SEMI, BURST. The game has no burst mode yet, so BURST fires like SEMI for now.
+	D->SafetyMotion = MakeTurn(TEXT("Selector"), FVector(0.f, 1.f, 0.f), -90.f);
+	D->SelectorSafeFraction = 0.f;
+	D->SelectorSemiFraction = 1.f;
+	D->SelectorAutoFraction = 1.f;
+	D->bHasFullAuto = false;
+
+	D->MagazineCapacity = 30;
+	D->MagazineOutTravel = 18.f;
+
+	D->Bullet.MuzzleVelocity = 945.f; // 62 grain from a 20 inch barrel
+	D->Bullet.MassGrams = 4.0f;
+	D->Bullet.AccuracyMOA = 2.f;
+	D->Bullet.ZeroDistanceMeters = 50.f;
+
+	D->SwayWeight = 1.6f;   // longer and heavier than the carbine
+	D->AimEyeRelief = 60.f; // the carry handle's rear aperture sits further from the eye
+
+	SetRecoil(D, /*Pitch*/ 95.f, 0.2f, /*Yaw*/ 30.f, 4.f, /*Roll*/ 15.f, 5.f, /*Back, rise, side*/ 50.f, 8.f, 3.5f,
+		/*Stiffness, damping*/ 290.f, 30.f, /*Pivot*/ 6.f, /*Climb*/ 12.f, /*Wander*/ 5.f, 1.2f, /*Recovery*/ 30.f, 11.f,
+		/*Head follow, push, shake*/ 0.8f, 0.85f, 0.09f);
+
+	// A2 compensator: the closed bottom keeps the flash up and away from the ground.
+	SetFlash(D, EHoldoverMuzzleDevice::Birdcage, /*Size*/ 7.f, /*Length*/ 10.f, /*Brightness*/ 0.85f, /*Fireball*/ 0.1f, /*Faint*/ 0.4f,
+		/*Light*/ 0.45f, /*Smoke*/ 0.8f);
+}
+
 bool UHoldoverGunData::ApplyPresetForSlot(UHoldoverGunData* D, int32 Slot)
 {
 	switch (Slot)
@@ -463,6 +502,7 @@ bool UHoldoverGunData::ApplyPresetForSlot(UHoldoverGunData* D, int32 Slot)
 	case 2: ApplyPreset1911(D); return true;
 	case 3: ApplyPresetFAL(D); return true;
 	case 4: ApplyPresetAR(D); return true;
+	case 5: ApplyPresetM16(D); return true;
 	default: return false;
 	}
 }
@@ -480,6 +520,7 @@ void UHoldoverGunData::LoadImportedArt(UHoldoverGunData* D)
 		{TEXT("Rifle_AK"), TEXT("762x39")},
 		{TEXT("Rifle_FAL"), TEXT("762x51")},
 		{TEXT("Carbine_AR"), TEXT("556")},
+		{TEXT("Rifle_M16"), TEXT("556x45")},
 	};
 	const FString Id = D->GunId.ToString();
 	const FString Folder = FString::Printf(TEXT("/Game/Guns/%s/"), *Id);
@@ -531,9 +572,25 @@ void UHoldoverGunData::LoadImportedArt(UHoldoverGunData* D)
 	LoadSet(D->ShotSounds, TEXT("Shot"));
 	LoadSet(D->TailSounds, TEXT("Tail"));
 	LoadSet(D->MechSounds, TEXT("Mech"));
+	static const TCHAR* HandlingNames[] = { TEXT("SlideBack"), TEXT("SlideForward"), TEXT("SlideLock"), TEXT("SlideSeat"),
+		TEXT("ChargeBack"), TEXT("BoltForward"), TEXT("BoltLock"), TEXT("DryFire"), TEXT("Decock"), TEXT("SafetyClick"),
+		TEXT("MagRelease"), TEXT("MagIn"), TEXT("MagBump"), TEXT("MagTap"), TEXT("MagPouch"), TEXT("Draw"), TEXT("Holster") };
+	for (const TCHAR* HName : HandlingNames)
+	{
+		if (D->HandlingSounds.Contains(HName))
+		{
+			continue;
+		}
+		TArray<TObjectPtr<USoundBase>> Found;
+		LoadSet(Found, HName);
+		if (Found.Num() > 0)
+		{
+			D->HandlingSounds.Add(HName).Sounds = MoveTemp(Found);
+		}
+	}
 
-	UE_LOG(LogHoldover, Log, TEXT("Gun art for %s: model %s, magazine %s, sounds %d shot / %d tail / %d action"), *Id,
+	UE_LOG(LogHoldover, Log, TEXT("Gun art for %s: model %s, magazine %s, sounds %d shot / %d tail / %d action / %d handling"), *Id,
 		D->GunMesh ? TEXT("imported") : TEXT("missing (gray stand-in)"),
 		D->MagazineMesh ? TEXT("imported") : TEXT("missing"),
-		D->ShotSounds.Num(), D->TailSounds.Num(), D->MechSounds.Num());
+		D->ShotSounds.Num(), D->TailSounds.Num(), D->MechSounds.Num(), D->HandlingSounds.Num());
 }

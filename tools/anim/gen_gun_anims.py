@@ -38,6 +38,8 @@ def K(t, v, interp=None):
     if interp: k.append(interp)
     return k
 
+def lerp3(a, b, u): return [x + (y - x) * u for x, y in zip(a, b)]
+
 def hand(t, space, pos, fwd, palm, socket=None, bone=None, interp=None):
     f = norm(fwd); p = norm(sub(palm, mul(f, dot(palm, f))))
     k = {"t": round(t, 4), "space": space, "pos": r3(pos), "fwd": r3(f), "palm": r3(p)}
@@ -89,6 +91,7 @@ FINGER_POSES = {
     "OverhandRack": {"thumb": [5, 10, 10],  "index": [45, 50, 25], "middle": [50, 55, 30], "ring": [50, 55, 30], "pinky": [50, 55, 25]},
     "OverhandRake": {"thumb": [-60, 0, 0],  "index": [45, 40, 20], "middle": [45, 40, 20], "ring": [30, 40, 20], "pinky": [25, 40, 20]},
     "PalmMag":      {"thumb": [30, 20, 10], "index": [15, 10, 5],  "middle": [60, 70, 35], "ring": [65, 75, 35], "pinky": [70, 75, 30]},
+    "PalmMagIndex": {"thumb": [30, 20, 10], "index": [0, 0, 0],    "middle": [60, 70, 35], "ring": [65, 75, 35], "pinky": [70, 75, 30]},
     "ThumbPress":   {"thumb": [-10, 0, 0]},
     "Relaxed":      {"thumb": [5, 5, 5],    "index": [10, 15, 10], "middle": [15, 20, 10], "ring": [20, 20, 10], "pinky": [20, 25, 10]},
 }
@@ -102,13 +105,13 @@ GUNS = {
         hammer="Hammer", hammer_cocked=-60.0,
         trigger="Trigger", trigger_chan="rotY", trigger_sa=5.0, trigger_da=15.0,
         safety="Safety", safety_on=-60.0, safety_off=0.0, safety_side="slide",
-        slide_stop="SlideStop", slide_stop_up=8.0, slide_stop_pos=[50, 13.5, -19],
-        mag_release="MagRelease", mag_release_chan="tY", mag_release_push=-2.5, mag_release_pos=[54, 14, -49],
+        slide_stop="SlideStop", slide_stop_up=8.0, slide_stop_pos=[66, 13.5, -19],
+        mag_release="MagRelease", mag_release_chan="tY", mag_release_push=-2.5, mag_release_pos=[43.6, 14, -57.6],
         mag_view_yaw=0.0,
-        mag="Magazine", mag_pivot=[42, 0, -18], mag_rake=15.0, mag_clear=125.0, mag_len=130.0,
-        grip_socket="GripHand", grip_rake=15.0,
-        rear_serrations=[18, 0, 10], slide_top_z=15.0, slide_half_width=15.0,
-        ejection_port=[75, -13, 5],
+        mag="Magazine", mag_pivot=[42.1, 0, -18], mag_rake=15.0, mag_clear=125.0, mag_len=130.0,
+        grip_socket="GripHand", grip_rake=13.0,
+        rear_serrations=[16, 0, 2], slide_top_z=8.6, slide_half_width=11.7,
+        ejection_port=[86, -9, 4],
         recoil=dict(rotY=-7.0, tX=-14.0, rotZ=0.8, settle=0.24),
         mag_pouch=[140, 120, 40], holster=[40, -190, 40],
     ),
@@ -119,47 +122,62 @@ GUNS = {
         hammer="Hammer", hammer_cocked=-55.0,
         trigger="Trigger", trigger_chan="tX", trigger_sa=-3.0, trigger_da=-3.0,
         safety="ThumbSafety", safety_on=0.0, safety_off=20.0, safety_side="frame",
-        slide_stop="SlideStop", slide_stop_up=6.0, slide_stop_pos=[92, 12, -17],
-        mag_release="MagRelease", mag_release_chan="tY", mag_release_push=-2.5, mag_release_pos=[66, 12, -31],
+        slide_stop="SlideStop", slide_stop_up=6.0, slide_stop_pos=[62, 13.2, -18],
+        mag_release="MagRelease", mag_release_chan="tY", mag_release_push=-2.5, mag_release_pos=[50.5, 13.2, -46.3],
         mag_view_yaw=60.0,
-        mag="Magazine", mag_pivot=[59, 0, -18], mag_rake=18.0, mag_clear=120.0, mag_len=118.0,
+        mag="Magazine", mag_pivot=[38.4, 0, -17.7], mag_rake=18.0, mag_clear=120.0, mag_len=110.0,
         grip_socket="GripHand", grip_rake=18.0,
-        rear_serrations=[22, 0, 10], slide_top_z=11.0, slide_half_width=11.6,
-        ejection_port=[98, -12, 5],
+        rear_serrations=[14, 0, 4], slide_top_z=11.3, slide_half_width=11.6,
+        ejection_port=[78.5, -9, 5.3],
         recoil=dict(rotY=-9.0, tX=-16.0, rotZ=0.9, settle=0.26),
         mag_pouch=[140, 120, 40], holster=[40, -190, 40],
     ),
     "Rifle_AK": dict(
         kind="rifle", style="ak", hold_open=False,
         carrier="BoltCarrier", carrier_travel=75.0, bolt="Bolt", bolt_chan="rotX", bolt_unlock=35.0, unlock_dist=8.0,
-        charging_handle=None, handle_pos=[12, -30, 5], handle_moves_with_carrier=True,
+        charging_handle=None, handle_pos=[-48, -27, 21.5], handle_moves_with_carrier=True,
         trigger="Trigger", trigger_chan="rotY", trigger_pull=12.0,
-        selector="Selector", sel_safe=0.0, sel_fire=24.0, sel_auto=12.0, selector_pos=[-178, -16.6, -4],
+        selector="Selector", sel_safe=0.0, sel_fire=24.0, sel_auto=12.0, selector_pos=[-60, -17, 12],
         bolt_catch=None,
-        mag_release="MagRelease", mag_release_chan="rotY", mag_release_push=-12.0, mag_release_pos=[-84, 0, -40],
-        mag="Magazine", mag_style="rock", mag_pivot=[-12, 0, -20], mag_rock=-20.0, mag_clear=60.0, mag_len=200.0,
-        mag_grip_center=[-45, 0, -110],
+        mag_release="MagRelease", mag_release_chan="rotY", mag_release_push=-12.0, mag_release_pos=[-82.6, 0, -62],
+        mag="Magazine", mag_style="rock", mag_pivot=[-2.7, 0, -29.1], mag_rock=-20.0, mag_clear=60.0, mag_len=170.0,
+        mag_grip_center=[-30, 0, -110], mag_base=[40, 0, -198],
         dust_cover=None,
-        grip_socket="GripHand", grip_rake=20.0, support_socket="SupportHand", support_radius=24.0,
+        grip_socket="GripHand", grip_rake=17.0, support_socket="SupportHand", support_radius=21.0,
         recoil=dict(rotY=-4.0, tX=-18.0, rotZ=0.6, settle=0.22),
         mag_pouch=[170, 100, 90],
     ),
     "Rifle_FAL": dict(
         kind="rifle", style="fal", hold_open=True,
         carrier="BoltCarrier", carrier_travel=125.0, bolt="Bolt", bolt_chan="rotY", bolt_unlock=4.0, unlock_dist=10.0,
-        charging_handle="ChargingHandle", handle_pos=[14, 30, 2], handle_moves_with_carrier=False,
+        charging_handle="ChargingHandle", handle_pos=[11, 30, 3], handle_moves_with_carrier=False,
         trigger="Trigger", trigger_chan="rotY", trigger_pull=10.0,
-        selector="Selector", sel_safe=0.0, sel_fire=-90.0, sel_auto=None, selector_pos=[-170, 16.5, -38],
-        bolt_catch="BoltCatch", bolt_catch_up=6.0, bolt_catch_pos=[-35, 16, -32],
-        mag_release="MagRelease", mag_release_chan="rotY", mag_release_push=-12.0, mag_release_pos=[-86, 0, -48],
-        mag="Magazine", mag_style="rock", mag_pivot=[-2, 0, -20], mag_rock=-15.0, mag_clear=50.0, mag_len=190.0,
-        mag_grip_center=[-40, 0, -110],
+        selector="Selector", sel_safe=0.0, sel_fire=-90.0, sel_auto=None, selector_pos=[-232, 19.5, -22],
+        bolt_catch="BoltCatch", bolt_catch_up=6.0, bolt_catch_pos=[-30, 17.6, -28],
+        mag_release="MagRelease", mag_release_chan="rotY", mag_release_push=-12.0, mag_release_pos=[-84, 0, -62],
+        mag="Magazine", mag_style="rock", mag_pivot=[0, 0, -36], mag_rock=-15.0, mag_clear=50.0, mag_len=128.0,
+        mag_grip_center=[-37, 0, -100], mag_base=[-53, 0, -163],
         dust_cover=None,
-        grip_socket="GripHand", grip_rake=20.0, support_socket="SupportHand", support_radius=26.0,
+        grip_socket="GripHand", grip_rake=20.0, support_socket="SupportHand", support_radius=25.0,
         recoil=dict(rotY=-5.5, tX=-24.0, rotZ=0.7, settle=0.26),
         mag_pouch=[170, 100, 90],
     ),
-    "Carbine_AR": dict(
+    "Rifle_M16": dict(
+        kind="rifle", style="ar", hold_open=True,
+        carrier="BoltCarrier", carrier_travel=95.0, bolt="Bolt", bolt_chan="rotX", bolt_unlock=22.0, unlock_dist=8.0,
+        charging_handle="ChargingHandle", handle_pos=[-178, 18, 13.5], handle_moves_with_carrier=False,
+        trigger="Trigger", trigger_chan="rotY", trigger_pull=8.0,
+        selector="Selector", sel_safe=0.0, sel_fire=-90.0, sel_auto=None, selector_pos=[-131, 17.2, -37.2],
+        bolt_catch="BoltCatch", bolt_catch_up=-8.0, bolt_catch_pos=[-60, 16.6, -27],
+        mag_release="MagRelease", mag_release_chan="tY", mag_release_push=3.0, mag_release_pos=[-67, -16.7, -37],
+        mag="Magazine", mag_style="straight", mag_pivot=[-29, 0, -14], mag_axis=[0, 0, -1], mag_clear=170.0, mag_len=175.0,
+        mag_grip_center=[-29, 0, -100], mag_base=[-40, 0, -189],
+        dust_cover="DustCover", dust_open=100.0,
+        grip_socket="GripHand", grip_rake=24.0, support_socket="SupportHand", support_radius=27.0,
+        recoil=dict(rotY=-3.2, tX=-13.0, rotZ=0.4, settle=0.19),
+        mag_pouch=[170, 100, 90],
+    ),
+    "Carbine_AR": dict(legacy=True,     # the AR-15 carbine keeps its earlier timelines unchanged
         kind="rifle", style="ar", hold_open=True,
         carrier="BoltCarrier", carrier_travel=95.0, bolt="Bolt", bolt_chan="rotX", bolt_unlock=22.0, unlock_dist=8.0,
         charging_handle="ChargingHandle", handle_pos=[-168, 20, 13], handle_moves_with_carrier=False,
@@ -205,7 +223,10 @@ def mag_grip(g):
         ax = mag_axis(g); fwdv = [math.cos(math.radians(g["mag_rake"])), 0, -math.sin(math.radians(g["mag_rake"]))]
         return (mul(ax, g["mag_len"] + 4), fwdv, mul(ax, -1))
     c = sub(g["mag_grip_center"], g["mag_pivot"])          # rifle: hand wrapped round the mag body from the left
-    return (add(c, [0, 30, 0]), norm([0.25, -0.35, -0.9]), [0, -1, 0])
+    # fingers forward round the front of the mag (the old fingers-down grip put the wrist above the hand, which
+    # lifted the elbow up beside the face)
+    f = [0.25, -0.35, -0.9] if g.get("legacy") else MAG_F
+    return (add(c, [0, 30, 0]), norm(f), [0, -1, 0])
 
 def mag_pose_out(g, s):
     """(translation, rotation) of the Magazine bone when pulled s mm out (pistols/AR: along the axis)"""
@@ -217,13 +238,16 @@ def mag_tracks_along(a, g, keys):
     a.bone(g["mag"], "tX", [K(t, ax[0] * s, i) for t, s, i in keys])
     a.bone(g["mag"], "tZ", [K(t, ax[2] * s, i) for t, s, i in keys])
 
-def hand_on_mag(t, g, s=0.0, rock=0.0, extra=None, tilt=0.0, interp=None):
+MAG_F = json.loads(os.environ.get("ANIM_TUNE", "{}")).get("mag_f", [0.25, -0.35, -0.9])
+PEEL_F = json.loads(os.environ.get("ANIM_TUNE", "{}")).get("peel_f", [0.95, -0.2, 0.15])
+
+def hand_on_mag(t, g, s=0.0, rock=0.0, extra=None, tilt=0.0, interp=None, side=0.0):
     """left-hand target holding the mag at s mm out (along axis) or rocked `rock` degrees about its pivot,
     then rolled `tilt` degrees about the gun's X axis (to show the top round)"""
     trans = mul(mag_axis(g), s) if g.get("mag_style", "straight") != "rock" else (extra or [0, 0, 0])
     R = mat_mul(rot_x(tilt), rot_y(rock))
     gp, gf, gpl = mag_grip(g)
-    pos = add(add(g["mag_pivot"], trans), mat_vec(R, gp))
+    pos = add(add(add(g["mag_pivot"], trans), mat_vec(R, gp)), [0, side, 0])
     return hand(t, "gun", pos, mat_vec(R, gf), mat_vec(R, gpl), interp=interp)
 
 # ---------------------------------------------------------------- recoil + fire cycle pieces
@@ -294,7 +318,9 @@ def pistol_actions(g):
         a.bone(g["slide"], "tX", [K(grab, start, "easeIn"), K(pulled, -tr, "lin")] +
                ([K(0.40, -tr, "lin"), K(0.43, -lk)] if lock_open else [K(0.385, 0)]))
         # hand rides on the slide: same X offset as the slide while gripping
-        fwd, palm = ([0, -1, -0.4] if pinch else [0, -1, -0.15]), [0, 0, -1]
+        # overhand: fingers across the slide angled forward about 35 degrees, so the wrist stays straight with the
+        # forearm coming in from the left (straight across, the wrist bent sideways about 60 degrees)
+        fwd, palm = ([0, -1, -0.4] if pinch else [0.7, -1, -0.15]), [0, 0, -1]
         hk = [hold(0), hand(0.14, "gun", add(top, [0, 30, 25]), fwd, palm, interp="easeOut"),
               hand(grab, "gun", add(top, [start, 0, 0]), fwd, palm),
               hand(pulled, "gun", add(top, [-tr, 0, 0]), fwd, palm, interp="easeOut")]
@@ -367,7 +393,7 @@ def pistol_actions(g):
     # support hand off the grip: below and left of the gun, open, fingers forward and wrist low, so the magazine falls
     # past it. (The old target reused the support grip's fingers-down direction away from the gun, which needs the wrist
     # above the hand: the elbow flew up beside the face.)
-    peel = ([40, 95, -70], [0.85, -0.25, 0.45], [0, -1, 0])
+    peel = ([40, 95, -70], PEEL_F, [0, -1, 0])
     def peel_key(t, interp=None):
         return hand(t, "gun", peel[0], peel[1], peel[2], socket=g["grip_socket"], interp=interp)
     def press_release(a, t):
@@ -444,6 +470,15 @@ def pistol_actions(g):
         keys = g_ws.get(ch, [])
         g_ws[ch] = [K(0, 0), K(0.15, v)] + [k for k in keys if k[0] >= t_in - 1e-6]
     A["ReloadEmpty"] = re
+    if not g.get("legacy"):
+        # now and then the empty mag is caught and stowed instead of dropped (rare: picked in code)
+        t2 = 0.85
+        re2 = merge(A["MagOut"], mag_in(t2, in_ws=True).out(), 0.0)
+        re2 = merge(re2, rack(from_locked=True, start_pose=WS), t2 + 0.74)
+        for ch, v in WS.items():
+            keys = re2["gun"].get(ch, [])
+            re2["gun"][ch] = [K(0, 0), K(0.15, v)] + [k for k in keys if k[0] >= t2 - 1e-6]
+        A["ReloadEmpty_rare2"] = re2
 
     # mag check: thumb the release, catch the mag, lift it into view to read the witness holes, put it back
     a = Action(1.6)
@@ -472,7 +507,7 @@ def pistol_actions(g):
     a.gun("rotX", [K(0, 0), K(0.2, -25), K(0.8, -25), K(1.0, 0)], pivot=g["grip_socket"])
     a.gun("tX", [K(0, 0), K(0.2, -70), K(0.8, -70), K(1.0, 0)])
     pinch = [g["rear_serrations"][0] + 10, 0, g["slide_top_z"] - 4]
-    pf, pp = [0, -1, -0.4], [0, 0, -1]
+    pf, pp = [PINCH_FX, -1, -0.4], [0, 0, -1]      # fingers angled forward over the slide, wrist straight
     a.hand("L", [hold(0), hand(0.22, "gun", add(pinch, [0, 0, 10]), pf, pp, interp="easeOut"),
                  hand(0.36, "gun", add(pinch, [-open_mm, 0, 10]), pf, pp), hand(0.70, "gun", add(pinch, [-open_mm, 0, 10]), pf, pp),
                  hand(0.78, "gun", add(pinch, [0, 0, 10]), pf, pp), hold(1.0)])
@@ -531,12 +566,14 @@ def pistol_actions(g):
         a.gun("tY", [K(0, -150), K(0.55, -40), K(0.9, 0)] if not reverse else [K(0, 0), K(0.45, -40), K(1.0, -150)])
         a.gun("rotY", [K(0, 80), K(0.30, 70), K(0.55, 10), K(0.9, 0)] if not reverse else [K(0, 0), K(0.45, 10), K(0.7, 70), K(1.0, 80)])
         a.gun("tX", [K(0, -150), K(0.55, -120), K(0.9, 0)] if not reverse else [K(0, 0), K(0.45, -120), K(1.0, -150)])
+        # the support hand waits flat on the chest, palm in, fingers across toward the right (fingers up, the
+        # wrist had to bend about 90 degrees, since the forearm lies across the body at that height)
         if not reverse:
-            a.hand("L", [hand(0, "body", [140, 50, 140], [0.3, -0.2, 0.9], [0, -1, 0]), hold(0.75, "easeOut")])
+            a.hand("L", [hand(0, "body", [140, 50, 140], [0.1, -0.9, -0.3], [-1, 0, 0]), hold(0.75, "easeOut")])
             a.fingers("L", "Relaxed", [K(0, 1), K(0.55, 0)]).fingers("L", "SupportWrap", [K(0.55, 0), K(0.8, 1)])
             a.ev(0.0, "HolsterOut").ev(0.05, "Sound:Draw")
         else:
-            a.hand("L", [hold(0), hand(0.40, "body", [140, 50, 140], [0.3, -0.2, 0.9], [0, -1, 0])])
+            a.hand("L", [hold(0), hand(0.40, "body", [140, 50, 140], [0.1, -0.9, -0.3], [-1, 0, 0])])
             a.fingers("L", "SupportWrap", [K(0, 1), K(0.25, 0)]).fingers("L", "Relaxed", [K(0.2, 0), K(0.45, 1)])
             a.ev(0.95, "HolsterIn").ev(0.92, "Sound:Holster")
         a.fingers("R", "IndexTrigger", [K(0, 0)])
@@ -569,6 +606,30 @@ def pistol_actions(g):
     return A, states, {"handR": grip_hold(g), "handL": support_hold(g), "fingersR": {"Grip": 1, "IndexTrigger": 0}, "fingersL": {"SupportWrap": 1}}
 
 # ---------------------------------------------------------------- RIFLE actions
+# Tuning found with the frame-by-frame check (tools/anim/anim_check.py); ANIM_TUNE='{"rake_fx": ...}' overrides
+# any of them for experiments.
+import os as _os, json as _json
+_T = _json.loads(_os.environ.get("ANIM_TUNE", "{}"))
+PINCH_FX = _T.get("pinch_fx", 0.9)        # pistol press check pinch: fingers angled forward
+INSP_TX, INSP_TZ = _T.get("insp", [-50, -30])
+TAP_GAP = _T.get("tap_gap", 12)
+WAY_DOWN = _T.get("way_down", 100)            # on the way to the base plate: straight down from the handguard (mm)...
+WAY_AHEAD = _T.get("way_ahead", 90)           # ...then under the magazine from ahead of its base plate (mm)
+def way_to_mag(g, fw, up):
+    """two waypoints that keep the support hand clear of the magazine between the handguard and the base plate"""
+    b = g["mag_base"]
+    return (lambda t: hand(t, "gun", [0, 0, -(g["support_radius"] + WAY_DOWN)], fw, up, socket=g["support_socket"]),
+            lambda t: hand(t, "gun", add(b, [WAY_AHEAD, 0, -45]), fw, up))
+TAP_SIDE = _T.get("tap_side", 30)  # mm: palm slaps the mag from beside it, not through it
+BR_F = _T.get("br_f", [0.6, -0.3, -0.75])
+FAL_PC_OUT = _T.get("fal_pc_out", [40, -90]); FAL_PC_ROLL = _T.get("fal_pc_roll", 10)   # FAL press check: lower, less roll
+RAKE_FX = _T.get("rake_fx", 0.5)          # AK rake: fingers angled forward (wrist straight)
+FAL_HF = _T.get("fal_hf", [0.7, -0.2, -0.7])
+AR_OUT = _T.get("ar_out", [120, -90])     # AR charge: rifle out 12 cm and down 9 cm
+UNDER_F = _T.get("under_f", [0.9, -0.45, 0])
+SIDE_F = _T.get("side_f", [0.9, 0, 0.45]); SIDE_Z = _T.get("side_z", 30)
+AR_HF = _T.get("ar_hf", [0.2, -0.95, 0.1]); AR_PALM = _T.get("ar_palm", [-0.25, 0, -1]); AR_OFF = _T.get("ar_off", [-6, 10, 14])
+
 def rifle_actions(g):
     A = {}
     gh, sh = grip_hold(g), support_hold(g)
@@ -615,18 +676,18 @@ def rifle_actions(g):
             # against the gun mesh with the game's own hand placement: nothing inside the gun; the thumb is opened
             # well out, at least 7 mm off the receiver, because a nearly-touching thumb showed inside it in the game)
             side, fingers_hold = "L", "OverhandRake"
-            hf, hpalm = [0, -1, 0], [0, 0, -1]
+            hf, hpalm = [RAKE_FX, -1, 0], [0, 0, -1]
             off = None
         elif g["style"] == "fal":
             # support hand comes back to the left-side handle (the handle does not move when firing)
             side, fingers_hold = "L", "SupportWrap"
-            hf, hpalm = [0.3, -0.2, -0.93], [0, -1, 0]
+            hf, hpalm = FAL_HF, [0, -1, 0]
             off = [0, 14, 6]
         else:
             # AR: support hand to the T-handle at the back of the upper, pinch and pull straight back
             side, fingers_hold = "L", "SupportWrap"
-            hf, hpalm = [0.2, -0.95, 0.1], [-0.25, 0, -1]
-            off = [-6, 10, 14]
+            hf, hpalm = AR_HF, AR_PALM
+            off = AR_OFF
         shift = [start if g["handle_moves_with_carrier"] else 0, 0, 0]
         p0 = add([-15, 15, 48], shift) if off is None else add(hp, add(off, shift))
         approach = [10, 40, 50] if off is None else [10, 15 if side == "L" else -25, 30]
@@ -636,12 +697,17 @@ def rifle_actions(g):
         # waypoint and the moves between them were checked in Blender against the gun mesh (nothing inside it).
         below, under_left, beside = [150, 0, -140], [150, 95, -120], [40, 95, -15]
         up_f, up_p = [0.15, 0, 1], [0, -1, 0]            # fingers up, palm toward the gun
-        under_f, under_p = [0.3, -0.95, 0], [0, 0, 1]    # fingers across under the handguard, palm up
+        under_f, under_p = UNDER_F, [0, 0, 1]            # fingers across under the handguard and forward, palm up
         hk = [hold(0)]
         if off is None:
             hk += [hand(0.07, "gun", below, under_f, under_p), hand(0.12, "gun", under_left, under_f, under_p),
                    hand(0.17, "gun", beside, up_f, up_p), hand(0.22, "gun", [-5, 125, 110], hf, hpalm)]
             approach = [10, 0, 60]
+        # side handles (FAL, AR): the hand first comes out from under the handguard to beside it, so its path to the
+        # handle never cuts through the handguard or the receiver (straight across, the palm went 1 cm into the gun)
+        side_out = hand(0.10, "gun", [0, g["support_radius"] + 45, SIDE_Z], SIDE_F, [0, -1, 0], socket=g["support_socket"])
+        if off is not None and not g.get("legacy"):
+            hk += [side_out]
         hk += [hand(0.26 if off is None else 0.22, "gun", add(p0, approach), hf, hpalm, interp="easeOut"),
               hand(grab, "gun", p0, hf, hpalm), hand(pulled, "gun", add(p0, [-tr - (0 if g["handle_moves_with_carrier"] else 0), 0, 0]), hf, hpalm, interp="easeOut")]
         if g["handle_moves_with_carrier"]:
@@ -663,6 +729,9 @@ def rifle_actions(g):
             a.bone(g["bolt_catch"], "rotY", [K(pulled - 0.02, 0), K(pulled + 0.02, g["bolt_catch_up"])])
             a.ev(pulled + 0.03, "BoltLock").ev(pulled + 0.03, "Sound:BoltLock")
             a.fingers("R", "ThumbPress", [K(0.35, 0), K(0.45, 1), K(0.55, 1), K(0.65, 0)])
+        if off is not None and not g.get("legacy"):
+            back = 0.80 if not lock_open else 0.95
+            hk += [hand(back, "gun", [0, g["support_radius"] + 45, SIDE_Z], SIDE_F, [0, -1, 0], socket=g["support_socket"])]
         hk += [hold(0.90 if not lock_open else 1.05, "easeOut")]
         a.hand(side, hk)
         if off is None:
@@ -673,6 +742,11 @@ def rifle_actions(g):
             a.fingers(side, "PinchRack", [K(0.15, 0), K(grab, 1), K(pulled + 0.04, 1), K(pulled + 0.12, 0)])
         roll = 10 if (side == "R" or off is None) else -12
         a.gun("rotX", [K(0, 0), K(0.25, roll), K(0.75, roll), K(0.95, 0)], pivot=g["grip_socket"])
+        if g["style"] == "ar" and not g.get("legacy"):
+            # the AR's handle sits right under the eye: the rifle comes off the cheek, out and down, so the hand
+            # pulling it works in front of the chin instead of passing through the eye
+            a.gun("tX", [K(0, 0), K(0.25, AR_OUT[0]), K(0.75, AR_OUT[0]), K(0.95, 0)])
+            a.gun("tZ", [K(0, 0), K(0.25, AR_OUT[1]), K(0.75, AR_OUT[1]), K(0.95, 0)])
         if off is None:
             # push the rifle out in front and in toward the middle of the view, a little lower, so the receiver and
             # the hand raking it stay in sight below the eyes (on the cheek the arm crossed the eyes; dropped lower,
@@ -704,8 +778,15 @@ def rifle_actions(g):
     if g["hold_open"]:
         a = Action(0.55)
         bc = g["bolt_catch_pos"]
-        a.hand("L", [hold(0), hand(0.22, "gun", add(bc, [-10, 30, 10]), [0.1, -0.6, -0.8], [0, -1, 0], interp="easeOut"),
-                     hand(0.27, "gun", add(bc, [-6, 22, 4]), [0.1, -0.6, -0.8], [0, -1, 0]), hold(0.50)])
+        bf = [0.1, -0.6, -0.8] if g.get("legacy") else BR_F
+        bkeys = [hold(0)]
+        if not g.get("legacy"):     # out beside the handguard first, so the hand never cuts through it
+            bkeys += [hand(0.10, "gun", [0, g["support_radius"] + 45, SIDE_Z], SIDE_F, [0, -1, 0], socket=g["support_socket"])]
+        bkeys += [hand(0.22, "gun", add(bc, [-10, 30, 10]), bf, [0, -1, 0], interp="easeOut"),
+                  hand(0.27, "gun", add(bc, [-6, 22, 4]), bf, [0, -1, 0])]
+        if not g.get("legacy"):
+            bkeys += [hand(0.40, "gun", [0, g["support_radius"] + 45, SIDE_Z], SIDE_F, [0, -1, 0], socket=g["support_socket"])]
+        a.hand("L", bkeys + [hold(0.50)])
         a.fingers("L", "SupportWrap", [K(0, 1), K(0.1, 0), K(0.36, 0), K(0.5, 1)]).fingers("L", "ThumbPress", [K(0.1, 0), K(0.2, 1), K(0.3, 1), K(0.4, 0)])
         a.bone(g["bolt_catch"], "rotY", [K(0.25, g["bolt_catch_up"], "lin"), K(0.27, 0)])
         a.bone(car, "tX", [K(0.27, -(tr - 4), "lin"), K(0.305, 0)])
@@ -801,6 +882,11 @@ def rifle_actions(g):
     re = merge(merge(A["MagDrop"], mag_in(0.45, in_ws=True).out(), 0.0), A["BoltRelease"] if g["hold_open"] else A["ChargeHandle"], 1.5)
     rws_override(re, [(0, 0), (0.2, 1), (0.45 + 0.85, 1), (1.5, 0)], until=1.5)
     A["ReloadEmpty"] = re
+    if not g.get("legacy"):
+        # now and then the empty mag is caught and stowed instead of dropped (rare: picked in code)
+        re2 = merge(merge(A["MagOut"], mag_in(0.9, in_ws=True).out(), 0.0), A["BoltRelease"] if g["hold_open"] else A["ChargeHandle"], 1.95)
+        rws_override(re2, [(0, 0), (0.2, 1), (0.9 + 0.85, 1), (1.95, 0)], until=1.95)
+        A["ReloadEmpty_rare2"] = re2
 
     # mag check: take the mag out, lift it to the eye with its top tipped back to show the top round, put it back
     a = Action(1.8)
@@ -835,12 +921,21 @@ def rifle_actions(g):
     if g["style"] == "ak":
         side, hf, hpalm, off = "R", [0.3, 0.2, -0.93], [0, 1, 0], [0, -14, 6]
     elif g["style"] == "fal":
-        side, hf, hpalm, off = "L", [0.3, -0.2, -0.93], [0, -1, 0], [0, 14, 6]
-    else:
+        side, hf, hpalm, off = "L", FAL_HF, [0, -1, 0], [0, 14, 6]
+    elif g.get("legacy"):
         side, hf, hpalm, off = "L", [0.2, -0.95, 0.1], [-0.25, 0, -1], [-6, 10, 14]
+    else:
+        side, hf, hpalm, off = "L", AR_HF, AR_PALM, AR_OFF
     p0 = add(hp, off)
-    a.hand(side, [hold(0), hand(0.3, "gun", p0, hf, hpalm, interp="easeOut"), hand(0.45, "gun", add(p0, [-open_mm, 0, 0]), hf, hpalm),
-                  hand(0.95, "gun", add(p0, [-open_mm, 0, 0]), hf, hpalm), hand(1.05, "gun", p0, hf, hpalm), hold(1.35)])
+    new_path = side == "L" and not g.get("legacy")
+    beside = hand(0.15, "gun", [0, g["support_radius"] + 45, SIDE_Z], SIDE_F, [0, -1, 0], socket=g["support_socket"])
+    a.hand(side, [hold(0)] + ([beside] if new_path else []) + [hand(0.3, "gun", p0, hf, hpalm, interp="easeOut"), hand(0.45, "gun", add(p0, [-open_mm, 0, 0]), hf, hpalm),
+                  hand(0.95, "gun", add(p0, [-open_mm, 0, 0]), hf, hpalm), hand(1.05, "gun", p0, hf, hpalm)]
+           + ([hand(1.2, "gun", [0, g["support_radius"] + 45, SIDE_Z], SIDE_F, [0, -1, 0], socket=g["support_socket"])] if new_path else []) + [hold(1.35)])
+    if g["style"] in ("ar", "fal") and not g.get("legacy"):     # off the cheek, out and down, as for charging
+        out = AR_OUT if g["style"] == "ar" else FAL_PC_OUT
+        a.gun("tX", [K(0, 0), K(0.3, out[0]), K(1.05, out[0]), K(1.3, 0)])
+        a.gun("tZ", [K(0, 0), K(0.3, out[1]), K(1.05, out[1]), K(1.3, 0)])
     hold_pose = "Grip" if side == "R" else "SupportWrap"
     a.fingers(side, hold_pose, [K(0, 1), K(0.15, 0), K(1.15, 0), K(1.35, 1)]).fingers(side, "PinchRack", [K(0.15, 0), K(0.3, 1), K(1.05, 1), K(1.15, 0)])
     if g["handle_moves_with_carrier"]:
@@ -849,7 +944,8 @@ def rifle_actions(g):
         a.bone(g["charging_handle"], "tX", [K(0.3, 0), K(0.45, -open_mm), K(0.95, -open_mm), K(1.05, 0)])
         a.bone(car, "tX", [K(0.3, 0), K(0.45, -open_mm), K(0.95, -open_mm), K(1.05, 0)])
     a.bone(g["bolt"], g["bolt_chan"], [K(0.3, 0), K(0.36, g["bolt_unlock"]), K(1.0, g["bolt_unlock"]), K(1.05, 0)])
-    a.gun("rotX", [K(0, 0), K(0.3, -30 if g["style"] != "fal" else 30), K(1.0, -30 if g["style"] != "fal" else 30), K(1.3, 0)], pivot=g["grip_socket"])
+    pc_roll = -30 if g["style"] != "fal" else FAL_PC_ROLL
+    a.gun("rotX", [K(0, 0), K(0.3, pc_roll), K(1.0, pc_roll), K(1.3, 0)], pivot=g["grip_socket"])
     dust_cover(a, 0.3)
     a.ev(0.6, "ChamberView").ev(1.05, "Sound:BoltForward")
     a.d["holdAt"] = 0.6
@@ -872,11 +968,21 @@ def rifle_actions(g):
     A["SafetyOff"] = safety(False)
 
     # tap-rack
+    tap_side = 0 if g.get("legacy") else TAP_SIDE
     a = Action(0.34)
-    if rock:
-        a.hand("L", [hold(0), hand_on_mag(0.12, g, rock=0, extra=[0, 0, -8], interp="easeOut"), hand_on_mag(0.16, g, rock=0), hold(0.32)])
+    if g.get("mag_base") and not g.get("legacy"):
+        # a real slap: palm up under the base plate, fingers forward, forearm coming from below (a hand wrapped on the
+        # mag side has its fingers down, which lifts the elbow out beside the face)
+        b = g["mag_base"]; fw = norm([1, 0, 0.1]); up = [0, 0, 1]
+        # out and down ahead of the base plate first, so the hand never cuts through the magazine on its way
+        w1, w2 = way_to_mag(g, fw, up)
+        a.hand("L", [hold(0), w1(0.05), w2(0.09), hand(0.13, "gun", add(b, [-15, 0, -45]), fw, up, interp="easeOut"),
+                     hand(0.16, "gun", add(b, [-15, 0, -TAP_GAP]), fw, up), hand(0.21, "gun", add(b, [-15, 0, -40]), fw, up),
+                     w2(0.25), w1(0.29), hold(0.34)])
+    elif rock:
+        a.hand("L", [hold(0), hand_on_mag(0.12, g, rock=0, extra=[0, 0, -8], interp="easeOut", side=tap_side), hand_on_mag(0.16, g, rock=0, side=tap_side), hold(0.32)])
     else:
-        a.hand("L", [hold(0), hand_on_mag(0.12, g, 8, interp="easeOut"), hand_on_mag(0.16, g, -2), hold(0.32)])
+        a.hand("L", [hold(0), hand_on_mag(0.12, g, 8, interp="easeOut", side=tap_side), hand_on_mag(0.16, g, -2, side=tap_side), hold(0.32)])
     a.fingers("L", "SupportWrap", [K(0, 1), K(0.06, 0), K(0.24, 0), K(0.32, 1)]).fingers("L", "PalmMag", [K(0.06, 0), K(0.12, 1), K(0.18, 1), K(0.24, 0)])
     a.ev(0.16, "MagSeat").ev(0.16, "Sound:MagTap")
     A["TapRack"] = merge(a.out(), A["ChargeHandle"], 0.28)
@@ -903,7 +1009,11 @@ def rifle_actions(g):
     A["Holster"] = shoulder(False)
 
     a = Action(2.6)
-    a.gun("tX", [K(0, 0), K(0.4, -80), K(2.2, -80), K(2.6, 0)], pivot=g["grip_socket"])
+    if g.get("legacy"):
+        a.gun("tX", [K(0, 0), K(0.4, -80), K(2.2, -80), K(2.6, 0)], pivot=g["grip_socket"])
+    else:     # less far back and a little lower, so the hands stay clear of the eyes
+        a.gun("tX", [K(0, 0), K(0.4, INSP_TX), K(2.2, INSP_TX), K(2.6, 0)], pivot=g["grip_socket"])
+        a.gun("tZ", [K(0, 0), K(0.4, INSP_TZ), K(2.2, INSP_TZ), K(2.6, 0)], pivot=g["grip_socket"])
     a.gun("rotX", [K(0, 0), K(0.5, -45), K(1.2, -45), K(1.6, 35), K(2.1, 35), K(2.6, 0)])
     a.gun("rotZ", [K(0, 0), K(0.5, 15), K(1.2, 15), K(1.6, -12), K(2.1, -12), K(2.6, 0)])
     A["Inspect"] = a.out()
@@ -989,9 +1099,10 @@ def check(gun, data):
 
 SOCKETS = {   # socket bones used as hand anchors (gun space, mm), from docs/weapons/<gun>.md
     "Pistol_M9":   {"GripHand": [18, 0, -80]},
-    "Pistol_1911": {"GripHand": [45, 0, -56]},
-    "Rifle_AK":    {"GripHand": [-188, 0, -84], "SupportHand": [180, 0, -12]},
-    "Rifle_FAL":   {"GripHand": [-195, 0, -90], "SupportHand": [190, 0, -10]},
+    "Pistol_1911": {"GripHand": [16.5, 0, -80]},
+    "Rifle_AK":    {"GripHand": [-183.6, 0, -84], "SupportHand": [130, 0, -12]},
+    "Rifle_FAL":   {"GripHand": [-196.7, 0, -84], "SupportHand": [190, 0, -10]},
+    "Rifle_M16":   {"GripHand": [-154.4, 0, -84], "SupportHand": [170, 0, -18]},
     "Carbine_AR":  {"GripHand": [-171, 0, -73], "SupportHand": [150, 0, -10]},
 }
 BODY_Z = 980.0     # body space origin is the pawn root at the feet; the belt numbers above are from the pelvis
@@ -1251,7 +1362,7 @@ def dump(o, ind=0):
 #   - the gun handled a little differently: how far it is tilted, turned and pulled in during the move
 #   - hands that leave the gun (to the pouch, to look at the mag) arriving a little off the exact spot
 # Everything that drives the gun's parts (slide, mag, hammer, events) moves with the same rhythm, so the mechanics stay in step.
-VARIANTS = 2                                  # extra versions per move
+VARIANTS = 5                                  # extra versions per move (v2, v3 fixed styles; v4-v6 drawn inside STYLE_BOUNDS)
 NO_VARIANTS = ("Fire", "FireDA", "DryFire")   # recoil already varies shot to shot in code
 
 # Each extra version is its own way of doing the move, not a small random change of it (the first try only moved the
@@ -1268,8 +1379,22 @@ STYLES = {
     3: {"pace": 1.20, "rot": 0.8, "move": 1.0, "turn": -8.0, "lift": 0.0, "free": [10, 20, -15], "lean": -0.15},
 }
 
+# Versions 4 and up are drawn at random, once, inside these limits (the same every time the generator runs, so every
+# version that ships has been through the frame-by-frame check: arm off the camera, hand out of the gun, wrists in range).
+# The limits are the two fixed styles' own spread, which passed that check; nothing is varied at play time except speed.
+STYLE_BOUNDS = {"pace": (0.85, 1.18), "rot": (0.85, 1.18), "turn": (-6.0, 6.0), "lean": (-0.15, 0.15),
+                "free": ((0, 10), (15, 30), (-30, -10)), "sync": (-0.03, 0.03)}
+
+def style_for(gun, name, n):
+    if n in STYLES:
+        return STYLES[n]
+    r = random.Random(zlib.crc32(("%s/%s/%d" % (gun, name, n)).encode()))
+    B = STYLE_BOUNDS; u = lambda k: r.uniform(*B[k])
+    return {"pace": u("pace"), "rot": u("rot"), "move": 1.0, "turn": u("turn"), "lift": 0.0,
+            "free": [round(r.uniform(*lim)) for lim in B["free"]], "lean": u("lean"), "sync": u("sync")}
+
 def make_variant(a, gun, name, n):
-    st = STYLES[n]
+    st = style_for(gun, name, n)
     v = json.loads(json.dumps(a))
     d = v["duration"]
     s, lean = st["pace"], st["lean"]
@@ -1285,6 +1410,26 @@ def make_variant(a, gun, name, n):
         for k in v.get("hand" + side, []):
             k["t"] = w(k["t"])
             if k.get("space") in ("camera", "body"): k["pos"] = r3(add(k["pos"], st["free"]))
+    sync = st.get("sync", 0.0)
+    if name in ("TapRack",):      # the support hand strikes the moving gun: keep the two in step
+        sync = 0.0
+    if sync:     # the support hand starts and finishes a touch before or after the gun hand
+        dur = v["duration"]
+        def sh(t): return t if t <= 1e-6 or t >= dur - 1e-6 else round(min(max(t + sync, 0.0), dur), 4)
+        for k in v.get("handL", []):
+            k["t"] = sh(k["t"])
+        for pose in v.get("fingersL", {}):
+            v["fingersL"][pose] = [[sh(k[0])] + k[1:] for k in v["fingersL"][pose]]
+        hl = v.get("handL", [])
+        for i in range(1, len(hl)):          # keep the keys in order
+            hl[i]["t"] = max(hl[i]["t"], hl[i - 1]["t"] + 0.005)
+        for pose in v.get("fingersL", {}):
+            ks = v["fingersL"][pose]
+            for i in range(1, len(ks)):
+                ks[i][0] = max(ks[i][0], ks[i - 1][0] + 0.005)
+    if n % 2 == 0 and not GUNS[gun].get("legacy") and name.startswith(("MagIn", "Reload")) and "PalmMag" in v.get("fingersL", {}):
+        # every other version: the index finger along the front of the magazine as it goes in
+        v["fingersL"]["PalmMagIndex"] = v["fingersL"].pop("PalmMag")
     v["attach"] = [[w(t), sd, x] for t, sd, x in v.get("attach", [])] or None
     v["events"] = [[w(t), e] for t, e in v.get("events", [])] or None
     for key in ("attach", "events"):
@@ -1292,7 +1437,8 @@ def make_variant(a, gun, name, n):
     gch = v.get("gun", {})
     moving = [c for c in gch if c != "pivot" and any(k[1] for k in gch[c])]
     for c in moving:
-        f = st["rot"] if c.startswith("rot") else st["move"]
+        # the gun sits in the holster the same way every time: only the cant on the way up changes
+        f = st["rot"] if c.startswith("rot") and not (gun.startswith("Pistol") and name in ("Draw", "Holster")) else st["move"]
         gch[c] = [[k[0], None if k[1] is None else round(k[1] * f, 3)] + k[2:] for k in gch[c]]
     for c in [c for c in gch if c != "pivot"]:
         gch[c] = wk(gch[c])
@@ -1326,7 +1472,7 @@ def make_variant(a, gun, name, n):
 # resting grip, so a move that only keyed its own pose (the AK rake) got half the resting grip mixed in: the thumb
 # curled into the gun. Here the resting grip's poses give way to whatever the move keys, and a pose keyed only from
 # part-way in starts from nothing instead of being on from the start.
-FULL_POSES = ("Relaxed", "Grip", "SupportWrap", "PinchRack", "OverhandRack", "OverhandRake", "PalmMag")
+FULL_POSES = ("Relaxed", "Grip", "SupportWrap", "PinchRack", "OverhandRack", "OverhandRake", "PalmMag", "PalmMagIndex")
 
 def finger_w(keys, t):
     if t <= keys[0][0]: return keys[0][1]
@@ -1358,16 +1504,201 @@ def fix_fingers(a, holdd):
                 new.append(K(t, max(0.0, min(w, 1.0 - sum(finger_w(tr[q], t) for q in own)))))
             tr[p] = new
 
+# ---------------------------------------------------------------- weight and settle (every move, before its versions)
+# Gun weight: when the support hand lets go, the firing hand alone carries the rifle, so the muzzle sinks a little and
+# comes back up once the hand is back. A settle: when the gun comes back to the hold it carries on a hair past and
+# eases back, instead of stopping dead.
+WEIGHT = {"Rifle_FAL": (9.0, 1.6), "Rifle_AK": (6.0, 1.2), "Rifle_M16": (5.0, 1.0)}     # dip mm, muzzle down deg
+SETTLE_T = (0.07, 0.22)                     # overshoot peak and rest, seconds after the gun gets back
+SETTLE_MAX = {"rot": 1.2, "t": 3.0}          # largest overshoot: degrees, mm
+
+def add_curve(gch, c, curve):
+    """add a curve [[t, v], ...] onto gun channel c (keeping a first 'wherever it is' key)"""
+    if c not in gch:
+        gch[c] = [K(t, v) for t, v in curve]
+        return
+    keys = gch[c]
+    first_cur = keys[0][1] is None
+    ev = resolve_cur([[keys[0][0], 0.0] + keys[0][2:]] + keys[1:]) if first_cur else resolve_cur(keys)
+    cv = [K(t, v) for t, v in curve]
+    times = sorted({k[0] for k in keys} | {t for t, _ in curve})
+    out = []
+    for t in times:
+        val = round(ch_eval(ev, t) + ch_eval(cv, t), 3)
+        out.append([t, None if (first_cur and t <= keys[0][0] and abs(ch_eval(cv, t)) < 1e-6) else val])
+    gch[c] = out
+
+def naturalize(acts, g, gun):
+    for name in list(acts):
+        if name.split("_v")[0] in NO_VARIANTS or g.get("legacy"):
+            continue
+        a = acts[name] = json.loads(json.dumps(acts[name]))     # some moves share parts with others (TapRack, clears)
+        gch = a.setdefault("gun", {})
+        dur = a["duration"]
+        # weight: muzzle sinks while the support hand is off the gun
+        hl = a.get("handL", [])
+        live = [k for k in hl if not k.get("hold")]
+        if gun in WEIGHT and live:
+            ta, tb = live[0]["t"], live[-1]["t"]
+            back = [k["t"] for k in hl if k.get("hold") and k["t"] > tb]
+            tr = back[0] if back else dur
+            if tb - ta > 0.15 and tr > tb:
+                dip, droop = WEIGHT[gun]
+                t0 = max(0.0, ta - 0.04)
+                add_curve(gch, "tZ", [[t0, 0], [ta + 0.12, -dip], [tb, -dip * 0.8], [tr, 0]])
+                add_curve(gch, "rotY", [[t0, 0], [ta + 0.12, droop], [tb, droop * 0.8], [tr, 0]])
+        # settle: a small overshoot after the gun comes back
+        moved = False
+        for c in [c for c in gch if c != "pivot"]:
+            ks = resolve_cur([[gch[c][0][0], 0.0] + gch[c][0][2:]] + gch[c][1:]) if gch[c][0][1] is None else resolve_cur(gch[c])
+            if abs(ks[-1][1]) > 1e-6 or len(ks) < 2:
+                continue
+            prev = next((k[1] for k in reversed(ks[:-1]) if abs(k[1]) > 1e-6), 0.0)
+            if not prev:
+                continue
+            lim = SETTLE_MAX["rot" if c.startswith("rot") else "t"]
+            over = max(-lim, min(lim, -0.1 * prev))
+            if abs(over) < 0.05:
+                continue
+            end = ks[-1][0]
+            gch[c] = gch[c] + [K(round(end + SETTLE_T[0], 4), round(over, 3)), K(round(end + SETTLE_T[1], 4), 0.0)]
+            moved = True
+        if moved:
+            a["duration"] = round(max(dur, max(k[0] for c in gch if c != "pivot" for k in gch[c])), 4)
+        if not gch:
+            a.pop("gun", None)
+
+# ---------------------------------------------------------------- rare human moments (about 1 in 30, picked in code)
+# "<Move>_rareN" timelines: the game plays one now and then instead of the move's usual versions. None of them changes
+# what the gun does: a missed mag only bumps the lip before going in, a slipped grab happens before the slide moves.
+def shift_after(a, t0, D):
+    """open a gap of D seconds at t0: everything after t0 moves later; gun, bone and finger channels hold their t0 value"""
+    def chan(keys):
+        ks = resolve_cur([[keys[0][0], 0.0] + keys[0][2:]] + keys[1:]) if keys[0][1] is None else resolve_cur(keys)
+        v0 = ch_eval(ks, t0)
+        before = [k for k in keys if k[0] <= t0 + 1e-6]
+        after = [[round(k[0] + D, 4)] + k[1:] for k in keys if k[0] > t0 + 1e-6]
+        if not after:
+            return keys
+        return before + [K(round(t0, 4), round(v0, 3)), K(round(t0 + D, 4), round(v0, 3))] + after
+    g = a.get("gun", {})
+    for c in [c for c in g if c != "pivot"]:
+        g[c] = chan(g[c])
+    for b in a.get("bones", {}).values():
+        for c in b:
+            b[c] = chan(b[c])
+    for side in ("L", "R"):
+        for pose, keys in a.get("fingers" + side, {}).items():
+            a["fingers" + side][pose] = chan(keys)
+        for k in a.get("hand" + side, []):
+            if k["t"] > t0 + 1e-6:
+                k["t"] = round(k["t"] + D, 4)
+    for lst in ("events", "attach"):
+        for e in a.get(lst, []):
+            if e[0] > t0 + 1e-6:
+                e[0] = round(e[0] + D, 4)
+    if a.get("holdAt", 0) > t0:
+        a["holdAt"] = round(a["holdAt"] + D, 4)
+    a["duration"] = round(a["duration"] + D, 4)
+
+def rare_mag_miss(a):
+    """the mag's front catches the lip of the well, comes back a little and goes in on the second try"""
+    a = json.loads(json.dumps(a))
+    t_att = min(e[0] for e in a["events"] if e[1] == "MagAttach")
+    hl = a["handL"]
+    lb = max(i for i, k in enumerate(hl) if k["t"] < t_att and k.get("space") != "gun")
+    ia = next(i for i, k in enumerate(hl) if i > lb and k.get("space") == "gun")
+    ka, kb = hl[ia], hl[ia + 1]
+    tb = round(ka["t"] + 0.6 * (kb["t"] - ka["t"]), 4)
+    D = round(tb + 0.18 - ka["t"], 4)
+    shift_after(a, ka["t"], D)
+    bump = dict(ka, t=tb, pos=r3(add(lerp3(ka["pos"], kb["pos"], 0.5), [6, 0, 0])))
+    back = dict(ka, t=round(tb + 0.12, 4))
+    back2 = dict(ka, t=round(ka["t"] + D, 4))
+    hl[ia + 1:ia + 1] = [bump, back, back2]
+    a["events"].append([tb, "Sound:MagBump"]); a["events"].sort(key=lambda e: e[0])
+    return a
+
+def rare_slip_grab(a, sound):
+    """the hand's first grab slips off the slide or handle before it moves; it takes hold again and racks"""
+    a = json.loads(json.dumps(a))
+    ts = min(e[0] for e in a["events"] if e[1] == sound)
+    hl = a.get("handL", [])
+    ig = max(i for i, k in enumerate(hl) if k["t"] <= ts and not k.get("hold"))
+    if ig < 1:
+        return None
+    ka, kg = hl[ig - 1], hl[ig]
+    if ka.get("hold"):
+        return None
+    tg = kg["t"]
+    D = round(tg + 0.2 - ka["t"], 4)
+    shift_after(a, ka["t"], D)
+    grab = dict(kg, t=tg)
+    slip = dict(kg, t=round(tg + 0.07, 4), pos=r3(add(kg["pos"], [-18, 0, 0])) if kg.get("space") == "gun" else kg["pos"])
+    back = dict(ka, t=round(ka["t"] + D, 4))
+    hl[ig - 1 + 1:ig - 1 + 1] = [grab, slip, back]
+    return a
+
+# ---------------------------------------------------------------- idle: fidgets and a relaxed hold
+# Played by the game only while the player stands still without aiming or shooting. Small, gun-only moves (a wrist
+# roll, re-seating the stock) plus the rifle's mag pat; the support hand's own regrip and the trigger finger shift are
+# done in code on top of the hand-made hold. "Relax" lowers the gun and waits (holdAt) until the player does anything.
+def add_idle(acts, g):
+    if g.get("legacy"):
+        return
+    rifle = g["kind"] != "pistol"
+    piv = g["grip_socket"]
+    a = Action(1.3)
+    a.gun("rotX", [K(0, 0), K(0.35, 5.0), K(0.75, 4.0), K(1.15, 0)], pivot=piv)
+    a.gun("rotZ", [K(0, 0), K(0.35, -3.0), K(0.75, -2.5), K(1.15, 0)])
+    a.gun("tZ", [K(0, 0), K(0.4, -6), K(1.1, 0)])
+    acts["Fidget_Roll"] = a.out()
+    if rifle:
+        a = Action(0.9)
+        a.gun("tX", [K(0, 0), K(0.2, 12), K(0.45, -6), K(0.8, 0)], pivot=piv)     # stock off the shoulder a touch, back in
+        a.gun("tZ", [K(0, 0), K(0.25, 5), K(0.5, -2), K(0.8, 0)])
+        a.gun("rotY", [K(0, 0), K(0.3, 1.5), K(0.8, 0)])
+        acts["Fidget_Shoulder"] = a.out()
+        if g.get("mag_base"):
+            b = g["mag_base"]; fw = norm([1, 0, 0.1]); up = [0, 0, 1]
+            a = Action(1.1)
+            w1, w2 = way_to_mag(g, fw, up)
+            a.hand("L", [hold(0), w1(0.12), w2(0.22), hand(0.32, "gun", add(b, [-15, 0, -40]), fw, up, interp="easeOut"),
+                         hand(0.42, "gun", add(b, [-15, 0, -TAP_GAP - 8]), fw, up), hand(0.55, "gun", add(b, [-15, 0, -30]), fw, up),
+                         w2(0.65), w1(0.75), hold(0.95)])
+            a.fingers("L", "SupportWrap", [K(0, 1), K(0.15, 0), K(0.7, 0), K(0.95, 1)]).fingers("L", "Relaxed", [K(0.15, 0), K(0.3, 1), K(0.6, 1), K(0.8, 0)])
+            a.ev(0.42, "Sound:MagTap")
+            acts["Fidget_MagPat"] = a.out()
+    a = Action(1.6)
+    dz, dn = (-50, 12.0) if rifle else (-35, 9.0)
+    a.gun("tZ", [K(0, 0), K(0.8, dz), K(0.9, dz), K(1.5, 0)], pivot=piv)
+    a.gun("rotY", [K(0, 0), K(0.8, dn), K(0.9, dn), K(1.5, 0)])
+    a.d["holdAt"] = 0.85
+    acts["Relax"] = a.out()
+
+def add_rare(acts, g):
+    if g.get("legacy"):
+        return
+    rack = "RackSlide" if g["kind"] == "pistol" else "ChargeHandle"
+    snd = "Sound:SlideBack" if g["kind"] == "pistol" else "Sound:ChargeBack"
+    r = rare_slip_grab(acts[rack], snd)
+    if r: acts[rack + "_rare1"] = r
+    for name in ("MagIn", "ReloadTactical", "ReloadEmpty"):
+        if name in acts:
+            acts[name + "_rare1"] = rare_mag_miss(acts[name])
+
 def add_variants(acts, gun):
     out = {}
+    nvar = 2 if GUNS[gun].get("legacy") else VARIANTS
     for name, a in acts.items():
         if "_v" in name: continue   # a move's own other technique: styled below with its base move
         out[name] = a
+        if "_rare" in name or name.startswith(("Fidget", "Relax")): continue
         if name in NO_VARIANTS: continue
         # the pistol press check sits right at the edge: even small changes swing the support arm past the eye, and
         # bringing the gun lower to make room hid the chamber the move is there to show, so it keeps its one version
         if name == "PressCheck" and gun.startswith("Pistol"): continue
-        for n in range(2, 2 + VARIANTS):
+        for n in range(2, 2 + nvar):
             key = "%s_v%d" % (name, n)
             out[key] = make_variant(acts.get(key, a), gun, name, n)
     return out
@@ -1379,6 +1710,9 @@ def main():
         acts, states, holdd = (pistol_actions if g["kind"] == "pistol" else rifle_actions)(g)
         base = [n for n in acts if "_v" not in n]
         for a in acts.values(): fix_fingers(a, holdd)
+        naturalize(acts, g, gun)
+        add_rare(acts, g)
+        add_idle(acts, g)
         acts = add_variants(acts, gun)
         all_errs += check(gun, {"actions": acts})
         data = {"gun": gun, "version": 1, "hold": export_hold(holdd, gun),

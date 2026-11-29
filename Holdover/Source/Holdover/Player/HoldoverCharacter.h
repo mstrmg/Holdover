@@ -113,6 +113,57 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun Sway", meta = (ClampMin = "0", ClampMax = "10"))
 	float MoveSwayMaxCm = 2.5f;
 
+	// ---------- Life: small motions that make the hold look alive ----------
+
+	/** Breathing: the gun rises and falls a little with each breath (cm, degrees, breaths per second). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "0", ClampMax = "1"))
+	float BreathHeight = 0.15f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "0", ClampMax = "2"))
+	float BreathPitch = 0.18f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "0.05", ClampMax = "1"))
+	float BreathRate = 0.23f;
+
+	/** Tired arms: after this many seconds aiming a rifle, its sway grows, up to (1 + TiredSwayGain) after TiredRampSeconds more. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "0", ClampMax = "120"))
+	float TiredAfterSeconds = 8.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "1", ClampMax = "300"))
+	float TiredRampSeconds = 40.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "0", ClampMax = "3"))
+	float TiredSwayGain = 0.6f;
+
+	/** Shake right after a quick gun action (degrees at its start; fades over TremorFade seconds). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "0", ClampMax = "1"))
+	float TremorDegrees = 0.12f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "0.1", ClampMax = "5"))
+	float TremorFade = 0.9f;
+
+	/** Walking: the gun bobs and rolls a little with each step (cm, degrees); the view itself stays steady. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "0", ClampMax = "2"))
+	float GunStepBob = 0.35f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "0", ClampMax = "5"))
+	float GunStepRoll = 0.7f;
+
+	/** Standing still without aiming or shooting: a small fidget every FidgetMin..FidgetMax seconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "2", ClampMax = "120"))
+	float FidgetMin = 10.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "2", ClampMax = "120"))
+	float FidgetMax = 20.f;
+
+	/** After this long without doing anything the gun is lowered and the grip relaxes; any input brings it back. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "5", ClampMax = "600"))
+	float RelaxAfterSeconds = 30.f;
+	/** How far the relaxed gun sinks (cm) and dips its muzzle (degrees): pistol, rifle. Checked as the "Relax" timeline. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life")
+	FVector2D RelaxDrop = FVector2D(3.5f, 5.f);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life")
+	FVector2D RelaxPitch = FVector2D(9.f, 12.f);
+
+	/** Shooter style, picked once per session: how much the gun may be canted (deg) and carried higher/lower (cm) at ready. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "0", ClampMax = "5"))
+	float StyleCantRange = 1.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Life", meta = (ClampMin = "0", ClampMax = "3"))
+	float StyleHeightRange = 0.6f;
+
 	// ---------- Movement ----------
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement")
@@ -202,6 +253,7 @@ private:
 	void OnSelect1911();
 	void OnSelectFAL();
 	void OnSelectAR();
+	void OnSelectM16();
 	void OnResetRange();
 
 	// Gun and animation glue
@@ -345,6 +397,22 @@ private:
 	void ResetRecoil();
 	void ApplyHeadKick();
 	float WalkPhase = 0.f;
+
+	// Life state
+	void UpdateLife(float DeltaSeconds);
+	FTransform LifeOffset(const FTransform& Held, const FVector& GripLocal, float Aim) const;
+	float LifeTime = 0.f;
+	float BreathPhase = 0.f;
+	float AimHeldTime = 0.f;
+	float Tired = 0.f;
+	float TremorAmp = 0.f;
+	float IdleTime = 0.f;
+	float NextFidgetAt = 15.f;
+	float RelaxWeight = 0.f;
+	bool bWasAnimBusy = false;
+	FRotator LastControlRot = FRotator::ZeroRotator;
+	float StyleCant = 0.f;
+	float StyleHeight = 0.f;
 
 	// Gun lag state. SwayAngle is the gun's angle minus the view's (pitch, yaw, degrees); SwayGunVel is the gun's
 	// own turn speed (deg/s). MoveSway is the shift from body motion (cm, view space).

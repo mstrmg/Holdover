@@ -18,7 +18,8 @@ MM = 0.001
 # where the gun sits in front of the eye at its hold (camera space, mm, X forward, Y left, Z up): pistols in a
 # compressed ready position, long guns shouldered with the sights near the eye line
 HOLD_ORIGIN = {"Pistol_M9": [430, -40, -150], "Pistol_1911": [430, -40, -150],
-               "Rifle_AK": [430, -60, -150], "Rifle_FAL": [440, -60, -160], "Carbine_AR": [420, -60, -140]}
+               "Rifle_AK": [430, -60, -150], "Rifle_FAL": [440, -60, -160], "Rifle_M16": [430, -60, -150],
+               "Carbine_AR": [420, -60, -140]}
 BODY_TO_EYE = Vector((80, 0, 1650))    # eye above the pawn root, mm
 START_STATES = ["SlideHome", "BoltHome", "HammerCocked", "SafetyOff", "MagIn"]
 WRIST_BACK, WRIST_DOWN = 45.0, 12.0

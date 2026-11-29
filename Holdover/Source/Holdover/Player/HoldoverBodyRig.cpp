@@ -15,6 +15,7 @@
 #include "Weapons/HoldoverGunData.h"
 #include "Holdover.h"
 #include "Dom/JsonObject.h"
+#include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
@@ -51,6 +52,7 @@ void UHoldoverBodyRig::InitDefaultPoses()
 	// 4 mm off it, thumb spread back along the left side about 9 mm clear (measured in Blender against the AK model).
 	HandPoses.Add(TEXT("OverhandRake"), Pose({ C(-60, 0, 0), C(45, 40, 20), C(45, 40, 20), C(30, 40, 20), C(25, 40, 20) }, 0x1F));
 	HandPoses.Add(TEXT("PalmMag"), Pose({ C(30, 30, 15), C(20, 25, 15), C(55, 60, 35), C(58, 60, 35), C(60, 60, 35) }, 0x1F));
+	HandPoses.Add(TEXT("PalmMagIndex"), Pose({ C(30, 30, 15), C(0, 0, 0), C(55, 60, 35), C(58, 60, 35), C(60, 60, 35) }, 0x1F));
 	HandPoses.Add(TEXT("ThumbPress"), Pose({ C(0, 0, 0), C(0, 0, 0), C(0, 0, 0), C(0, 0, 0), C(0, 0, 0) }, 0x01));
 }
 
@@ -396,8 +398,49 @@ void UHoldoverBodyRig::SolveArmTo(UPoseableMeshComponent* Mesh, const FArmBones&
 
 	const float CosA = FMath::Clamp((L1 * L1 + D * D - L2 * L2) / (2.f * L1 * D), -1.f, 1.f);
 	const float SinA = FMath::Sqrt(FMath::Max(0.f, 1.f - CosA * CosA));
-	const FVector Elbow = A + U * (L1 * CosA) + N * (L1 * SinA);
 	const FVector HandPos = A + U * D;
+
+	// The elbow can sit anywhere on a circle around the shoulder-to-hand line. Starting from the posed side, swing it
+	// to the nearest place where the wrist bends no more than a real one, keep it below the shoulder line and keep the
+	// arm out of the eyes.
+	if (bKeepWristsNatural && bElbowFromHand && !Arm.LocalFingers.IsNearlyZero() && !Arm.LocalPalm.IsNearlyZero())
+	{
+		const FVector Fingers = HandRot.RotateVector(Arm.LocalFingers).GetSafeNormal();
+		const FVector Palm = HandRot.RotateVector(Arm.LocalPalm).GetSafeNormal();
+		const FVector Side = FVector::CrossProduct(Palm, Fingers).GetSafeNormal();
+		const FVector Swing = FVector::CrossProduct(U, N).GetSafeNormal();
+		const FVector Up = Owner ? Owner->GetActorUpVector() : FVector::UpVector;
+		const bool bEyeCheck = Camera.IsValid() && ArmEyeClearance > 0.f;
+		const FVector EyePos = bEyeCheck ? Camera->GetComponentLocation() : FVector::ZeroVector;
+		float BestCost = TNumericLimits<float>::Max();
+		FVector BestN = N;
+		for (int32 K = -12; K <= 12; ++K)
+		{
+			const float Ang = FMath::DegreesToRadians(7.5f * K);
+			const FVector Cand = (N * FMath::Cos(Ang) + Swing * FMath::Sin(Ang)).GetSafeNormal();
+			const FVector E = A + U * (L1 * CosA) + Cand * (L1 * SinA);
+			const FVector F = (HandPos - E).GetSafeNormal();
+			const float Along = FVector::DotProduct(F, Fingers);
+			const float Bend = FMath::RadiansToDegrees(FMath::Abs(FMath::Atan2(FVector::DotProduct(F, Palm), Along)));
+			const float Sway = FMath::RadiansToDegrees(FMath::Abs(FMath::Atan2(FVector::DotProduct(F, Side), Along)));
+			const float Over = FMath::Square(FMath::Max(0.f, Bend - WristBendLimit)) + FMath::Square(FMath::Max(0.f, Sway - WristSideLimit));
+			float Cost = Over + 40.f * FMath::Max(0.f, FVector::DotProduct(Cand, Up)) + 0.002f * FMath::Square(7.5f * K);
+			if (bEyeCheck)
+			{
+				// An elbow choice that puts the upper arm or forearm in front of the eyes costs more than any wrist bend.
+				const float Near = FMath::Min(FMath::PointDistToSegment(EyePos, A, E) - ArmEyeRadius.X,
+					FMath::PointDistToSegment(EyePos, E, HandPos) - ArmEyeRadius.Y);
+				Cost += 20.f * FMath::Square(FMath::Max(0.f, ArmEyeClearance - Near));
+			}
+			if (Cost < BestCost)
+			{
+				BestCost = Cost;
+				BestN = Cand;
+			}
+		}
+		N = BestN;
+	}
+	const FVector Elbow = A + U * (L1 * CosA) + N * (L1 * SinA);
 
 	const FQuat D1 = FQuat::FindBetweenNormals((B - A).GetSafeNormal(), (Elbow - A).GetSafeNormal());
 	const FQuat D2 = FQuat::FindBetweenNormals(D1.RotateVector(C - B).GetSafeNormal(), (HandPos - Elbow).GetSafeNormal());
@@ -594,7 +637,7 @@ void UHoldoverBodyRig::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 }
 
 // =====================================================================
-// Hold poses (Data/HoldPoses/<Pistol|Rifle>.json, posed in Blender around each gun model)
+// Hold poses (Data/HoldPoses/<GunId>.json per gun, else <Pistol|Rifle>.json; posed in Blender around each gun model)
 // =====================================================================
 
 namespace
@@ -617,10 +660,130 @@ namespace
 	}
 }
 
-float UHoldoverBodyRig::GetHoldEyeRelief(bool bPistol) const
+float UHoldoverBodyRig::GetHoldEyeRelief(const UHoldoverGunData* Data)
 {
-	const FHoldPose& Hold = bPistol ? PistolHold : RifleHold;
+	if (!Data)
+	{
+		return 0.f;
+	}
+	LoadHoldPoses();
+	const FHoldPose& Hold = FindHold(Data);
 	return (bUseHoldPoses && Hold.bValid) ? Hold.EyeRelief : 0.f;
+}
+
+const UHoldoverBodyRig::FHoldPose& UHoldoverBodyRig::FindHoldConst(const UHoldoverGunData* Data) const
+{
+	// Each gun is posed on its own model (grips and handguards sit in different places); guns without their own
+	// pose use the shared one for their kind.
+	if (const FHoldPose* Own = GunHolds.Find(Data->GunId))
+	{
+		if (Own->bValid)
+		{
+			return *Own;
+		}
+	}
+	return Data->bIsPistol ? PistolHold : RifleHold;
+}
+
+const UHoldoverBodyRig::FHoldPose& UHoldoverBodyRig::FindHold(const UHoldoverGunData* Data)
+{
+	const UPoseableMeshComponent* ArmsMesh = Arms.Get();
+	if (ArmsMesh && ArmsMesh->GetSkinnedAsset() && !GunHolds.Contains(Data->GunId))
+	{
+		FHoldPose& Own = GunHolds.Add(Data->GunId);
+		LoadHoldPose(Data->GunId.ToString(), Own, false);
+		// The gun's other holds: <GunId>_Alt<Name>.json next to the main one.
+		TArray<FHoldPose>& Alts = GunAltHolds.Add(Data->GunId);
+		TArray<FString> Files;
+		const FString Dir = FPaths::Combine(FPaths::ProjectDir(), TEXT("Data"), TEXT("HoldPoses"));
+		IFileManager::Get().FindFiles(Files, *FPaths::Combine(Dir, Data->GunId.ToString() + TEXT("_Alt*.json")), true, false);
+		Files.Sort();
+		for (const FString& File : Files)
+		{
+			FHoldPose Alt;
+			if (Own.bValid && LoadHoldPose(FPaths::GetBaseFilename(File), Alt, false) && Alt.Local.Num() == Own.Local.Num())
+			{
+				Alts.Add(MoveTemp(Alt));
+			}
+		}
+	}
+	return FindHoldConst(Data);
+}
+
+const UHoldoverBodyRig::FHoldPose& UHoldoverBodyRig::HoldByIndex(const UHoldoverGunData* Data, int32 Index) const
+{
+	const TArray<FHoldPose>* Alts = GunAltHolds.Find(Data->GunId);
+	return (Alts && Alts->IsValidIndex(Index)) ? (*Alts)[Index] : FindHoldConst(Data);
+}
+
+const UHoldoverBodyRig::FHoldPose& UHoldoverBodyRig::UpdateActiveHold(const UHoldoverGunData* Data)
+{
+	const FHoldPose& Main = FindHold(Data);
+	const TArray<FHoldPose>* Alts = GunAltHolds.Find(Data->GunId);
+	if (HoldForGun != Data->GunId || !Main.bValid)
+	{
+		HoldForGun = Data->GunId;
+		HoldFrom = HoldTo = -1;
+		HoldBlend = 1.f;
+		bHoldWasBusy = false;
+		return Main;
+	}
+	// A new gun action (not a shot): choose where the hands go back to afterwards. The support hand leaves the gun
+	// during the action, so it simply comes back to the new place; if it never left, it regrips once the action ends.
+	UHoldoverGunAnimator* Anim = Animator.Get();
+	const bool bBusy = Anim && Anim->IsBusy();
+	const FName Action = Anim ? Anim->GetCurrentAction() : NAME_None;
+	if (bBusy && (!bHoldWasBusy || Action != LastHoldAction) && Alts && Alts->Num() > 0
+		&& !Action.ToString().StartsWith(TEXT("Fire")) && !Action.ToString().StartsWith(TEXT("DryFire")))
+	{
+		const int32 Next = FMath::FRand() < AltHoldChance ? FMath::RandRange(0, Alts->Num() - 1) : -1;
+		if (Next != HoldTo)
+		{
+			// Start from wherever the hands are now (mid-blend included).
+			if (HoldBlend < 1.f)
+			{
+				HoldFrom = HoldBlend < 0.5f ? HoldFrom : HoldTo;
+			}
+			else
+			{
+				HoldFrom = HoldTo;
+			}
+			HoldTo = Next;
+			HoldBlend = 0.f;
+		}
+	}
+	LastHoldAction = bBusy ? Action : NAME_None;
+	bHoldWasBusy = bBusy;
+	if (HoldBlend < 1.f)
+	{
+		const float Away = bBusy ? FMath::Clamp(Anim->GetHandAway(true), 0.f, 1.f) : 0.f;
+		const float Dt = GetWorld() ? GetWorld()->GetDeltaSeconds() : 1.f / 60.f;
+		// While the support hand is off the gun the switch is hidden; otherwise it moves over HoldRegripTime once idle.
+		HoldBlend = FMath::Max(HoldBlend, Away >= 0.98f ? 1.f : 0.f);
+		if (!bBusy)
+		{
+			HoldBlend = FMath::Min(1.f, HoldBlend + Dt / FMath::Max(HoldRegripTime, 0.05f));
+		}
+	}
+	if (HoldBlend >= 1.f || HoldFrom == HoldTo)
+	{
+		HoldBlend = 1.f;
+		HoldFrom = HoldTo;
+		return HoldByIndex(Data, HoldTo);
+	}
+	const FHoldPose& A = HoldByIndex(Data, HoldFrom);
+	const FHoldPose& B = HoldByIndex(Data, HoldTo);
+	const float T = FMath::SmoothStep(0.f, 1.f, HoldBlend);
+	BlendedHold = B;
+	for (int32 i = 0; i < BlendedHold.Local.Num() && i < A.Local.Num(); ++i)
+	{
+		BlendedHold.Local[i].Blend(A.Local[i], B.Local[i], T);
+	}
+	BlendedHold.HandRInGun.Blend(A.HandRInGun, B.HandRInGun, T);
+	BlendedHold.HandLInGun.Blend(A.HandLInGun, B.HandLInGun, T);
+	BlendedHold.Eye = Main.Eye;
+	BlendedHold.EyeRelief = Main.EyeRelief;
+	return BlendedHold;
 }
 
 void UHoldoverBodyRig::LoadHoldPoses()
@@ -634,11 +797,14 @@ void UHoldoverBodyRig::LoadHoldPoses()
 	HoldCachedFor = Asset;
 	PistolHold = FHoldPose();
 	RifleHold = FHoldPose();
+	GunHolds.Reset();
+	GunAltHolds.Reset();
+	HoldForGun = NAME_None;
 	LoadHoldPose(TEXT("Pistol"), PistolHold);
 	LoadHoldPose(TEXT("Rifle"), RifleHold);
 }
 
-bool UHoldoverBodyRig::LoadHoldPose(const FString& Name, FHoldPose& Out) const
+bool UHoldoverBodyRig::LoadHoldPose(const FString& Name, FHoldPose& Out, bool bWarnIfMissing) const
 {
 	const UPoseableMeshComponent* ArmsMesh = Arms.Get();
 	const USkinnedAsset* Asset = ArmsMesh ? ArmsMesh->GetSkinnedAsset() : nullptr;
@@ -649,9 +815,17 @@ bool UHoldoverBodyRig::LoadHoldPose(const FString& Name, FHoldPose& Out) const
 	const FString Path = FPaths::Combine(FPaths::ProjectDir(), TEXT("Data"), TEXT("HoldPoses"), Name + TEXT(".json"));
 	FString Text;
 	TSharedPtr<FJsonObject> Root;
-	if (!FFileHelper::LoadFileToString(Text, *Path) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid())
+	if (!FFileHelper::LoadFileToString(Text, *Path))
 	{
-		UE_LOG(LogHoldover, Warning, TEXT("Hold pose %s not found or unreadable; the arms use the idle animation."), *Path);
+		if (bWarnIfMissing)
+		{
+			UE_LOG(LogHoldover, Warning, TEXT("Hold pose %s not found; the arms use the idle animation."), *Path);
+		}
+		return false;
+	}
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) || !Root.IsValid())
+	{
+		UE_LOG(LogHoldover, Warning, TEXT("Hold pose %s is unreadable."), *Path);
 		return false;
 	}
 	const TSharedPtr<FJsonObject>* Bones = nullptr;
@@ -695,6 +869,35 @@ bool UHoldoverBodyRig::LoadHoldPose(const FString& Name, FHoldPose& Out) const
 		Out.Local[i].SetScale3D(FVector::OneVector);
 	}
 
+	// The trigger finger laid along the frame (fitted in Blender with the same hand), if the file has it.
+	Out.IndexOff.Reset();
+	const TSharedPtr<FJsonObject>* OffObj = nullptr;
+	if (Root->TryGetObjectField(TEXT("index_off"), OffObj))
+	{
+		TArray<FQuat> Rots;
+		FTransform PrevCS;
+		for (int32 j = 1; j <= 3; ++j)
+		{
+			const FName BoneName(*FString::Printf(TEXT("index_%02d_r"), j));
+			const int32 Bi = Ref.FindBoneIndex(BoneName);
+			const TSharedPtr<FJsonObject>* B = nullptr;
+			FVector Loc, DX, DY, DZ;
+			if (Bi == INDEX_NONE || Ref.GetParentIndex(Bi) == INDEX_NONE || !(*OffObj)->TryGetObjectField(BoneName.ToString(), B)
+				|| !ReadVec(*B, TEXT("loc"), Loc) || !ReadVec(*B, TEXT("dx"), DX) || !ReadVec(*B, TEXT("dy"), DY) || !ReadVec(*B, TEXT("dz"), DZ))
+			{
+				break;
+			}
+			const FTransform C((QuatFromAxes(DX, DY, DZ) * RefCS[Bi].GetRotation()).GetNormalized(), Loc);
+			const FTransform& Par = j == 1 ? CS[Ref.GetParentIndex(Bi)] : PrevCS;
+			Rots.Add(C.GetRelativeTransform(Par).GetRotation().GetNormalized());
+			PrevCS = C;
+		}
+		if (Rots.Num() == 3)
+		{
+			Out.IndexOff = MoveTemp(Rots);
+		}
+	}
+
 	FVector GLoc, GX, GY, GZ;
 	if (!ReadVec(*GunObj, TEXT("loc"), GLoc) || !ReadVec(*GunObj, TEXT("x"), GX) || !ReadVec(*GunObj, TEXT("y"), GY) || !ReadVec(*GunObj, TEXT("z"), GZ))
 	{
@@ -716,10 +919,90 @@ bool UHoldoverBodyRig::LoadHoldPose(const FString& Name, FHoldPose& Out) const
 	return true;
 }
 
+void UHoldoverBodyRig::StartSupportRegrip(float Strength)
+{
+	if (RegripT < 0.f)
+	{
+		RegripT = 0.f;
+		RegripStrength = FMath::Clamp(Strength, 0.f, 1.f);
+	}
+}
+
+void UHoldoverBodyRig::StartTriggerShift()
+{
+	TriggerShiftLeft = TriggerShiftTime;
+}
+
+void UHoldoverBodyRig::NotifyShot()
+{
+	QuickShots = SinceShot < 0.6f ? QuickShots + 1 : 1;
+	SinceShot = 0.f;
+	// Starts after about five quick shots, a few millimetres at most.
+	GripCreep = FMath::Max(GripCreep, FMath::Clamp((QuickShots - 4) * GripCreepPerShot, 0.f, GripCreepMax));
+}
+
+void UHoldoverBodyRig::UpdateHandLife(const AHoldoverGun* Gun, const FTransform& CamTM, float Dt)
+{
+	UHoldoverGunAnimator* Anim = Animator.Get();
+	const bool bBusy = Anim && Anim->IsBusy();
+	const FName Action = bBusy ? Anim->GetCurrentAction() : NAME_None;
+	const float Away = bBusy ? FMath::Clamp(Anim->GetHandAway(true), 0.f, 1.f) : 0.f;
+	SinceShot += Dt;
+
+	// After an action the support hand stayed on the gun for, it sometimes loosens and takes the gun again.
+	if (bBusy)
+	{
+		MaxAwayInAction = (!bLifeWasBusy || Action != LifeLastAction) ? Away : FMath::Max(MaxAwayInAction, Away);
+		PendingRegripIn = -1.f;
+	}
+	else if (bLifeWasBusy && MaxAwayInAction < 0.3f && HoldBlend >= 1.f && FMath::FRand() < RegripAfterActionChance)
+	{
+		PendingRegripIn = FMath::FRandRange(0.1f, 0.4f);
+	}
+	if (PendingRegripIn >= 0.f)
+	{
+		PendingRegripIn -= Dt;
+		if (PendingRegripIn < 0.f)
+		{
+			StartSupportRegrip(0.6f);
+		}
+	}
+	if (RegripT >= 0.f)
+	{
+		RegripT += Dt / FMath::Max(SupportRegripTime, 0.1f);
+		if (RegripT >= 1.f)
+		{
+			RegripT = -1.f;
+		}
+	}
+	LifeLastAction = Action;
+	bLifeWasBusy = bBusy;
+
+	// Trigger finger: along the frame during gun actions and idle shifts, straight back for the trigger.
+	TriggerShiftLeft = FMath::Max(0.f, TriggerShiftLeft - Dt);
+	const bool bTrigger = Gun && Gun->IsTriggerHeld();
+	const float WantOff = (!bTrigger && ((bTriggerFingerOffDuringActions && bBusy) || TriggerShiftLeft > 0.f)) ? 1.f : 0.f;
+	TriggerOff = FMath::FInterpConstantTo(TriggerOff, WantOff, Dt, WantOff > TriggerOff ? TriggerOffSpeed : (bTrigger ? 30.f : TriggerOnSpeed));
+
+	// Firmer grip while aiming; grip creep undone with a regrip after a pause in shooting.
+	Squeeze = FMath::FInterpTo(Squeeze, FMath::Clamp(AimAlphaNow, 0.f, 1.f), Dt, 4.f);
+	if (SinceShot > 1.f && GripCreep > 0.f)
+	{
+		GripCreep = FMath::FInterpConstantTo(GripCreep, 0.f, Dt, FMath::Max(GripCreepMax, 0.01f) / 0.35f);
+	}
+
+	// Fast turns: the support hand loosens a touch, so it seems to lag behind the gun.
+	const float Yaw = CamTM.Rotator().Yaw;
+	const float Rate = bLifeHasYaw ? FMath::Abs(FRotator::NormalizeAxis(Yaw - LastViewYaw)) / FMath::Max(Dt, 1.e-3f) : 0.f;
+	LastViewYaw = Yaw;
+	bLifeHasYaw = true;
+	TurnLift = FMath::FInterpTo(TurnLift, FMath::Min(TurnLiftMax, Rate * TurnLiftPerDegPerSec), Dt, 8.f);
+}
+
 bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, const AHoldoverGun* Gun, const UHoldoverGunData* Data,
 	const FTransform& CamTM)
 {
-	const FHoldPose& Hold = Data->bIsPistol ? PistolHold : RifleHold;
+	const FHoldPose& Hold = UpdateActiveHold(Data);
 	if (!bUseHoldPoses || !Hold.bValid || !Gun->UsesSkeletalMesh() || Hold.Local.Num() != ArmsMesh->BoneSpaceTransforms.Num()
 		|| !RightArm.bValid || !LeftArm.bValid)
 	{
@@ -781,6 +1064,26 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 		LeftDebug = LeftTarget;
 	}
 
+	// Small hand life: the support hand's regrip and turn lag lift it off the gun (never into it), the firing hand
+	// creeps a few millimetres down the grip in quick strings of shots.
+	const float LifeDt = GetWorld() ? GetWorld()->GetDeltaSeconds() : 1.f / 60.f;
+	UpdateHandLife(Gun, CamTM, LifeDt);
+	const float Regrip = RegripT >= 0.f ? FMath::Sin(PI * RegripT) * RegripStrength * (1.f - Away) : 0.f;
+	const float Lift = SupportRegripLift * Regrip + TurnLift * (1.f - Away);
+	if (Lift > 0.f)
+	{
+		LeftWrist -= LeftRot.RotateVector(LeftArm.LocalPalm).GetSafeNormal() * Lift;
+	}
+	if (GripCreep > 0.f)
+	{
+		FVector Down = HandRWorld.GetRotation().RotateVector(FVector::CrossProduct(RightArm.LocalFingers, RightArm.LocalPalm)).GetSafeNormal();
+		if (FVector::DotProduct(Down, GunTM.GetRotation().GetUpVector()) > 0.f)
+		{
+			Down = -Down;
+		}
+		HandRWorld.AddToTranslation(Down * GripCreep);
+	}
+
 	SlideToReach(RightArm, HandRWorld.GetLocation());
 	SlideToReach(LeftArm, LeftWrist);
 	SlideToReach(RightArm, HandRWorld.GetLocation());
@@ -813,6 +1116,54 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 			{
 				FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
 				L.SetRotation(FQuat::Slerp(Held[i], L.GetRotation(), Away).GetNormalized());
+			}
+		}
+	}
+	// Trigger finger along the frame, firmer grip when aiming, support fingers opening in a regrip.
+	if (RightArm.Fingers.Num() == 15)
+	{
+		const float Off = FMath::SmoothStep(0.f, 1.f, TriggerOff);
+		if (Off > 0.f && Hold.IndexOff.Num() == 3)
+		{
+			for (int32 j = 0; j < 3; ++j)
+			{
+				const int32 Bone = RightArm.Fingers[3 + j];
+				if (ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone))
+				{
+					FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
+					L.SetRotation(FQuat::Slerp(L.GetRotation(), Hold.IndexOff[j], Off).GetNormalized());
+				}
+			}
+		}
+		const FVector Axis = FingerCurlAxisRight.GetSafeNormal();
+		if (Squeeze > 0.01f && AimSqueezeDegrees > 0.f && !Axis.IsNearlyZero())
+		{
+			for (int32 f = 2; f < 5; ++f)
+			{
+				for (int32 k = 0; k < 2; ++k)
+				{
+					const int32 Bone = RightArm.Fingers[f * 3 + k];
+					if (ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone))
+					{
+						FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
+						const float Deg = AimSqueezeDegrees * Squeeze * (k == 0 ? 1.f : 0.5f);
+						L.SetRotation(L.GetRotation() * FQuat(Axis, FMath::DegreesToRadians(Deg)));
+					}
+				}
+			}
+		}
+	}
+	const float Open = SupportRegripOpen * Regrip;
+	if (Open > 0.f && LeftArm.Fingers.Num() == 15)
+	{
+		const TArray<FTransform>& RefPose = ArmsMesh->GetSkinnedAsset()->GetRefSkeleton().GetRefBonePose();
+		for (int32 i = 0; i < 15; ++i)
+		{
+			const int32 Bone = LeftArm.Fingers[i];
+			if (ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone) && RefPose.IsValidIndex(Bone))
+			{
+				FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
+				L.SetRotation(FQuat::Slerp(L.GetRotation(), RefPose[Bone].GetRotation(), i < 3 ? Open * 0.5f : Open).GetNormalized());
 			}
 		}
 	}

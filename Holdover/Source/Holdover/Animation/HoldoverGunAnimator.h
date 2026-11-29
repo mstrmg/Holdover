@@ -108,6 +108,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation", meta = (ClampMin = "0.25", ClampMax = "3"))
 	float SpeedScale = 1.f;
 
+	/** Chance (0..1) that a move with rare versions (fumbled mag, slipped grab, empty mag caught) plays one of them. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation", meta = (ClampMin = "0", ClampMax = "1"))
+	float RareChance = 1.f / 30.f;
+
+	/** Each play runs a little faster or slower than authored, by up to this fraction (timing only, never the path). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation", meta = (ClampMin = "0", ClampMax = "0.2"))
+	float PlaySpeedJitter = 0.05f;
+
 private:
 	FTransform ResolveTarget(const HoldoverAnim::FHandTarget& Target, const FHoldoverAnimFrame& Frame) const;
 	FTransform HoldTarget(bool bLeft, const FHoldoverAnimFrame& Frame) const;
@@ -130,6 +138,7 @@ private:
 	FName CurrentKey;
 	TMap<FName, FName> LastVersion;
 	float Time = 0.f;
+	float PlaySpeed = 1.f;     // this play's own speed (SpeedScale with a little jitter)
 	bool bHoldable = false;
 	bool bHoldInput = false;
 	bool bPausedAtHold = false;

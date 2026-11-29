@@ -29,6 +29,9 @@ class HOLDOVER_API AHoldoverGun : public AActor
 	GENERATED_BODY()
 
 public:
+	/** Plays one of this gun's hand-work sounds (Sound:<Name> timeline events): racking, bolts, mags, safeties. */
+	void PlayHandlingSound(FName Name);
+
 	AHoldoverGun();
 
 	/** Sets up the gun from its data asset: skeletal mesh if it has one, gray-box shapes otherwise. */
@@ -242,6 +245,7 @@ private:
 	int32 LastShotVariant = -1;
 	int32 LastTailVariant = -1;
 	int32 LastMechVariant = -1;
+	TMap<FName, int32> LastHandlingVariant;
 
 	EHoldoverFireMode FireMode = EHoldoverFireMode::Semi;
 	EHoldoverMalfunction Malfunction = EHoldoverMalfunction::None;

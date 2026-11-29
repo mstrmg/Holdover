@@ -10,6 +10,8 @@ Guns/<GunId>/SW_<GunId>_Shot_NN.wav  the shot at the shooter's ears: a blast pre
 Guns/<GunId>/SW_<GunId>_Tail_NN.wav  what comes back from the range: the trees scatter the blast into a rolling,
                                      darkening tail, with a distinct slap off the berm and the far hill.
 Guns/<GunId>/SW_<GunId>_Mech_NN.wav  the slide or bolt cycling: unlock clack, slam at the rear, spring, slam home.
+Guns/<GunId>/SW_<GunId>_<Handling>_NN.wav  hand work, played on the timelines' Sound:<Handling> events: SlideBack,
+                                     SlideForward, ChargeBack, BoltForward, locks, safeties, mags, pouch, holster.
 Brass/SW_Brass_<Pistol|Rifle>_<Hard|Soft|Wood|Metal>_NN.wav  a fired case landing (ringing thin brass tube).
 Brass/SW_Round_<surface>_NN.wav, Brass/SW_Mag_<surface>_NN.wav  a live round, a dropped magazine.
 """
@@ -128,6 +130,7 @@ GUNS = {
     "Pistol_1911": dict(tplus=1.7e-3, boom=88, boom_tau=0.065, crack=1900, sonic=0.0, harsh=0.0, drive=2.6, tail=0.8, action="pistol_heavy", case="Pistol"),
     "Rifle_AK":    dict(tplus=2.2e-3, boom=72, boom_tau=0.09, crack=2300, sonic=1.0, harsh=0.6, drive=4.0, tail=1.0, action="ak", case="Rifle"),
     "Rifle_FAL":   dict(tplus=2.8e-3, boom=62, boom_tau=0.11, crack=2000, sonic=1.0, harsh=0.3, drive=4.5, tail=1.15, action="fal", case="Rifle"),
+    "Rifle_M16":   dict(tplus=1.9e-3, boom=80, boom_tau=0.08, crack=3000, sonic=1.0, harsh=0.15, drive=4.2, tail=0.95, action="ar", case="Rifle"),
     "Carbine_AR":  dict(tplus=1.8e-3, boom=84, boom_tau=0.075, crack=3100, sonic=1.0, harsh=0.2, drive=4.0, tail=0.9, action="ar", case="Rifle"),
 }
 
@@ -313,6 +316,190 @@ def magazine(surface):
     return normalize(fade_out(highpass(y, 60), 0.15), -2.0 if surface != "Soft" else -6.0)
 
 
+
+# ---------------------------------------------------------------- handling: racking, bolts, mags, safeties
+# Close-up foley at the shooter's ears. Every metal impact is three layers: a sub-millisecond broadband tick (the
+# contact), a few stiff-bar modes ringing 15-60 ms (the slide, carrier or frame), and a low body thump (the gun's mass
+# in the hands), which is what makes a rack feel solid. Slides and carriers scrape on their rails with a gritty
+# stick-slip texture whose loudness follows the speed of the stroke; springs add a short inharmonic twang.
+BAR = (1.0, 2.756, 5.404, 8.933)          # free-free beam mode ratios (a slide, a carrier, a frame rail)
+
+HANDLE = {
+    #            slide/carrier ring Hz, ring tau, body Hz, body tau, scrape band Hz, spring Hz, mass (loudness of slams)
+    "pistol":       dict(ring=1350, tau=0.030, body=210, btau=0.040, band=(2200, 7000), spring=3100, mass=1.0, stroke=0.085),
+    "pistol_heavy": dict(ring=1100, tau=0.038, body=180, btau=0.050, band=(1800, 6000), spring=2600, mass=1.15, stroke=0.095),
+    "ak":           dict(ring=880, tau=0.055, body=150, btau=0.060, band=(1200, 5000), spring=1500, mass=1.35, stroke=0.13, rattle=1.0),
+    "fal":          dict(ring=760, tau=0.050, body=130, btau=0.070, band=(1100, 4500), spring=1700, mass=1.45, stroke=0.14),
+    "ar":           dict(ring=1250, tau=0.040, body=170, btau=0.050, band=(1600, 6500), spring=2100, mass=1.2, stroke=0.12, buffer=1.0),
+}
+
+
+def tick(level=1.0, bright=9000, ms=0.6):
+    n = max(8, int(ms * 1e-3 * SR))
+    c = noise(n) * np.exp(-np.arange(n) / (n / 4))
+    return highpass(lowpass(c, bright, 1), 800, 1) * level
+
+
+def body(freq, tau, seconds=0.25):
+    t = t_axis(seconds)
+    y = np.sin(2 * math.pi * freq * t * (1 + 0.15 * np.exp(-t / 0.01))) * np.exp(-t / tau)   # pitch drops as it settles
+    return y * (1 - np.exp(-t / 0.0008))
+
+
+def impact(h, level=1.0, ring_mul=1.0, body_mul=1.0, bright=11000, seconds=0.35):
+    """One metal-on-metal hit inside the gun."""
+    f0 = h["ring"] * ring_mul * rng.uniform(0.96, 1.04)
+    freqs = [f0 * r * rng.uniform(0.985, 1.015) for r in BAR] + [rng.uniform(3500, 5200), rng.uniform(6000, 8500)]
+    taus = [h["tau"] * k for k in (1.0, 0.7, 0.45, 0.3, 0.12, 0.06)]
+    amps = [1.0, 0.7, 0.45, 0.3, 0.35, 0.25]
+    y = modal(freqs, taus, amps, seconds) * 0.55
+    add_at(y, body(h["body"] * rng.uniform(0.94, 1.06), h["btau"], seconds), 0, 0.9 * body_mul * h["mass"])
+    add_at(y, tick(1.6, bright), 0)
+    return y * level
+
+
+def scrape(seconds, h, speed=None, level=1.0):
+    """Steel sliding on steel rails: band noise broken up by stick-slip pulses; louder and brighter when faster."""
+    n = int(seconds * SR); t = np.arange(n) / SR
+    if speed is None:                      # a hand stroke: speeds up, then slows at the end
+        speed = np.sin(np.pi * np.clip(t / seconds, 0, 1)) ** 0.7
+    lo, hi = h["band"]
+    grit = bandpass(noise(n), math.sqrt(lo * hi), math.log2(hi / lo))
+    rate = 260 + 900 * speed                                        # stick-slip events per second
+    phase = np.cumsum(rate) / SR
+    pulses = (np.diff(np.floor(phase), prepend=0) > 0).astype(float)
+    pulses *= rng.uniform(0.3, 1.0, n)
+    slip = np.convolve(pulses, np.exp(-np.arange(int(0.0025 * SR)) / (0.0006 * SR)), mode="same")
+    y = grit * (0.35 + 0.9 * slip) * speed
+    return y * level * 0.3
+
+
+def spring(seconds, f0, level=1.0, tau=0.05):
+    """A coil spring released: a few inharmonic partials sliding a little in pitch, plus a buzzy edge."""
+    t = t_axis(seconds)
+    y = np.zeros_like(t)
+    for k, a in ((1.0, 1.0), (1.93, 0.5), (3.07, 0.3), (4.4, 0.15)):
+        f = f0 * k * rng.uniform(0.98, 1.02) * (1 - 0.03 * (1 - np.exp(-t / 0.03)))
+        y += a * np.sin(2 * math.pi * np.cumsum(f) / SR) * np.exp(-t / (tau / (0.6 + 0.4 * k)))
+    y *= 1 + 0.12 * np.sin(2 * math.pi * 31 * t) ** 8                  # coils touching now and then: a faint flutter
+    return y * (1 - np.exp(-t / 0.002)) * level
+
+
+def plastic(level=1.0, f=900, seconds=0.12):
+    """A polymer part (magazine base, grip) knocking: dull, short."""
+    y = modal([f * rng.uniform(0.9, 1.1), f * 2.3, f * 3.9], [0.012, 0.008, 0.004], [1.0, 0.5, 0.3], seconds)
+    add_at(y, lowpass(tick(1.0, 6000, 1.2), 4000), 0)
+    return y * level
+
+
+def cloth(seconds, level=1.0):
+    """Nylon pouch or kydex holster friction: brushed noise with a crinkle."""
+    n = int(seconds * SR); t = np.arange(n) / SR
+    env = np.sin(np.pi * np.clip(t / seconds, 0, 1)) ** 1.5
+    y = bandpass(noise(n), 2500, 2.5) * env
+    crinkle = (rng.random(n) < 0.002).astype(float) * rng.uniform(0.3, 1.0, n)
+    y += np.convolve(crinkle, np.exp(-np.arange(80) / 15), mode="same") * env * 0.8
+    return y * level
+
+
+def handling(gid, g, name):
+    """One handling sound for this gun. Times are the event's own: 0 = the moment the timeline calls it."""
+    h = HANDLE[g["action"]]
+    pistol = g["action"].startswith("pistol")
+    y = np.zeros(int(0.7 * SR))
+    st = h["stroke"] * rng.uniform(0.92, 1.08)
+    if name in ("SlideBack", "ChargeBack"):
+        add_at(y, tick(0.9, 8000), 0.0)                                   # hand takes up the slack / handle latch
+        add_at(y, impact(h, 0.35, ring_mul=1.6, body_mul=0.3), 0.004)    # unlock
+        add_at(y, scrape(st, h), 0.006, 0.55)
+        if pistol:                                                        # hammer cocked by the slide: sear click-click
+            add_at(y, tick(0.8, 7000), 0.006 + st * 0.45)
+            add_at(y, impact(h, 0.3, ring_mul=2.2, body_mul=0.1), 0.006 + st * 0.5)
+        if h.get("buffer"):                                               # AR buffer spring in the stock tube
+            add_at(y, spring(0.3, h["spring"], 0.28, tau=0.09), 0.02)
+        if h.get("rattle"):                                               # AK: loose carrier in a stamped box
+            for k in range(4):
+                add_at(y, impact(h, 0.18, ring_mul=rng.uniform(1.4, 2.4), body_mul=0.1, seconds=0.08), 0.01 + rng.uniform(0, st))
+        add_at(y, tick(0.5, 6000), 0.006 + st * 0.7)                      # ejector / extractor tick
+        add_at(y, impact(h, 0.75, ring_mul=1.1, body_mul=0.7), 0.006 + st)   # bottoms out at the rear
+    elif name in ("SlideForward", "BoltForward", "SlideRelease", "BoltRelease"):
+        fly = st * 0.45                                                   # the spring drives it home, faster than a hand
+        n = int(fly * SR); tt = np.arange(n) / SR
+        add_at(y, spring(fly + 0.05, h["spring"] * 1.1, 0.22, tau=0.03), 0.0)
+        add_at(y, scrape(fly, h, speed=np.clip(tt / fly, 0, 1) ** 0.6, level=0.3), 0.0)
+        add_at(y, impact(h, 1.0, ring_mul=1.0, body_mul=1.3, bright=12000), fly)     # slams into battery
+        add_at(y, impact(h, 0.35, ring_mul=1.35, body_mul=0.3), fly + rng.uniform(0.005, 0.009))  # barrel / bolt locks
+        add_at(y, tick(0.5, 9000), fly + rng.uniform(0.014, 0.02))       # small rebound
+        if h.get("buffer"):
+            add_at(y, spring(0.35, h["spring"], 0.3, tau=0.1), fly)
+        if h.get("rattle"):
+            add_at(y, impact(h, 0.25, ring_mul=0.8, body_mul=0.2, seconds=0.4), fly + 0.012)
+    elif name in ("SlideLock", "BoltLock"):
+        add_at(y, tick(0.8, 9000), 0)
+        add_at(y, impact(h, 0.55, ring_mul=1.3, body_mul=0.5), 0.003)
+    elif name == "SlideSeat":                                             # easing a press-checked slide closed
+        add_at(y, scrape(0.03, h, level=0.3), 0)
+        add_at(y, impact(h, 0.45, ring_mul=1.1, body_mul=0.6), 0.03)
+    elif name == "DryFire":
+        add_at(y, tick(1.0, 10000), 0)
+        add_at(y, impact(h, 0.5, ring_mul=2.6, body_mul=0.15, seconds=0.12), 0.001)
+    elif name == "Decock":
+        add_at(y, tick(0.7, 8000), 0)
+        add_at(y, impact(h, 0.6, ring_mul=2.0, body_mul=0.3), 0.012)
+        add_at(y, tick(0.5, 7000), 0.05)
+    elif name == "SafetyClick":                                           # a detent: two quick ticks, one stronger
+        add_at(y, tick(0.6, 10000, 0.4), 0)
+        add_at(y, impact(h, 0.35, ring_mul=3.0, body_mul=0.05, seconds=0.06), rng.uniform(0.006, 0.01))
+    elif name == "MagRelease":                                            # button in, then the mag slides free
+        add_at(y, tick(0.7, 8000), 0)
+        add_at(y, scrape(0.07, h, level=0.35), 0.012)
+        add_at(y, plastic(0.25, 1300), 0.08)
+    elif name == "MagIn":                                                 # slide in the well, catch, seat
+        add_at(y, scrape(0.06, h, level=0.35), 0)
+        add_at(y, plastic(0.35, 1100), 0.058)
+        add_at(y, tick(1.0, 9000), 0.062)
+        add_at(y, impact(h, 0.6, ring_mul=1.5, body_mul=0.8), 0.064)
+    elif name == "MagBump":                                               # mag front catches the lip of the well
+        add_at(y, tick(0.8, 8000), 0)
+        add_at(y, impact(h, 0.4, ring_mul=1.7, body_mul=0.4, seconds=0.15), 0.001)
+        add_at(y, plastic(0.2, 1200), 0.002)
+    elif name == "MagTap":                                                # palm slaps the base plate
+        thud = lowpass(noise(int(0.03 * SR)) * np.exp(-np.arange(int(0.03 * SR)) / 160), 700)
+        add_at(y, thud, 0, 1.2)
+        add_at(y, impact(h, 0.45, ring_mul=1.5, body_mul=0.9), 0.002)
+    elif name == "MagPouch":
+        add_at(y, cloth(0.18), 0, 0.35)
+        add_at(y, plastic(0.2, 800), rng.uniform(0.05, 0.12))
+    elif name in ("Draw", "Holster"):
+        add_at(y, cloth(0.25), 0, 0.3)
+        add_at(y, plastic(0.5, 1500), 0.0 if name == "Draw" else 0.22)   # kydex retention pops
+    else:
+        return None
+    y = highpass(y, 90)
+    y = fade_out(y, 0.08)
+    # trim the silent end
+    nz = np.nonzero(np.abs(y) > 1e-4 * np.abs(y).max())[0]
+    y = y[: (nz[-1] + int(0.02 * SR)) if len(nz) else len(y)]
+    loud = {"SlideForward": -1.0, "BoltForward": -1.0, "SlideRelease": -1.0, "BoltRelease": -1.0, "SlideBack": -3.0, "ChargeBack": -3.0}
+    return normalize(y, loud.get(name, -6.0))
+
+
+def used_handling(gun):
+    """the Sound:<Name> events this gun's timelines call (all of them if the timelines aren't there)"""
+    import json
+    path = os.path.join(REPO, "Holdover", "Data", "GunAnims", gun + ".json")
+    if not os.path.exists(path):
+        return HANDLING_NAMES
+    acts = json.load(open(path)).get("actions", {})
+    names = [e.get("name", "") if isinstance(e, dict) else str(e[1]) for a in acts.values() for e in a.get("events", [])]
+    used = {n[6:] for n in names if n.startswith("Sound:")}
+    return [n for n in HANDLING_NAMES if n in used]
+
+
+HANDLING_NAMES = ("SlideBack", "SlideForward", "SlideLock", "SlideSeat", "ChargeBack", "BoltForward", "BoltLock", "DryFire",
+                  "Decock", "SafetyClick", "MagRelease", "MagIn", "MagBump", "MagTap", "MagPouch", "Draw", "Holster")
+
+
 # ---------------------------------------------------------------- main
 def main():
     count = 0
@@ -324,6 +511,11 @@ def main():
             write_wav(os.path.join(folder, "SW_%s_Tail_%02d.wav" % (gun, i)), tail(g)); count += 1
         for i in range(1, 5):
             write_wav(os.path.join(folder, "SW_%s_Mech_%02d.wav" % (gun, i)), mech(g)); count += 1
+        for name in used_handling(gun):
+            for i in range(1, 5):
+                y = handling(gun, g, name)
+                if y is not None:
+                    write_wav(os.path.join(folder, "SW_%s_%s_%02d.wav" % (gun, name, i)), y); count += 1
         print(gun, "done")
     folder = os.path.join(OUT, "Brass")
     for surface in ("Hard", "Soft", "Wood", "Metal"):

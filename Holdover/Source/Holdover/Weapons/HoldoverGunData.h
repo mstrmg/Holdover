@@ -28,6 +28,16 @@ enum class EHoldoverMuzzleDevice : uint8
 	SlottedHider   // FAL: long open-pronged flash hider, thin jets between the prongs
 };
 
+/** A set of interchangeable recordings of one sound; one is picked at random each time. */
+USTRUCT(BlueprintType)
+struct FHoldoverSoundList
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds")
+	TArray<TObjectPtr<USoundBase>> Sounds;
+};
+
 /** A bone motion in gun component space: move along an axis and/or turn about an axis through the bone's own pivot. */
 USTRUCT(BlueprintType)
 struct FHoldoverBoneMotion
@@ -500,6 +510,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds", meta = (ClampMin = "0", ClampMax = "4"))
 	float MechVolume = 1.f;
 
+	/** Hand work (racking, bolts, mags, safeties, holster), keyed by the timelines' Sound:<Name> events.
+	 *  Filled from /Game/Audio/Guns/<GunId>/SW_<GunId>_<Name>_NN if empty. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds")
+	TMap<FName, FHoldoverSoundList> HandlingSounds;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds", meta = (ClampMin = "0", ClampMax = "4"))
+	float HandlingVolume = 1.f;
+
 	/** Size class of this gun's brass for the bouncing sounds ("Pistol" or "Rifle"). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sounds")
 	FName BrassSoundSet = TEXT("Pistol");
@@ -523,12 +541,13 @@ public:
 	static void ApplyPreset1911(UHoldoverGunData* Data);
 	static void ApplyPresetFAL(UHoldoverGunData* Data);
 	static void ApplyPresetAR(UHoldoverGunData* Data);
+	static void ApplyPresetM16(UHoldoverGunData* Data);
 
 	/** Built-in preset for a gun slot: 0 M9, 1 AK, 2 1911, 3 FAL, 4 AR. Returns false for an unknown slot. */
 	static bool ApplyPresetForSlot(UHoldoverGunData* Data, int32 Slot);
 
 	/** Number of built-in gun slots. */
-	static constexpr int32 NumPresetSlots = 5;
+	static constexpr int32 NumPresetSlots = 6;
 
 	/** Fills empty model slots from the imported Blender exports in /Game/Guns/<GunId>/, if they are there,
 	 *  and empty sound lists from /Game/Audio/Guns/<GunId>/. */

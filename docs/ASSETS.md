@@ -6,10 +6,11 @@ Every asset in the game, where it came from, and its license.
 
 | Asset | Made with | Notes |
 |---|---|---|
-| M9-style pistol, magazine, 9 mm round and casing | Blender (Claude, Python) | Original model, no third-party meshes or textures; textures baked from procedural Blender materials. |
-| AK-style rifle, magazine, 7.62x39 round and casing | Blender (Claude, Python) | Original model, no third-party meshes or textures. |
-| FAL-style rifle, magazine, 7.62x51 round and casing | Blender (Claude, Python) | Original model, no third-party meshes or textures. |
-| 1911-style pistol, magazine, .45 ACP round and casing | Blender (Claude, Python) | Original model, no third-party meshes or textures. |
+| M9-style pistol, magazine, 9 mm round and casing | Blender (Claude, Python) | Original model built from public reference photos and published dimensions (2026-11-28), no third-party meshes or textures, no markings; textures baked from procedural Blender materials. |
+| AK-style rifle, magazine, 7.62x39 round and casing | Blender (Claude, Python) | Original model built from public reference photos and published dimensions (2026-11-28), no third-party meshes or textures, no markings. |
+| FAL-style rifle, magazine, 7.62x51 round and casing | Blender (Claude, Python) | Original model built from public reference photos and published dimensions (2026-11-28), no third-party meshes or textures, no markings. |
+| 1911-style pistol, magazine, .45 ACP round and casing | Blender (Claude, Python) | Original model built from public reference photos and published dimensions (2026-11-28), no third-party meshes or textures, no markings. |
+| M16A2-style rifle (fixed carry handle), magazine, 5.56x45 round and casing | Blender (Claude, Python) | Original model built from public reference photos and published dimensions (2026-11-28), no third-party meshes or textures, no markings. |
 | AR-15-style carbine, magazine, 5.56x45 round and casing | Blender (Claude, Python) | Original model, no third-party meshes or textures. |
 | Paper target on wooden stand, steel plate on post, popper, shooting bench, stool, shooting mat, distance marker signs (5, 10, 25, 50 m) | Blender (Claude, Python) | Original low-poly models in `art/props/` (source `range_props.blend`, FBX per prop). Bullseye paper texture and sign lettering are generated in Blender. Wood and steel use the third-party textures below. |
 | Plate rack, no-shoot target on stand, barricade, sandbag rest (lumpy, redone), ammo can | Blender (Claude, Python) | Original low-poly models in `art/props/`, same source file. The no-shoot paper (red border and X) is generated in Blender. Sandbags and the ammo can use plain procedural colours; the rest use the textures below. |

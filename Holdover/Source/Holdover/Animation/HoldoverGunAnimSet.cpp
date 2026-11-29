@@ -434,6 +434,11 @@ namespace HoldoverAnim
 				return FName(*S.Left(At));
 			}
 		}
+		// "<Move>_rareN": a rare way of doing the move (a fumbled mag, a slipped grab), played now and then
+		if (S.FindLastChar(TEXT('_'), At) && At > 0 && S.Mid(At + 1).StartsWith(TEXT("rare")) && S.Mid(At + 5).IsNumeric())
+		{
+			return FName(*S.Left(At));
+		}
 		return Key;
 	}
 
