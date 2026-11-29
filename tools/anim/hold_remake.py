@@ -3,7 +3,18 @@ Run: GUN=Rifle_M16 python3 remake.py   (writes /tmp/bt/hp/out/<GUN>.json, .blend
 Starts from the hand-made poses in hands_pose.blend (Hold_AK for rifles, Hold_M9 for pistols), puts the new
 gun mesh in, moves the gun so the eye is on its sight line (rifles: butt in the same shoulder pocket; pistols:
 backstrap in the same palm), carries the hands over to the new grip and handguard, refits the fingers to the new
-surfaces, re-solves both arms and measures wrists, contact and penetration."""
+surfaces, re-solves both arms and measures wrists, contact and penetration.
+
+Settings used for the files in Data/HoldPoses (PAR is JSON):
+  Pistol_M9, Pistol_1911: defaults
+  Rifle_AK:  PAR={"open_w":0.012,"r_dx":[0,0.5,1.0],"r_dz":[-0.5,0,0.5]}
+  Rifle_FAL: PAR={"open_w":0.012,"r_dx":[1.0,1.5,2.0],"r_dz":[0.5,1.0,1.5],"sup_dx":-0.05}
+  Rifle_M16: PAR={"open_w":0.012}
+Alternate holds (NAME=<GUN>_Alt<Name>, picked by the game about 1 time in 10 after a gun action):
+  *_AltMag: PAR adds "mag":1 (support hand on the magazine; AK r_dx [1.0] r_dz [-0.5], FAL r_dx [2.0] r_dz [1.0])
+  *_AltForward / *_AltBack: PAR "sup_dx" +/-0.05 (support hand further forward/back); AltBack kept for none
+  (fingers went into the gun), FAL AltForward dropped (fingers splayed off the short handguard).
+Then hold_extras.py adds "index_off" (trigger finger along the frame) to each file."""
 import bpy, json, math, os, sys, numpy as np
 from mathutils import Vector, Matrix, Quaternion
 from mathutils.bvhtree import BVHTree

@@ -612,7 +612,14 @@ import os as _os, json as _json
 _T = _json.loads(_os.environ.get("ANIM_TUNE", "{}"))
 PINCH_FX = _T.get("pinch_fx", 0.9)        # pistol press check pinch: fingers angled forward
 INSP_TX, INSP_TZ = _T.get("insp", [-50, -30])
-TAP_GAP = _T.get("tap_gap", 8)
+TAP_GAP = _T.get("tap_gap", 12)
+WAY_DOWN = _T.get("way_down", 100)            # on the way to the base plate: straight down from the handguard (mm)...
+WAY_AHEAD = _T.get("way_ahead", 90)           # ...then under the magazine from ahead of its base plate (mm)
+def way_to_mag(g, fw, up):
+    """two waypoints that keep the support hand clear of the magazine between the handguard and the base plate"""
+    b = g["mag_base"]
+    return (lambda t: hand(t, "gun", [0, 0, -(g["support_radius"] + WAY_DOWN)], fw, up, socket=g["support_socket"]),
+            lambda t: hand(t, "gun", add(b, [WAY_AHEAD, 0, -45]), fw, up))
 TAP_SIDE = _T.get("tap_side", 30)  # mm: palm slaps the mag from beside it, not through it
 BR_F = _T.get("br_f", [0.6, -0.3, -0.75])
 FAL_PC_OUT = _T.get("fal_pc_out", [40, -90]); FAL_PC_ROLL = _T.get("fal_pc_roll", 10)   # FAL press check: lower, less roll
@@ -967,8 +974,11 @@ def rifle_actions(g):
         # a real slap: palm up under the base plate, fingers forward, forearm coming from below (a hand wrapped on the
         # mag side has its fingers down, which lifts the elbow out beside the face)
         b = g["mag_base"]; fw = norm([1, 0, 0.1]); up = [0, 0, 1]
-        a.hand("L", [hold(0), hand(0.12, "gun", add(b, [-15, 0, -45]), fw, up, interp="easeOut"),
-                     hand(0.16, "gun", add(b, [-15, 0, -TAP_GAP]), fw, up), hand(0.22, "gun", add(b, [-15, 0, -40]), fw, up), hold(0.34)])
+        # out and down ahead of the base plate first, so the hand never cuts through the magazine on its way
+        w1, w2 = way_to_mag(g, fw, up)
+        a.hand("L", [hold(0), w1(0.05), w2(0.09), hand(0.13, "gun", add(b, [-15, 0, -45]), fw, up, interp="easeOut"),
+                     hand(0.16, "gun", add(b, [-15, 0, -TAP_GAP]), fw, up), hand(0.21, "gun", add(b, [-15, 0, -40]), fw, up),
+                     w2(0.25), w1(0.29), hold(0.34)])
     elif rock:
         a.hand("L", [hold(0), hand_on_mag(0.12, g, rock=0, extra=[0, 0, -8], interp="easeOut", side=tap_side), hand_on_mag(0.16, g, rock=0, side=tap_side), hold(0.32)])
     else:
@@ -1372,7 +1382,7 @@ STYLES = {
 # Versions 4 and up are drawn at random, once, inside these limits (the same every time the generator runs, so every
 # version that ships has been through the frame-by-frame check: arm off the camera, hand out of the gun, wrists in range).
 # The limits are the two fixed styles' own spread, which passed that check; nothing is varied at play time except speed.
-STYLE_BOUNDS = {"pace": (0.85, 1.18), "rot": (0.8, 1.25), "turn": (-8.0, 8.0), "lean": (-0.15, 0.15),
+STYLE_BOUNDS = {"pace": (0.85, 1.18), "rot": (0.85, 1.18), "turn": (-6.0, 6.0), "lean": (-0.15, 0.15),
                 "free": ((0, 10), (15, 30), (-30, -10)), "sync": (-0.03, 0.03)}
 
 def style_for(gun, name, n):
@@ -1401,6 +1411,8 @@ def make_variant(a, gun, name, n):
             k["t"] = w(k["t"])
             if k.get("space") in ("camera", "body"): k["pos"] = r3(add(k["pos"], st["free"]))
     sync = st.get("sync", 0.0)
+    if name in ("TapRack",):      # the support hand strikes the moving gun: keep the two in step
+        sync = 0.0
     if sync:     # the support hand starts and finishes a touch before or after the gun hand
         dur = v["duration"]
         def sh(t): return t if t <= 1e-6 or t >= dur - 1e-6 else round(min(max(t + sync, 0.0), dur), 4)
@@ -1650,9 +1662,11 @@ def add_idle(acts, g):
         if g.get("mag_base"):
             b = g["mag_base"]; fw = norm([1, 0, 0.1]); up = [0, 0, 1]
             a = Action(1.1)
-            a.hand("L", [hold(0), hand(0.3, "gun", add(b, [-15, 0, -40]), fw, up, interp="easeOut"),
-                         hand(0.42, "gun", add(b, [-15, 0, -TAP_GAP]), fw, up), hand(0.55, "gun", add(b, [-15, 0, -30]), fw, up), hold(0.95)])
-            a.fingers("L", "SupportWrap", [K(0, 1), K(0.15, 0), K(0.7, 0), K(0.95, 1)]).fingers("L", "PalmMag", [K(0.15, 0), K(0.3, 1), K(0.6, 1), K(0.8, 0)])
+            w1, w2 = way_to_mag(g, fw, up)
+            a.hand("L", [hold(0), w1(0.12), w2(0.22), hand(0.32, "gun", add(b, [-15, 0, -40]), fw, up, interp="easeOut"),
+                         hand(0.42, "gun", add(b, [-15, 0, -TAP_GAP - 8]), fw, up), hand(0.55, "gun", add(b, [-15, 0, -30]), fw, up),
+                         w2(0.65), w1(0.75), hold(0.95)])
+            a.fingers("L", "SupportWrap", [K(0, 1), K(0.15, 0), K(0.7, 0), K(0.95, 1)]).fingers("L", "Relaxed", [K(0.15, 0), K(0.3, 1), K(0.6, 1), K(0.8, 0)])
             a.ev(0.42, "Sound:MagTap")
             acts["Fidget_MagPat"] = a.out()
     a = Action(1.6)
