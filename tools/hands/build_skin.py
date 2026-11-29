@@ -67,6 +67,28 @@ for b in ARM:
     else:
         for vi in np.nonzero((w > 1e-4) & keep)[0]:
             final.setdefault(b, {})[vi] = final.get(b, {}).get(vi, 0) + w[vi]
+# soften the elbow: smooth the upper-arm / forearm weights over the surface so a sharp bend does not pinch
+ELB = [n_ for n_ in final if n_.startswith(("upperarm", "lowerarm"))]
+nk = len(idx)
+Wk = {n_: np.zeros(nk) for n_ in ELB}
+for n_ in ELB:
+    for vi, w in final[n_].items(): Wk[n_][remap[vi]] = w
+nbr = [set() for _ in range(nk)]
+for f in faces:
+    for a in f:
+        nbr[a].update(f)
+nbr = [np.array(sorted(s_ - {i})) for i, s_ in enumerate(nbr)]
+tot = sum(Wk.values())
+zone = tot > 0.5
+for it in range(int(os.environ.get("ELBOW_SMOOTH", "8"))):
+    new = {}
+    for n_ in ELB:
+        w = Wk[n_]; m = np.array([w[nb].mean() if len(nb) else w[i] for i, nb in enumerate(nbr)])
+        new[n_] = np.where(zone, 0.5 * w + 0.5 * m, w)
+    s_ = sum(new.values()); scale = np.where(s_ > 1e-6, tot / np.maximum(s_, 1e-6), 1.0)
+    Wk = {n_: new[n_] * scale for n_ in ELB}
+for n_ in ELB:
+    final[n_] = {int(idx[k]): float(Wk[n_][k]) for k in np.nonzero(Wk[n_] > 1e-4)[0]}
 for n_, d in final.items():
     g = sk.vertex_groups.new(name=n_)
     for vi, w in d.items(): g.add([int(remap[vi])], float(w), 'REPLACE')

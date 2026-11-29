@@ -120,11 +120,11 @@ cr = attr("crease"); dors = attr("dorsal"); reg = attr("region")
 # object coordinates are Manny cm (object scale 0.01 is on the armature)
 skin = (0.56, 0.30, 0.21, 1)       # light-medium skin, linear
 red = (0.55, 0.20, 0.14, 1); pale = (0.64, 0.38, 0.28, 1); brown = (0.30, 0.15, 0.09, 1)
-c = mix(math_('MULTIPLY', noise(0.18, 3).outputs[0], 0.55), skin, red)           # blotchy redness (5 cm)
+c = mix(math_('MULTIPLY', noise(0.18, 3).outputs[0], 0.3), skin, red)           # blotchy redness (5 cm)
 c = mix(math_('MULTIPLY', ramp(noise(1.2, 6).outputs[0], 0.45, 0.75), 0.25), c, pale)  # fine mottling
-vor = nd.new("ShaderNodeTexVoronoi"); vor.inputs["Scale"].default_value = 0.9; L.new(tc.outputs["Object"], vor.inputs["Vector"])
+vor = nd.new("ShaderNodeTexVoronoi"); vor.inputs["Scale"].default_value = 0.6; L.new(tc.outputs["Object"], vor.inputs["Vector"])
 spots = math_('MULTIPLY', ramp(vor.outputs["Color"], 0.965, 0.985), ramp(math_('SUBTRACT', 0.12, vor.outputs["Distance"]), 0.0, 0.05))
-c = mix(math_('MULTIPLY', spots, 0.5), c, brown)                                     # sparse freckles / moles
+c = mix(math_('MULTIPLY', spots, 0.25), c, brown)                                     # sparse freckles / moles
 jointy = math_('MULTIPLY', ramp(math_('SUBTRACT', 0.9, math_('ABSOLUTE', cr)), 0.0, 0.9), ramp(dors, 0.05, 0.5))
 c = mix(math_('MULTIPLY', jointy, 0.45), c, red)                                     # redder knuckles
 palm = math_('MULTIPLY', ramp(reg, 0.3, 1.2), ramp(math_('MULTIPLY', dors, -1), 0.1, 0.6))
@@ -138,21 +138,21 @@ cv = nd.new("ShaderNodeCombineXYZ"); L.new(math_('MULTIPLY', cr, 0.9), cv.inputs
 L.new(math_('MULTIPLY', noise(2.0, 2).outputs[0], 0.4), cv.inputs[1]); L.new(cv.outputs[0], wav.inputs["Vector"])
 lines = math_('MULTIPLY', ramp(wav.outputs["Fac"], 0.75, 1.0), math_('MULTIPLY', jointy, 1.0))
 c = mix(math_('MULTIPLY', lines, 0.35), c, (0.32, 0.16, 0.11, 1))
-nailc = mix(ramp(noise(3.0, 2).outputs[0], 0.3, 0.7), (0.62, 0.40, 0.36, 1), (0.70, 0.48, 0.44, 1))
+nailc = mix(ramp(noise(3.0, 2).outputs[0], 0.3, 0.7), (0.50, 0.27, 0.22, 1), (0.56, 0.32, 0.27, 1))
 c = mix(nail, c, nailc)
 L.new(c, bsdf.inputs["Base Color"])
 rough = math_('ADD', 0.5, math_('MULTIPLY', math_('SUBTRACT', noise(2.5, 4).outputs[0], 0.5), 0.16))
 rough = math_('ADD', rough, math_('MULTIPLY', lines, 0.1))
-rough = mixf(nail, rough, 0.28)
+rough = mixf(nail, rough, 0.32)
 L.new(rough, bsdf.inputs["Roughness"])
 # height: pores + fine skin texture + knuckle lines + nail edge
 pv = nd.new("ShaderNodeTexVoronoi"); pv.inputs["Scale"].default_value = 9.0; L.new(tc.outputs["Object"], pv.inputs["Vector"])
 pores = ramp(pv.outputs["Distance"], 0.0, 0.35)
 fine = noise(6.0, 8, 0.6).outputs[0]
-h = math_('ADD', math_('MULTIPLY', pores, 0.5), math_('MULTIPLY', fine, 0.5))
+h = math_('ADD', math_('MULTIPLY', pores, 0.25), math_('MULTIPLY', fine, 0.45))
 h = math_('SUBTRACT', h, math_('MULTIPLY', lines, 1.4))
 h = math_('ADD', math_('MULTIPLY', h, math_('SUBTRACT', 1.0, nail)), math_('MULTIPLY', nail, 1.2))
-bump = nd.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.35; bump.inputs["Distance"].default_value = 0.0006
+bump = nd.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.22; bump.inputs["Distance"].default_value = 0.0006
 L.new(h, bump.inputs["Height"]); L.new(bump.outputs[0], bsdf.inputs["Normal"])
 L.new(rough, bsdf.inputs["Roughness"])
 bsdf.inputs["Subsurface Weight"].default_value = 0.0

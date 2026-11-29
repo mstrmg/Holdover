@@ -105,14 +105,16 @@ for s in "lr":
         ax = np.linalg.norm(em - hm) / np.linalg.norm(ep - hp)
         if b.startswith("hand"):
             rad = np.linalg.norm(mn_head(nm("index_01")) - mn_head(nm("pinky_01"))) / np.linalg.norm(mp_head(nm("index_01")) - mp_head(nm("pinky_01")))
+            rad *= 0.92   # a touch slimmer palm than the mannequin's
             rmn = rmp = None
         elif b.startswith("clavicle"):
             rad = ax; rmn = rmp = None
         else:
             rmn = radius(MV, mnw(mgrp.get(b, [b])), hm, em); rmp = radius(P, WM[b], hp, ep)
             # slimmer than the mannequin (real fingers and forearms), but close enough that grips still touch
-            rad = (0.88 * rmn / rmp) if (rmn and rmp) else ax
-        rad = float(np.clip(rad, 0.8, 1.45))
+            slim = 0.8 if b.split("_")[0] in ("thumb", "index", "middle", "ring", "pinky") else 0.88
+            rad = (slim * rmn / rmp) if (rmn and rmp) else ax
+        rad = float(np.clip(rad, 0.75, 1.45))
         M = Rm @ np.diag([rad, ax, rad]) @ Rp.T
         A[b] = (M, hp, hm)
         report[b] = {"len_mp": round(float(np.linalg.norm(ep - hp)), 2), "len_mn": round(float(np.linalg.norm(em - hm)), 2),
@@ -125,7 +127,7 @@ allw = sum(WM.values())
 keep = (wsum / np.maximum(allw, 1e-6) > 0.5) & (allw > 0)
 # drop the clavicle-only region (torso side): keep verts that have some upper-arm-or-below weight or sit near the shoulder
 below = sum((WM[b] for b in arm if not b.startswith("clavicle")), np.zeros(NV))
-keep &= below > 0.15
+keep &= below > 0.45   # start at the shoulder joint; the mannequin's own shoulder covers the rest
 Q = np.zeros_like(P)
 for b in arm:
     if b not in WM: continue

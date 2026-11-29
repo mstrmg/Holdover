@@ -205,6 +205,22 @@ void UHoldoverBodyRig::UpdateArmsSkin()
 		return;
 	}
 	bSkinReady = CacheArmsSkin();
+	// Hide the mannequin's own arms when the skin is drawn (render only: their bones still drive the skin).
+	const bool bHideMannequinArms = bSkinReady && Skin->IsVisible();
+	for (const FName& Bone : SkinHidesArmsBones)
+	{
+		if (ArmsMesh->GetBoneIndex(Bone) != INDEX_NONE && ArmsMesh->IsBoneHiddenByName(Bone) != bHideMannequinArms)
+		{
+			if (bHideMannequinArms)
+			{
+				ArmsMesh->HideBoneByName(Bone, EPhysBodyOp::PBO_None);
+			}
+			else
+			{
+				ArmsMesh->UnHideBoneByName(Bone);
+			}
+		}
+	}
 	if (!bSkinReady || !Skin->IsVisible() || Skin->BoneSpaceTransforms.Num() != SkinRefCS.Num()
 		|| ArmsMesh->BoneSpaceTransforms.Num() != ArmsRefCSInv.Num())
 	{

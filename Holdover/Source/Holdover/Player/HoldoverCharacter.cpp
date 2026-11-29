@@ -591,7 +591,9 @@ void AHoldoverCharacter::UpdateDebugView()
 	BodyShadow->SetVisibility(!bArmsOnly);
 	// 7 = the normal eye view with the full body hidden (to tell which mesh is which); 8 = eyes with the arms hidden.
 	const bool bSkin = bRealisticArms && ArmsSkin->GetSkinnedAsset() && BodyRig->HasArmsSkin();
-	ArmsMesh->SetVisibility(View != 8 && !bSkin);
+	// The mannequin arms mesh stays drawn for its chest and shoulders; with the realistic skin its arms are hidden
+	// (render only, the bones keep moving) by the body rig.
+	ArmsMesh->SetVisibility(View != 8);
 	ArmsSkin->SetVisibility(View != 8 && bSkin);
 	if (View == 8)
 	{

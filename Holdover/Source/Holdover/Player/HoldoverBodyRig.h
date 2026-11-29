@@ -71,6 +71,10 @@ public:
 	void SetupArmsSkin(UPoseableMeshComponent* InSkin);
 	bool HasArmsSkin() const { return bSkinReady; }
 
+	/** Bones (and everything below them) not drawn on the mannequin arms while the realistic skin is shown. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms")
+	TArray<FName> SkinHidesArmsBones = { TEXT("upperarm_l"), TEXT("upperarm_r") };
+
 	/** Arms follow the gun (false = arms keep the locomotion pose, e.g. no gun in hand). Used on the shadow body. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	bool bArmsOnGun = true;
