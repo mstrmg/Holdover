@@ -214,54 +214,6 @@ void UHoldoverBodyRig::UpdateArms(const FTransform& CamTM)
 			CurlFingers(ArmsMesh, LeftArm, Anim->GetFingerWeights(true), true);
 		}
 	}
-	// Trigger finger along the frame, firmer grip when aiming, support fingers opening in a regrip.
-	if (RightArm.Fingers.Num() == 15)
-	{
-		const float Off = FMath::SmoothStep(0.f, 1.f, TriggerOff);
-		if (Off > 0.f && Hold.IndexOff.Num() == 3)
-		{
-			for (int32 j = 0; j < 3; ++j)
-			{
-				const int32 Bone = RightArm.Fingers[3 + j];
-				if (ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone))
-				{
-					FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
-					L.SetRotation(FQuat::Slerp(L.GetRotation(), Hold.IndexOff[j], Off).GetNormalized());
-				}
-			}
-		}
-		const FVector Axis = FingerCurlAxisRight.GetSafeNormal();
-		if (Squeeze > 0.01f && AimSqueezeDegrees > 0.f && !Axis.IsNearlyZero())
-		{
-			for (int32 f = 2; f < 5; ++f)
-			{
-				for (int32 k = 0; k < 2; ++k)
-				{
-					const int32 Bone = RightArm.Fingers[f * 3 + k];
-					if (ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone))
-					{
-						FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
-						const float Deg = AimSqueezeDegrees * Squeeze * (k == 0 ? 1.f : 0.5f);
-						L.SetRotation(L.GetRotation() * FQuat(Axis, FMath::DegreesToRadians(Deg)));
-					}
-				}
-			}
-		}
-	}
-	const float Open = SupportRegripOpen * Regrip;
-	if (Open > 0.f && LeftArm.Fingers.Num() == 15)
-	{
-		const TArray<FTransform>& RefPose = ArmsMesh->GetSkinnedAsset()->GetRefSkeleton().GetRefBonePose();
-		for (int32 i = 0; i < 15; ++i)
-		{
-			const int32 Bone = LeftArm.Fingers[i];
-			if (ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone) && RefPose.IsValidIndex(Bone))
-			{
-				FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
-				L.SetRotation(FQuat::Slerp(L.GetRotation(), RefPose[Bone].GetRotation(), i < 3 ? Open * 0.5f : Open).GetNormalized());
-			}
-		}
-	}
 	// Apply the new pose now. Only marking it dirty would leave it for the mesh's own tick, which ran earlier this
 	// frame, so the arms would show last frame's pose while the gun shows this frame's: the hands trail the gun.
 	ArmsMesh->RefreshBoneTransforms();
@@ -1163,6 +1115,54 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 			{
 				FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
 				L.SetRotation(FQuat::Slerp(Held[i], L.GetRotation(), Away).GetNormalized());
+			}
+		}
+	}
+	// Trigger finger along the frame, firmer grip when aiming, support fingers opening in a regrip.
+	if (RightArm.Fingers.Num() == 15)
+	{
+		const float Off = FMath::SmoothStep(0.f, 1.f, TriggerOff);
+		if (Off > 0.f && Hold.IndexOff.Num() == 3)
+		{
+			for (int32 j = 0; j < 3; ++j)
+			{
+				const int32 Bone = RightArm.Fingers[3 + j];
+				if (ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone))
+				{
+					FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
+					L.SetRotation(FQuat::Slerp(L.GetRotation(), Hold.IndexOff[j], Off).GetNormalized());
+				}
+			}
+		}
+		const FVector Axis = FingerCurlAxisRight.GetSafeNormal();
+		if (Squeeze > 0.01f && AimSqueezeDegrees > 0.f && !Axis.IsNearlyZero())
+		{
+			for (int32 f = 2; f < 5; ++f)
+			{
+				for (int32 k = 0; k < 2; ++k)
+				{
+					const int32 Bone = RightArm.Fingers[f * 3 + k];
+					if (ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone))
+					{
+						FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
+						const float Deg = AimSqueezeDegrees * Squeeze * (k == 0 ? 1.f : 0.5f);
+						L.SetRotation(L.GetRotation() * FQuat(Axis, FMath::DegreesToRadians(Deg)));
+					}
+				}
+			}
+		}
+	}
+	const float Open = SupportRegripOpen * Regrip;
+	if (Open > 0.f && LeftArm.Fingers.Num() == 15)
+	{
+		const TArray<FTransform>& RefPose = ArmsMesh->GetSkinnedAsset()->GetRefSkeleton().GetRefBonePose();
+		for (int32 i = 0; i < 15; ++i)
+		{
+			const int32 Bone = LeftArm.Fingers[i];
+			if (ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone) && RefPose.IsValidIndex(Bone))
+			{
+				FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
+				L.SetRotation(FQuat::Slerp(L.GetRotation(), RefPose[Bone].GetRotation(), i < 3 ? Open * 0.5f : Open).GetNormalized());
 			}
 		}
 	}
