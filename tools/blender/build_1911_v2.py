@@ -94,7 +94,7 @@ relief = [slab("c_relief%+d" % s, [(77.5, -28.0), (85.6, -28.0), (85.6, -47.0), 
                *((W_FR - 1.1, W_FR + 2) if s > 0 else (-W_FR - 2, -W_FR + 1.1)), CUT) for s in (1, -1)]
 for c_ in relief: c_.modifiers.new("b", "BEVEL").width = 0.0015
 t3 = text_cutter("c_t3", "NO. 1214587", 2.0, (125.0, -W_FR, -24.6), (1, 0, 0), (0, 0, 1), 0.2, CUT)
-t4 = text_cutter("c_t4", "UNITED STATES PROPERTY", 1.9, (150.0, -W_FR, -20.6), (1, 0, 0), (0, 0, 1), 0.2, CUT)
+t4 = text_cutter("c_t4", "UNITED STATES PROPERTY", 1.7, (112.0, -W_FR, -20.6), (1, 0, 0), (0, 0, 1), 0.2, CUT)
 fband = [slab("c_fb%d" % i, FR["front_band"], y - 0.4, y + 0.4, CUT) for i, y in enumerate([-7.5, -5.5, -3.5, -1.5, 0.5, 2.5, 4.5, 6.5])]
 boolean(frame, [well] + relief + [t3, t4])
 frame.name = "Frame"; frame.data.name = "Frame"

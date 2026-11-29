@@ -49,7 +49,7 @@ eport = slab("c_eport", outl(zbox(-122, -10, 7.5, 20.5).buffer(-3.5, join_style=
 light = [slab("c_light%+d" % s, outl(zbox(-238, -128, -9.5, 1.5).buffer(-4.0, join_style=1).buffer(4.0, join_style=1)),
               *((W_UR - 1.3, W_UR + 3) if s > 0 else (-W_UR - 3, -W_UR + 1.3)), CUT) for s in (1, -1)]
 chslot = hb["box"]("c_chslot", -128.0, 9.0, 8.0, W_UR + 3, -0.5, 7.5, CUT)               # charging handle slot (left)
-ser = text_cutter("c_serial", "No 1958042", 2.6, (-222.0, -W_UR, 6.0), (1, 0, 0), (0, 0, 1), 0.25, CUT)
+ser = text_cutter("c_serial", "NO. 1958042", 2.6, (-222.0, -W_UR, 6.0), (1, 0, 0), (0, 0, 1), 0.25, CUT)
 boolean(upper, [chan, topo, eport, chslot, ser] + light)
 bevel_mod(upper, 0.3, 2, 35)
 
