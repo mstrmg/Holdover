@@ -119,7 +119,9 @@ AHoldoverCharacter::AHoldoverCharacter()
 	ArmsSkin->SetCastShadow(false);
 	ArmsSkin->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ArmsSkin->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::FirstPerson;
-	ArmsSkin->bUseAttachParentBound = false;
+	// Use the mannequin arms' bounds (the whole body around the camera): the skin's own reference-pose box stops at
+	// the shoulders, so with the arms raised to aim it fell outside the view and the arms were culled.
+	ArmsSkin->bUseAttachParentBound = true;
 	ArmsSkin->SetVisibility(false);
 	ArmsSkinMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Characters/Hands/SKM_ArmsSkin.SKM_ArmsSkin")));
 
@@ -593,7 +595,7 @@ void AHoldoverCharacter::UpdateDebugView()
 	const bool bSkin = bRealisticArms && ArmsSkin->GetSkinnedAsset() && BodyRig->HasArmsSkin();
 	// The mannequin arms mesh stays drawn for its chest and shoulders; with the realistic skin its arms are hidden
 	// (render only, the bones keep moving) by the body rig.
-	ArmsMesh->SetVisibility(View != 8);
+	ArmsMesh->SetVisibility(View != 8 && !(bArmsOnly && bSkin));
 	ArmsSkin->SetVisibility(View != 8 && bSkin);
 	if (View == 8)
 	{
