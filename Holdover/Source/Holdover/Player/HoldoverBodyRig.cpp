@@ -428,8 +428,9 @@ void UHoldoverBodyRig::SolveArmTo(UPoseableMeshComponent* Mesh, const FArmBones&
 			if (bEyeCheck)
 			{
 				// An elbow choice that puts the upper arm or forearm in front of the eyes costs more than any wrist bend.
-				const float Near = FMath::Min(FMath::PointDistToSegment(EyePos, A, E), FMath::PointDistToSegment(EyePos, E, HandPos));
-				Cost += 10.f * FMath::Square(FMath::Max(0.f, ArmEyeClearance - Near));
+				const float Near = FMath::Min(FMath::PointDistToSegment(EyePos, A, E) - ArmEyeRadius.X,
+					FMath::PointDistToSegment(EyePos, E, HandPos) - ArmEyeRadius.Y);
+				Cost += 20.f * FMath::Square(FMath::Max(0.f, ArmEyeClearance - Near));
 			}
 			if (Cost < BestCost)
 			{

@@ -175,10 +175,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "90"))
 	float WristSideLimit = 22.f;
 
-	/** While picking where the elbow goes, keep the upper arm and forearm at least this far (cm, along the bones) from
-	 *  the eyes, so the arm never swings up in front of the face. 0 turns it off. */
+	/** While picking where the elbow goes, keep the skin of the upper arm and forearm at least this far (cm) from the
+	 *  eyes, so the arm never swings up in front of the face or gets cut open by the view. 0 turns it off. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "30"))
-	float ArmEyeClearance = 10.f;
+	float ArmEyeClearance = 9.f;
+	/** Rough skin thickness around the upper arm and forearm bones (cm), for ArmEyeClearance. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "10"))
+	FVector2D ArmEyeRadius = FVector2D(5.5f, 4.f);
 
 	/** Bone hidden on the body you see (hides the head and everything above it). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")

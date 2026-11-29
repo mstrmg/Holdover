@@ -146,7 +146,7 @@ LIM = dict(ext=35.0, flex=35.0, uln=25.0, rad=15.0)
 def wrist_cost(s, Rh, f):
     ext, dev = D["wrist_from"](ob, s, Rh, f)
     return (max(0, ext - LIM["ext"]) ** 2 + max(0, -ext - LIM["flex"]) ** 2 + max(0, dev - LIM["uln"]) ** 2 + max(0, -dev - LIM["rad"]) ** 2), ext, dev
-EYE_CLEAR = float(os.environ.get("EYE_CLEAR", "10"))
+EYE_CLEAR = float(os.environ.get("EYE_CLEAR", "9"))      # skin of upper arm / forearm to the eye (cm), as the game
 def seg_dist(P, A, B):
     AB = B - A; t = max(0.0, min(1.0, (P - A).dot(AB) / max(AB.dot(AB), 1e-9))); return (A + AB * t - P).length
 def circle_pick(s, A, U, N0, ca, sa, L1, Hp, Rh):
@@ -160,8 +160,8 @@ def circle_pick(s, A, U, N0, ca, sa, L1, Hp, Rh):
         wc = max(0, abs(ext) - 35) ** 2 + max(0, abs(dev) - 22) ** 2
         c = wc + 40 * max(0.0, Nv.z) + 0.002 * (k * 7.5) ** 2
         if EYE_CLEAR > 0:                                     # keep the upper arm and forearm out of the eye
-            dmin = min(seg_dist(E, A, Eb), seg_dist(E, Eb, Hp))
-            c += 10 * max(0.0, EYE_CLEAR - dmin) ** 2
+            dmin = min(seg_dist(E, A, Eb) - 5.5, seg_dist(E, Eb, Hp) - 4.0)
+            c += 20 * max(0.0, EYE_CLEAR - dmin) ** 2
         if best is None or c < best[0]: best = (c, Nv)
     return best[1]
 def slide_off(off, s, W):
