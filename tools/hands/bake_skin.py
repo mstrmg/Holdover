@@ -178,7 +178,7 @@ h = math_('ADD', math_('MULTIPLY', pores, 0.25), math_('MULTIPLY', fine, 0.45))
 h = math_('SUBTRACT', h, math_('MULTIPLY', lines, 1.4))
 h = math_('ADD', math_('MULTIPLY', h, math_('SUBTRACT', 1.0, nail)), math_('MULTIPLY', nail, 1.2))
 folds = noise(0.35, 3, 0.5, 1.5).outputs[0]
-clothh = math_('ADD', math_('MULTIPLY', knit.outputs["Fac"], 0.35), math_('MULTIPLY', folds, 2.5))
+clothh = math_('ADD', math_('MULTIPLY', knit.outputs["Fac"], float(os.environ.get("KNIT", "0.0"))), math_('MULTIPLY', folds, 2.5))   # knit bands alias into moire in game: off by default
 clothh = math_('SUBTRACT', clothh, math_('MULTIPLY', hem, 0.6))
 h = mixf(sleeve, h, clothh)
 bump = nd.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.22; bump.inputs["Distance"].default_value = 0.0006

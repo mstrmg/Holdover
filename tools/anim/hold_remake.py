@@ -16,6 +16,9 @@ Alternate holds (NAME=<GUN>_Alt<Name>, picked by the game about 1 time in 10 aft
   (fingers went into the gun), FAL AltForward dropped (fingers splayed off the short handguard).
 Rifles (2026-11-30): the support thumb is aimed forward along the handguard's left side ("rifle_thumb", default on;
 "th_fx", "th_h", "th_range" tune the spot and search range), so the palm no longer faces up.
+Since 2026-11-30 the rifle holds are fitted against the realistic arms skin, which is what the game draws:
+SKIN=/tmp/hands/out/skin_ak.blend (build_skin.py on out/Rifle_AK.blend) swaps the mannequin mesh for SkinArms and
+scales the finger radii by 0.8 (PAR "rad_scale"); FAL also uses "th_fx":0.03,"th_h":0.45,"th_range":80 and r_dx [2.0] r_dz [1.0].
 Then hold_extras.py adds "index_off" (trigger finger along the frame) to each file."""
 import bpy, json, math, os, sys, numpy as np
 from mathutils import Vector, Matrix, Quaternion
@@ -29,6 +32,7 @@ BLEND = "/mnt/user-data/uploads/Holdover/art/hands/hands_pose.blend"
 OLDJ = "/home/claude/Holdover/Holdover/Data/HoldPoses/%s.json" % ("Rifle" if RIFLE else "Pistol")
 S3 = Matrix.Diagonal((1, -1, 1))
 PAR = json.loads(os.environ.get("PAR", "{}"))          # per-run tweaks
+RS = PAR.get("rad_scale", 0.8 if os.environ.get("SKIN") else 1.0)   # finger radius: the skin's fingers are 0.8x the mannequin's
 NAME = os.environ.get("NAME", GUN)                    # output name (alternate holds: <GUN>_Alt<Name>)
 
 bpy.ops.wm.open_mainfile(filepath=BLEND)
@@ -37,6 +41,14 @@ bpy.context.window.scene = sc
 sc.frame_set(1)
 ob = sc.objects["MannyAK" if RIFLE else "Manny"]
 mm = sc.objects["MannyAKMesh" if RIFLE else "MannyMesh"]
+if os.environ.get("SKIN"):
+    # fit against the realistic arms skin (what the game draws) instead of the mannequin's fatter hands
+    with bpy.data.libraries.load(os.environ["SKIN"]) as (src, dst): dst.objects = ["SkinArms"]
+    skn = dst.objects[0]; sc.collection.objects.link(skn); skn.parent = ob; skn.matrix_parent_inverse.identity(); skn.matrix_world = ob.matrix_world.copy()
+    for md in list(skn.modifiers):
+        if md.type == "ARMATURE": md.object = ob
+        else: skn.modifiers.remove(md)
+    mm.hide_render = True; mm = skn
 g = sc.objects["GunAK" if RIFLE else "GunRig"]
 oldmesh = sc.objects["SK_Rifle_AK" if RIFLE else "SK_Pistol_M9"]
 D = bpy.app.driver_namespace
@@ -213,7 +225,8 @@ def curl(s, fn, angles, spread=0.0):
 def finger_samples(s, fn):
     pts = finger_pts(s, fn)
     return [pts[l].lerp(pts[l + 1], i / 4) for l in range(3) for i in (1, 2, 3, 4)]
-def fit_finger(s, fn, rad=0.9, mcp=range(0, 96, 3), pip=range(0, 106, 3), dip_k=0.7, spreads=(0,), extra=None, other=None):
+def fit_finger(s, fn, rad=None, mcp=range(0, 96, 3), pip=range(0, 106, 3), dip_k=0.7, spreads=(0,), extra=None, other=None):
+    if rad is None: rad = 0.9 * RS
     best = None
     for sp in spreads:
         for a in mcp:
@@ -286,8 +299,9 @@ def flex_from(s, fn, q0, deltas, spread=0.0):
         q = Quaternion((R @ k).normalized(), math.radians(a))
         if j == 0 and spread: q = Quaternion((R @ nb).normalized(), math.radians(spread)) @ q
         b.rotation_quaternion = q0[j] @ q; upd()
-def close_finger(s, fn, rad=0.85, other=None, rng=range(-30, 46, 3)):
+def close_finger(s, fn, rad=None, other=None, rng=range(-30, 46, 3)):
     """close (or open) the hand-made finger evenly until it rests on the surface without going in"""
+    if rad is None: rad = 0.85 * RS
     q0 = [pb["%s_%02d_%s" % (fn, j, s)].rotation_quaternion.copy() for j in (1, 2, 3)]
     best = None
     for dd in rng:
@@ -323,7 +337,7 @@ def thumb_target():
     tb = bN["Trigger"]; x = tb.x + PAR.get("th_dx", 0.02); z = tb.z - PAR.get("th_dz", 0.006)
     o = gl(Vector((x, 0.08, z))); d = (gl(Vector((x, -0.08, z))) - o).normalized()
     h = BVH.ray_cast(o, d, 100.0)
-    return h[0] - d * 0.85 if h[0] is not None else gl(Vector((x, 0.02, z)))
+    return h[0] - d * 0.85 * RS if h[0] is not None else gl(Vector((x, 0.02, z)))
 def rifle_thumb_target():
     """support thumb (rifles): lying forward along the handguard's left side, in its upper half, ahead of the palm"""
     sup = bN["SupportHand"]; x = sup.x + PAR.get("th_fx", 0.045)
@@ -332,9 +346,10 @@ def rifle_thumb_target():
     z = float(zs.min() + PAR.get("th_h", 0.62) * (zs.max() - zs.min())) if near.sum() > 3 else sup.z + 0.02
     o = gl(Vector((x, 0.08, z))); d = (gl(Vector((x, -0.08, z))) - o).normalized()
     h = BVH.ray_cast(o, d, 100.0)
-    return h[0] - d * 0.85 if h[0] is not None else gl(Vector((x, 0.02, z)))
-def fix_thumb(s, other=None, rad=0.8, keep=1.0, target=None, rng=None):
+    return h[0] - d * 0.85 * RS if h[0] is not None else gl(Vector((x, 0.02, z)))
+def fix_thumb(s, other=None, rad=None, keep=1.0, target=None, rng=None):
     """small turns of the thumb's base and bends of its joints, to clear the gun and rest on it"""
+    if rad is None: rad = 0.8 * RS
     n1, n2, n3 = thumb_names(s); q0 = [pb[n].rotation_quaternion.copy() for n in (n1, n2, n3)]
     p, lat, nb = hand_basis(s); best = None
     R1 = pb[n1].matrix.to_3x3().normalized().inverted()

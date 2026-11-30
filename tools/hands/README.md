@@ -9,7 +9,8 @@ Source: the MakeHuman / MPFB2 base mesh (`hm08`, CC0) from https://github.com/ma
 
 Pipeline (Blender as a Python module, `python3` with `bpy`; paths in the scripts point at the cloud work folders):
 1. `fit_skin.py`: maps every arm, hand and finger segment of the MPFB mesh onto Manny's reference joints (direction, length,
-   twist from the palm, thickness slightly slimmer than the mannequin) and blends the moves with the MPFB weights.
+   twist from the palm, thickness slightly slimmer than the mannequin) and blends the moves with the MPFB weights. The open shoulder edge is tucked in toward the upper-arm axis
+   (`TUCK`, last five rings of vertices) so its ragged outline stays inside the mannequin's chest.
 2. `build_skin.py`: builds the `SkinArms` mesh on Manny's armature; the forearm, upper-arm and palm weights are split onto
    Manny's twist and metacarpal bones using the mannequin's own weights.
 3. `bake_skin.py`: knuckle, back-of-hand and region attributes, a packed UV map (hands get 1.7x the texture space) and a
