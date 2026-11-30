@@ -140,12 +140,17 @@ def build_material(tex):
     spec = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -500, 100)
     spec.set_editor_property("r", 0.35)  # skin reflects about 2.8 %
     mel.connect_material_property(spec, "", MP.MP_SPECULAR)
-    # Scattering amount (Opacity in Subsurface Profile): full in skin, low in nails.
+    # Scattering amount (Opacity in Subsurface Profile): full in skin, low in nails, none on the sleeve.
     lerp = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -500, 200)
     lerp.set_editor_property("const_a", 1.0)
     lerp.set_editor_property("const_b", 0.25)
     mel.connect_material_expressions(mask, "G", lerp, "Alpha")
-    mel.connect_material_property(lerp, "", MP.MP_OPACITY)
+    # The T-shirt sleeve (mask B) is cloth: no skin scattering there.
+    cloth = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -300, 200)
+    cloth.set_editor_property("const_b", 0.0)
+    mel.connect_material_expressions(lerp, "", cloth, "A")
+    mel.connect_material_expressions(mask, "B", cloth, "Alpha")
+    mel.connect_material_property(cloth, "", MP.MP_OPACITY)
 
     nrm = mel.create_material_expression(mat, TS, -900, 350)
     nrm.set_editor_property("texture", tex["Normal"])

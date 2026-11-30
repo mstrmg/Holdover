@@ -14,6 +14,8 @@ Alternate holds (NAME=<GUN>_Alt<Name>, picked by the game about 1 time in 10 aft
   *_AltMag: PAR adds "mag":1 (support hand on the magazine; AK r_dx [1.0] r_dz [-0.5], FAL r_dx [2.0] r_dz [1.0])
   *_AltForward / *_AltBack: PAR "sup_dx" +/-0.05 (support hand further forward/back); AltBack kept for none
   (fingers went into the gun), FAL AltForward dropped (fingers splayed off the short handguard).
+Rifles (2026-11-30): the support thumb is aimed forward along the handguard's left side ("rifle_thumb", default on;
+"th_fx", "th_h", "th_range" tune the spot and search range), so the palm no longer faces up.
 Then hold_extras.py adds "index_off" (trigger finger along the frame) to each file."""
 import bpy, json, math, os, sys, numpy as np
 from mathutils import Vector, Matrix, Quaternion
@@ -322,12 +324,21 @@ def thumb_target():
     o = gl(Vector((x, 0.08, z))); d = (gl(Vector((x, -0.08, z))) - o).normalized()
     h = BVH.ray_cast(o, d, 100.0)
     return h[0] - d * 0.85 if h[0] is not None else gl(Vector((x, 0.02, z)))
-def fix_thumb(s, other=None, rad=0.8, keep=1.0, target=None):
+def rifle_thumb_target():
+    """support thumb (rifles): lying forward along the handguard's left side, in its upper half, ahead of the palm"""
+    sup = bN["SupportHand"]; x = sup.x + PAR.get("th_fx", 0.045)
+    near = np.abs(vN[:, 0] - x) < 0.006
+    zs = vN[near, 2]
+    z = float(zs.min() + PAR.get("th_h", 0.62) * (zs.max() - zs.min())) if near.sum() > 3 else sup.z + 0.02
+    o = gl(Vector((x, 0.08, z))); d = (gl(Vector((x, -0.08, z))) - o).normalized()
+    h = BVH.ray_cast(o, d, 100.0)
+    return h[0] - d * 0.85 if h[0] is not None else gl(Vector((x, 0.02, z)))
+def fix_thumb(s, other=None, rad=0.8, keep=1.0, target=None, rng=None):
     """small turns of the thumb's base and bends of its joints, to clear the gun and rest on it"""
     n1, n2, n3 = thumb_names(s); q0 = [pb[n].rotation_quaternion.copy() for n in (n1, n2, n3)]
     p, lat, nb = hand_basis(s); best = None
     R1 = pb[n1].matrix.to_3x3().normalized().inverted()
-    R_ = 36 if target is not None else 24
+    R_ = rng or (36 if target is not None else 24)
     for ab in range(-R_, R_ + 1, 6):
         for fl in range(-R_, R_ + 1, 6):
             for k2 in (-15, 0, 15, 30):
@@ -478,7 +489,11 @@ def run():
         log["settle_l_z"] = settle("l", PALM("l"), (0, 0, 1))        # handguard down into the palm
         for fn in FING:
             log["fit_" + fn + "_l"] = close_finger("l", fn)
-        log["thumb_l"] = fix_thumb("l")
+        if PAR.get("rifle_thumb", 1):
+            THT = rifle_thumb_target(); log["thumb_target_mm"] = [round(c * 1000) for c in G1.inverted() @ THT]
+            log["thumb_l"] = fix_thumb("l", target=THT, rng=PAR.get("th_range", 60))
+        else:
+            log["thumb_l"] = fix_thumb("l")
     else:
         other = kd_of(grp("r", HANDK))
         # try the support hand a little higher/lower and further forward/back on the gun: keep the place where its

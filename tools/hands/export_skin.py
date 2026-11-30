@@ -14,7 +14,7 @@ mat = bpy.data.materials.new("M_ArmsSkin"); sk.data.materials.clear(); sk.data.m
 me = sk.data
 for n in [u.name for u in me.uv_layers if u.name != "UVMap"]:
     me.uv_layers.remove(me.uv_layers[n])
-for n in ("crease", "dorsal", "region"):
+for n in ("crease", "dorsal", "region", "armt"):
     if n in me.attributes: me.attributes.remove(me.attributes[n])
 mw = ob.matrix_world.copy(); ob.parent = None; ob.matrix_world = mw
 ob.name = "root"; ob.data.name = "root"   # the armature node becomes Manny's 'root' bone in UE
@@ -27,6 +27,6 @@ bpy.ops.export_scene.fbx(filepath=EX + "/SKM_ArmsSkin.fbx", use_selection=True, 
 T = OUT + "/tex/"
 Image.open(T + "T_Hands_BaseColor.png").convert("RGB").save(EX + "/T_ArmsSkin_BaseColor.png")
 Image.open(T + "T_Hands_Normal.png").convert("RGB").save(EX + "/T_ArmsSkin_Normal.png")
-r = np.array(Image.open(T + "T_Hands_Rough.png").convert("L")); g = np.array(Image.open(T + "T_Hands_Nail.png").convert("L"))
-Image.fromarray(np.stack([r, g, np.zeros_like(r)], 2)).save(EX + "/T_ArmsSkin_Mask.png")
+r = np.array(Image.open(T + "T_Hands_Rough.png").convert("L")); nb = np.array(Image.open(T + "T_Hands_Nail.png").convert("RGB"))
+Image.fromarray(np.stack([r, nb[..., 0], nb[..., 1]], 2)).save(EX + "/T_ArmsSkin_Mask.png")   # R rough, G nails, B sleeve
 print("exported", os.listdir(EX))

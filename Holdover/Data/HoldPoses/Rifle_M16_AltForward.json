@@ -1,5 +1,5 @@
 {
- "note": "Shouldered hold of the M16A2, fitted in Blender to the rebuilt gun from the hand-made pose in art/hands/hands_pose.blend (tools/anim/hold_remake.py): hands carried onto the new grip, fingers closed onto its surfaces, trigger finger on the trigger face, arms re-solved with wrists inside a real hand's range (right 9 deg up / 13 deg sideways, left 4 / 22). Component space of the Manny mesh, cm. Bone rotations are deltas from the reference pose (dx/dy/dz = rotated X/Y/Z axes).",
+ "note": "Shouldered hold of the M16A2, fitted in Blender to the rebuilt gun from the hand-made pose in art/hands/hands_pose.blend (tools/anim/hold_remake.py): hands carried onto the new grip, fingers closed onto its surfaces, trigger finger on the trigger face, arms re-solved with wrists inside a real hand's range (right 9 deg up / 13 deg sideways, left 4 / 22). Component space of the Manny mesh, cm. Bone rotations are deltas from the reference pose (dx/dy/dz = rotated X/Y/Z axes). Left thumb refitted 2026-11-30: lies forward along the handguard.",
  "bones": {
   "pelvis": {
    "loc": [
@@ -514,63 +514,63 @@
     149.187
    ],
    "dx": [
-    -0.510738,
-    -0.482011,
-    -0.711907
+    -0.689374,
+    -0.268681,
+    -0.672737
    ],
    "dy": [
-    -0.645643,
-    0.761825,
-    -0.05261
+    -0.287167,
+    0.953947,
+    -0.086723
    ],
    "dz": [
-    0.567707,
-    0.432767,
-    -0.700301
+    0.665056,
+    0.133403,
+    -0.734782
    ]
   },
   "thumb_02_l": {
    "loc": [
-    -8.127,
-    70.824,
-    151.162
+    -6.805,
+    71.932,
+    151.064
    ],
    "dx": [
-    -0.858438,
-    -0.394497,
-    -0.327805
+    -0.883044,
+    -0.104073,
+    -0.457606
    ],
    "dy": [
-    -0.508253,
-    0.740232,
-    0.440154
+    -0.218823,
+    0.953919,
+    0.205314
    ],
    "dz": [
-    0.069012,
-    0.544453,
-    -0.835947
+    0.415152,
+    0.281436,
+    -0.865126
    ]
   },
   "thumb_03_l": {
    "loc": [
-    -9.185,
-    71.084,
-    154.049
+    -8.091,
+    73.195,
+    153.569
    ],
    "dx": [
-    -0.914318,
-    -0.370722,
-    -0.163055
+    -0.870975,
+    -0.104264,
+    -0.480137
    ],
    "dy": [
-    -0.4048,
-    0.82401,
-    0.396414
+    -0.108592,
+    0.993908,
+    -0.018845
    ],
    "dz": [
-    -0.0126,
-    0.428454,
-    -0.903476
+    0.479177,
+    0.035726,
+    -0.876991
    ]
   },
   "pinky_metacarpal_l": {
