@@ -56,3 +56,6 @@ for v in views:
     if v == "front": look(gc + fwd * 0.9 + Vector((0, 0, 0.25)) - side * 0.3, gc - fwd * 0.1, 35); shot("front")
     if v == "close": look(gc + side * 0.25 + Vector((0, 0, 0.08)) - fwd * 0.05, gc - fwd * 0.04, 50); shot("close")
     if v == "under": look(gc + fwd * 0.35 - Vector((0, 0, 0.30)) + side * 0.2, gc + fwd * 0.03 - Vector((0, 0, 0.06)), 50); shot("under")
+    if v == "down": look(E, E + fwd * 0.35 - Vector((0, 0, 1.0)), 14.0); cd.sensor_width = 36; cd.clip_start = 0.08; shot("down"); cd.clip_start = 0.01
+    if v == "shoulder": look(E + side * 0.7 - fwd * 0.1 - Vector((0, 0, 0.15)), E - side * 0.05 - Vector((0, 0, 0.2)), 35); shot("shoulder")
+    if v == "ready": look(E + side * 0.12 + Vector((0, 0, 0.10)) - fwd * 0.05, gc + fwd * 0.12, 22.0); cd.clip_start = 0.08; shot("ready"); cd.clip_start = 0.01

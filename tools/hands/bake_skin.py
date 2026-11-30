@@ -55,7 +55,23 @@ for s in "lr":
             r = np.linalg.norm((P - J) - np.outer(t, d), axis=1)
             better = sel2 & (np.abs(t) < np.abs(crease)) & (r < 2.2)
             crease[better] = t[better]
-for name, arr in (("crease", crease), ("dorsal", dorsal), ("region", region)):
+# ---- short T-shirt sleeve over the upper arm: position along the upper arm (0 shoulder joint, 1 elbow) ----
+SLEEVE_END = float(os.environ.get("SLEEVE_END", "0.52"))
+armt = np.full(len(P), 9.0)
+for s in "lr":
+    H = head("upperarm_" + s); Lb = head("lowerarm_" + s); u = Lb - H; Lu = np.linalg.norm(u); u = u / Lu
+    side = (P[:, 0] > 0) if H[0] > 0 else (P[:, 0] <= 0)
+    armt[side] = ((P[side] - H) @ u) / Lu
+upw = sum(w(n) for n in W if n.startswith(("upperarm", "clavicle")))
+armt = np.where(upw > 0.02, armt, np.maximum(armt, 1.5))    # forearm and hand never belong to the sleeve
+sl = np.clip((SLEEVE_END + 0.015 - armt) / 0.03, 0, 1)
+# cloth stands off the skin a little, with a slightly thicker hem
+lip = np.exp(-((armt - (SLEEVE_END - 0.02)) / 0.025) ** 2) * (armt < SLEEVE_END + 0.02)
+off = sl * 0.32 + lip * 0.12
+for i, v in enumerate(me.vertices):
+    if off[i] > 0: v.co = v.co + v.normal * float(off[i])
+me.update()
+for name, arr in (("crease", crease), ("dorsal", dorsal), ("region", region), ("armt", armt)):
     a = me.attributes.get(name) or me.attributes.new(name, 'FLOAT', 'POINT')
     a.data.foreach_set("value", arr.astype(np.float32))
 
@@ -140,10 +156,19 @@ lines = math_('MULTIPLY', ramp(wav.outputs["Fac"], 0.75, 1.0), math_('MULTIPLY',
 c = mix(math_('MULTIPLY', lines, 0.35), c, (0.32, 0.16, 0.11, 1))
 nailc = mix(ramp(noise(3.0, 2).outputs[0], 0.3, 0.7), (0.50, 0.27, 0.22, 1), (0.56, 0.32, 0.27, 1))
 c = mix(nail, c, nailc)
+at = attr("armt")
+sleeve = ramp(math_('SUBTRACT', SLEEVE_END, at), -0.002, 0.002)
+hem = math_('MULTIPLY', ramp(math_('SUBTRACT', SLEEVE_END - 0.012, at), -0.0015, 0.0), ramp(math_('SUBTRACT', at, SLEEVE_END - 0.022), -0.0015, 0.0))
+knit = nd.new("ShaderNodeTexWave"); knit.wave_type = 'BANDS'; knit.bands_direction = 'Z'; knit.inputs["Scale"].default_value = 6.0
+knit.inputs["Distortion"].default_value = 0.6; L.new(tc.outputs["Object"], knit.inputs["Vector"])
+cloth = mix(math_('MULTIPLY', noise(1.5, 6).outputs[0], 0.5), (0.30, 0.30, 0.29, 1), (0.36, 0.36, 0.35, 1))
+cloth = mix(math_('MULTIPLY', hem, 0.6), cloth, (0.20, 0.20, 0.19, 1))
+c = mix(sleeve, c, cloth)
 L.new(c, bsdf.inputs["Base Color"])
 rough = math_('ADD', 0.5, math_('MULTIPLY', math_('SUBTRACT', noise(2.5, 4).outputs[0], 0.5), 0.16))
 rough = math_('ADD', rough, math_('MULTIPLY', lines, 0.1))
 rough = mixf(nail, rough, 0.32)
+rough = mixf(sleeve, rough, 0.88)
 L.new(rough, bsdf.inputs["Roughness"])
 # height: pores + fine skin texture + knuckle lines + nail edge
 pv = nd.new("ShaderNodeTexVoronoi"); pv.inputs["Scale"].default_value = 9.0; L.new(tc.outputs["Object"], pv.inputs["Vector"])
@@ -152,6 +177,10 @@ fine = noise(6.0, 8, 0.6).outputs[0]
 h = math_('ADD', math_('MULTIPLY', pores, 0.25), math_('MULTIPLY', fine, 0.45))
 h = math_('SUBTRACT', h, math_('MULTIPLY', lines, 1.4))
 h = math_('ADD', math_('MULTIPLY', h, math_('SUBTRACT', 1.0, nail)), math_('MULTIPLY', nail, 1.2))
+folds = noise(0.35, 3, 0.5, 1.5).outputs[0]
+clothh = math_('ADD', math_('MULTIPLY', knit.outputs["Fac"], float(os.environ.get("KNIT", "0.0"))), math_('MULTIPLY', folds, 2.5))   # knit bands alias into moire in game: off by default
+clothh = math_('SUBTRACT', clothh, math_('MULTIPLY', hem, 0.6))
+h = mixf(sleeve, h, clothh)
 bump = nd.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.22; bump.inputs["Distance"].default_value = 0.0006
 L.new(h, bump.inputs["Height"]); L.new(bump.outputs[0], bsdf.inputs["Normal"])
 L.new(rough, bsdf.inputs["Roughness"])
@@ -180,7 +209,8 @@ img, t = target("T_Hands_Normal", False)
 bk.normal_space = 'TANGENT'
 bpy.ops.object.bake(type='NORMAL', uv_layer="UVMap"); save(img, TEX + "/T_Hands_Normal.png"); nd.remove(t)
 # nail mask for the UE material (less scattering on nails)
-em = nd.new("ShaderNodeEmission"); L.new(nail, em.inputs[0]); L.new(em.outputs[0], outn.inputs[0])
+cm = nd.new("ShaderNodeCombineColor"); L.new(nail, cm.inputs[0]); L.new(sleeve, cm.inputs[1])
+em = nd.new("ShaderNodeEmission"); L.new(cm.outputs[0], em.inputs[0]); L.new(em.outputs[0], outn.inputs[0])
 img, t = target("T_Hands_Nail", False); sc.cycles.samples = 1
 bpy.ops.object.bake(type='EMIT', uv_layer="UVMap"); save(img, TEX + "/T_Hands_Nail.png"); nd.remove(t)
 L.new(bsdf.outputs[0], outn.inputs[0])

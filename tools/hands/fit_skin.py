@@ -134,6 +134,32 @@ for b in arm:
     M, hp, hm = A[b]
     w = WM[b] / np.maximum(wsum, 1e-6)
     Q += w[:, None] * ((P - hp) @ M.T + hm)
+# Shoulder edge: the crop follows the weight contour, so it is ragged, and its teeth poked out of the mannequin's
+# chest in game (a loose shard, a flap behind the stock). Drop stray islands, then pull the last few rings of
+# vertices at the open edge in toward the upper-arm axis so the whole edge tucks inside the body.
+import scipy.sparse as sp, scipy.sparse.csgraph as csg
+fk0 = [f for f in F if all(keep[v] for v in f)]
+ek = np.array([(f[k], f[(k + 1) % len(f)]) for f in fk0 for k in range(len(f))]).T
+G = sp.coo_matrix((np.ones(ek.shape[1]), (ek[0], ek[1])), shape=(NV, NV)).tocsr(); G = ((G + G.T) > 0).astype(np.int8)
+nc, lab = csg.connected_components(G, directed=False)
+sizes = np.bincount(lab[keep], minlength=nc); keep &= np.isin(lab, np.argsort(sizes)[-2:])
+from collections import Counter
+cnt = Counter(tuple(sorted((f[k], f[(k + 1) % len(f)]))) for f in fk0 if all(keep[v] for v in f) for k in range(len(f)))
+bnd = {v for e, c in cnt.items() if c == 1 for v in e}
+ring = np.full(NV, 99); ring[list(bnd)] = 0; cur = set(bnd)
+for r in range(1, 6):
+    nxt = set()
+    for v in cur:
+        for u in G.indices[G.indptr[v]:G.indptr[v + 1]]:
+            if keep[u] and ring[u] > r: ring[u] = r; nxt.add(u)
+    cur = nxt
+TUCK = [float(x) for x in os.environ.get("TUCK", "0.55,0.4,0.25,0.12,0.05").split(",")]
+for s in "lr":
+    H = mn_head("upperarm_" + s); L = mn_head("lowerarm_" + s); u = (L - H) / np.linalg.norm(L - H)
+    side = keep & ((Q[:, 0] > 0) if H[0] > 0 else (Q[:, 0] <= 0)) & (ring < len(TUCK))
+    d = Q[side] - H; rad = d - np.outer(d @ u, u)
+    Q[side] -= rad * np.array([TUCK[r] for r in ring[side]])[:, None]
+print("edge verts", len(bnd), "tucked", int((keep & (ring < len(TUCK))).sum()))
 fk = [i for i, f in enumerate(F) if all(keep[v] for v in f)]
 print("kept verts", int(keep.sum()), "faces", len(fk))
 np.savez(OUT + "/skin_fit.npz", Q=Q, P=P, keep=keep, F=np.array([F[i] + ([-1] if len(F[i]) == 3 else []) for i in fk]),
