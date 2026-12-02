@@ -74,8 +74,25 @@ public:
 	/** Length in seconds of the current action, or 0 when none is playing. */
 	float GetCurrentDuration() const;
 
-	/** True while an action other than a cosmetic one (fire, dry fire) is playing. */
+	/** True while an action other than a cosmetic one (fire, dry fire, an idle fidget) is playing. */
 	bool IsBusy() const;
+
+	/** True while an idle fidget (Fidget_*) plays. Fidgets never block the player: any real action or aiming cuts
+	 *  them short, blending the gun and hands back over FidgetBlendOut seconds. */
+	bool IsFidget() const;
+
+	/** Ends a playing fidget with a short blend back to the hold (does nothing otherwise). */
+	void StopFidget();
+
+	/** Busy or fidgeting: an action is moving the gun or hands (what the body rig follows). */
+	bool IsBusyOrFidget() const { return IsBusy() || IsFidget(); }
+
+	/** The hands follow the timeline's targets: an action, a fidget, or a cut-short fidget still fading out. */
+	bool MovesHands() const { return IsBusyOrFidget() || BlendOutLeft > 0.f; }
+
+	/** Seconds the gun and hands take to settle back when a fidget is cut short. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation", meta = (ClampMin = "0.02", ClampMax = "0.6"))
+	float FidgetBlendOut = 0.18f;
 	/** True while playing an action a shooter does without lowering the gun from the eye (safety, decock, slide or
 	 *  bolt release): aiming carries on through it. */
 	bool KeepsAim() const;
@@ -173,6 +190,15 @@ private:
 	TMap<FName, float> FingersR;
 
 	FHoldoverAnimFrame LastFrame;
+
+	/** Pose left behind by a fidget that was cut short, faded out over FidgetBlendOut. */
+	void CaptureBlendOut();
+	float BlendOutLeft = 0.f;
+	FTransform BlendGunOffset = FTransform::Identity;   // gun relative to the base hold
+	FTransform BlendHandL = FTransform::Identity;       // hands relative to the gun
+	FTransform BlendHandR = FTransform::Identity;
+	float BlendAwayL = 0.f;
+	float BlendAwayR = 0.f;
 
 	/** Loaded timelines shared by every character. */
 	static TMap<FName, TSharedPtr<HoldoverAnim::FGunAnimSet>> Cache;

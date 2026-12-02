@@ -21,6 +21,7 @@ UHoldoverGunAnimator::UHoldoverGunAnimator()
 void UHoldoverGunAnimator::SetGun(AHoldoverGun* InGun)
 {
 	Stop();
+	BlendOutLeft = 0.f;
 	Gun = InGun;
 	Set.Reset();
 	if (!InGun || !InGun->GetData())
@@ -92,7 +93,31 @@ bool UHoldoverGunAnimator::IsBusy() const
 	{
 		return false;
 	}
-	return Current->Name != AnimFire && Current->Name != AnimFireDA && Current->Name != AnimDryFire;
+	return Current->Name != AnimFire && Current->Name != AnimFireDA && Current->Name != AnimDryFire && !IsFidget();
+}
+
+bool UHoldoverGunAnimator::IsFidget() const
+{
+	return Current && Current->Name.ToString().StartsWith(TEXT("Fidget_"));
+}
+
+void UHoldoverGunAnimator::CaptureBlendOut()
+{
+	BlendGunOffset = GunInCamera.GetRelativeTransform(LastFrame.BaseGunInCamera);
+	BlendHandL = HandLInCamera.GetRelativeTransform(GunInCamera);
+	BlendHandR = HandRInCamera.GetRelativeTransform(GunInCamera);
+	BlendAwayL = HandAwayL;
+	BlendAwayR = HandAwayR;
+	BlendOutLeft = FMath::Max(FidgetBlendOut, 0.02f);
+}
+
+void UHoldoverGunAnimator::StopFidget()
+{
+	if (IsFidget())
+	{
+		CaptureBlendOut();
+		FinishAction();
+	}
 }
 
 bool UHoldoverGunAnimator::KeepsAim() const
@@ -172,6 +197,11 @@ bool UHoldoverGunAnimator::PlayExact(FName Key, bool bInHoldable, float StartTim
 	CurrentKey = Key;
 	if (Current && Current != A)
 	{
+		// A fidget cut short by a real move fades out instead of jumping (fidgets only run when nothing else does).
+		if (IsFidget())
+		{
+			CaptureBlendOut();
+		}
 		FinishAction();
 	}
 
@@ -279,6 +309,31 @@ void UHoldoverGunAnimator::Update(float DeltaSeconds, const FHoldoverAnimFrame& 
 		HandAwayL = HandAwayR = 0.f;
 	}
 	SampleFingers(Time);
+
+	// 3b. A fidget that was cut short fades out: gun and hands ease from where it left them.
+	if (BlendOutLeft > 0.f)
+	{
+		BlendOutLeft = FMath::Max(BlendOutLeft - DeltaSeconds, 0.f);
+		const float Lin = 1.f - BlendOutLeft / FMath::Max(FidgetBlendOut, 0.02f);
+		const float A = Lin * Lin * (3.f - 2.f * Lin);
+		auto Blend = [A](const FTransform& From, const FTransform& To)
+		{
+			FTransform Out;
+			Out.SetLocation(FMath::Lerp(From.GetLocation(), To.GetLocation(), A));
+			Out.SetRotation(FQuat::Slerp(From.GetRotation(), To.GetRotation(), A).GetNormalized());
+			Out.SetScale3D(To.GetScale3D());
+			return Out;
+		};
+		const FTransform GunFrom = BlendGunOffset * Frame.BaseGunInCamera;
+		const FTransform GunTo = GunInCamera;
+		GunInCamera = Blend(GunFrom, GunTo);
+		// Hands keep their own targets' motion but start from where the fidget left them on the gun.
+		HandLInCamera = Blend(BlendHandL * GunInCamera, HandLInCamera.GetRelativeTransform(GunTo) * GunInCamera);
+		HandRInCamera = Blend(BlendHandR * GunInCamera, HandRInCamera.GetRelativeTransform(GunTo) * GunInCamera);
+		HandAwayL = FMath::Max(HandAwayL, BlendAwayL * (1.f - A));
+		HandAwayR = FMath::Max(HandAwayR, BlendAwayR * (1.f - A));
+		Final.BaseGunInCamera = GunInCamera;
+	}
 
 	// 4. Gun bones, the slide under the hand, and anything carried.
 	if (Current && Gun.IsValid())

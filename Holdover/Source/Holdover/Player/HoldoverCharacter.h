@@ -5,6 +5,8 @@
 #include "Core/HoldoverTypes.h"
 #include "HoldoverCharacter.generated.h"
 
+struct FHoldoverPlayTest;
+
 class UCameraComponent;
 class UPoseableMeshComponent;
 class USceneComponent;
@@ -297,6 +299,11 @@ private:
 	/** holdover.TestShots 7: fires each gun with a slide or bolt stop until the mag is empty, logs whether the slide or
 	 *  bolt stayed back, and photographs it from the eye and close beside the gun (Saved/Screenshots/test/empty_*.png). */
 	void UpdateEmptyTest();
+
+	// holdover.TestShots 9: the full play test (Player/HoldoverPlayTest.cpp).
+	void UpdatePlayTest(float DeltaSeconds);
+	void BuildPlayTest(int32 Slot);
+	TSharedPtr<FHoldoverPlayTest> PlayTest;
 	int32 EmptyGun = -1;
 	int32 EmptyShots = 0;
 	float EmptyNext = 0.f;

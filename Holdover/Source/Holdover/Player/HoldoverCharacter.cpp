@@ -747,6 +747,11 @@ void AHoldoverCharacter::UpdateTestShots(float DeltaSeconds)
 		UpdateSteadyTest(DeltaSeconds);
 		return;
 	}
+	if (Mode == 9)
+	{
+		UpdatePlayTest(DeltaSeconds);
+		return;
+	}
 
 	// Each step happens at its time; a screenshot is taken one step after the view is set so the frame shows it.
 	struct FStep { float T; int32 Slot; int32 Aim; int32 View; const TCHAR* Shot; int32 Do = 0; }; // Do: 1/2 = press/release rack, 3/4/5 = look down 45/70/level, 8 = look down 30 (as when working the gun), 6/7 = press/release trigger
@@ -1722,6 +1727,11 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 
 	// Raise or lower the gun.
 	// Thumb actions (safety, decock, slide or bolt release) keep the gun at the eye; bigger ones bring it down.
+	// An idle fidget never holds the gun down: raising it to aim ends the fidget.
+	if ((bAimHeld || HoldoverDebug::ForceAim()) && Animator->IsFidget())
+	{
+		Animator->StopFidget();
+	}
 	const bool bWantAim = (bAimHeld || HoldoverDebug::ForceAim()) && (!Animator->IsBusy() || Animator->KeepsAim());
 	UpdateAimAlpha(DeltaSeconds, bWantAim, D->AimTime);
 	const float A = AimAlpha;
@@ -2037,6 +2047,7 @@ void AHoldoverCharacter::OnTriggerPressed()
 {
 	if (Gun)
 	{
+		Animator->StopFidget(); // the hands settle back on the gun as the finger goes to the trigger
 		Gun->SetTriggerHeld(true);
 	}
 }
@@ -2261,7 +2272,7 @@ void AHoldoverCharacter::OnInteract()
 		Piece->Destroy();
 		break;
 	case EHoldoverPieceKind::LiveRound:
-		LooseRounds.FindOrAdd(Gun ? Gun->GetData()->GunId : NAME_None) += 1;
+		LooseRounds.FindOrAdd(Piece->GunId) += 1; // the round belongs to the gun it came out of, not the one in hand
 		Piece->Destroy();
 		break;
 	default:

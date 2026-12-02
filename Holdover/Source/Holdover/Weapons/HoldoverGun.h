@@ -113,6 +113,13 @@ public:
 	/** Plain-language summary for the debug overlay. */
 	FString DescribeState() const;
 
+	/** Running totals since the gun was made, for the play test (holdover.TestShots 9): shots, dry clicks, fired cases
+	 *  and live rounds thrown out of the port. */
+	int32 StatFired = 0;
+	int32 StatDryFires = 0;
+	int32 StatCases = 0;
+	int32 StatLiveRounds = 0;
+
 	// ---------- Geometry ----------
 
 	/** World transform of a socket or bone; falls back to gray-box marker points. */

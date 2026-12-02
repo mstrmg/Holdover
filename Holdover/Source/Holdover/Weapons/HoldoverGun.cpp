@@ -304,6 +304,7 @@ void AHoldoverGun::TryPullTrigger()
 			Chamber = EHoldoverChamber::Dud;
 			Malfunction = EHoldoverMalfunction::Dud;
 			PlayGunSound(Data->DryFireSound);
+			++StatDryFires;
 			OnDryFire.Broadcast(this);
 			OnMalfunction.Broadcast(this);
 			return;
@@ -313,7 +314,8 @@ void AHoldoverGun::TryPullTrigger()
 	else
 	{
 		PlayGunSound(Data->DryFireSound);
-		OnDryFire.Broadcast(this);
+		++StatDryFires;
+			OnDryFire.Broadcast(this);
 	}
 }
 
@@ -552,6 +554,7 @@ void AHoldoverGun::Fire()
 {
 	Chamber = EHoldoverChamber::Spent;
 	LastShotTime = GetWorld()->GetTimeSeconds();
+	++StatFired;
 
 	LaunchBullet();
 	PlayShotSounds();
@@ -856,6 +859,7 @@ void AHoldoverGun::EjectPiece(bool bLiveRound, float SpeedScale)
 		return;
 	}
 
+	++(bLiveRound ? StatLiveRounds : StatCases);
 	const FTransform GunTM = GetActorTransform();
 	const FVector Port = GetSocketWorldTransform(Data->EjectionPortSocket).GetLocation();
 
