@@ -38,6 +38,21 @@ public:
 
 	AHoldoverGun* GetGun() const { return Gun; }
 
+	/** Gun data of a slot (loads it if needed), for the gunsmith page. Null past the last slot. */
+	UHoldoverGunData* GetGunDataForSlot(int32 Slot);
+
+	/** The gun of a slot if it has been taken out already (null before). */
+	AHoldoverGun* GetGunInSlot(int32 Slot) const { return Guns.IsValidIndex(Slot) ? Guns[Slot].Get() : nullptr; }
+
+	/** Number of gun slots. */
+	int32 GetNumGunSlots() const;
+
+	/**
+	 * Fits an optic, suppressor and ammo to a gun and saves the choice. A new ammo choice refills that gun's
+	 * magazines with it (the gun is reloaded with an empty chamber, as after Reset range).
+	 */
+	void SetGunLoadout(int32 Slot, const struct FHoldoverGunLoadout& Loadout);
+
 	/** Switches to the gun in the given slot (0 = M9, 1 = AK, 2 = 1911, 3 = FAL, 4 = AR). */
 	void SelectGun(int32 Slot);
 

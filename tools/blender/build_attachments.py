@@ -18,7 +18,7 @@
 # Run in Blender 5.x (or the bpy module) after holdover_lib.py and holdover_lib2.py. Every asset is its own collection
 # ATT_<name>; tools/blender/finish_attachments.py bakes and exports them. Sizes that the game code needs (sight height,
 # eye relief, rail length, suppressor length) are printed into ATT_INFO and copied into
-# Holdover/Source/Holdover/Weapons/HoldoverAttachments.cpp.
+# Holdover/Source/Holdover/Weapons/HoldoverAttachmentCatalog.cpp.
 import bpy, bmesh, math
 from mathutils import Vector, Matrix
 globals().update(bpy.app.driver_namespace["hb"]); globals().update(bpy.app.driver_namespace["hb2"]); hb = bpy.app.driver_namespace["hb"]

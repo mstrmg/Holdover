@@ -15,6 +15,8 @@
 #include "ReferenceSkeleton.h"
 #include "Sound/SoundBase.h"
 #include "Weapons/HoldoverDebrisSubsystem.h"
+#include "Ballistics/HoldoverAmmo.h"
+#include "Weapons/HoldoverGunAttachments.h"
 #include "Weapons/HoldoverGunData.h"
 #include "Weapons/HoldoverLoosePiece.h"
 #include "Weapons/HoldoverMuzzleFX.h"
@@ -40,6 +42,7 @@ AHoldoverGun::AHoldoverGun()
 	ShadowMesh->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::WorldSpaceRepresentation;
 
 	MuzzleFX = CreateDefaultSubobject<UHoldoverMuzzleFX>(TEXT("MuzzleFX"));
+	Attachments = CreateDefaultSubobject<UHoldoverGunAttachments>(TEXT("Attachments"));
 }
 
 void AHoldoverGun::BeginPlay()
@@ -517,6 +520,8 @@ void AHoldoverGun::CycleSelector()
 void AHoldoverGun::ResetState(const FHoldoverMagazine* Mag)
 {
 	Chamber = EHoldoverChamber::Empty;
+	ChamberLoadId = NAME_None;
+	FeedLoadId = NAME_None;
 	bHasMagazine = false;
 	Magazine = FHoldoverMagazine();
 	if (Mag)
@@ -550,13 +555,31 @@ void AHoldoverGun::ResetState(const FHoldoverMagazine* Mag)
 
 void AHoldoverGun::Fire()
 {
+	const FHoldoverBulletSpec& Load = GetChamberedLoad();
 	Chamber = EHoldoverChamber::Spent;
 	LastShotTime = GetWorld()->GetTimeSeconds();
 
+	// Recoil follows the momentum the shot throws forward (bullet plus powder gas) compared with the gun's default load.
+	auto Momentum = [this](const FHoldoverBulletSpec& B)
+	{
+		const float V = B.GetMuzzleVelocity(Data->BarrelLengthInches, B.ReferenceTempC);
+		return B.MassGrams * V + B.PowderChargeGrains * 0.0648f * V * 1.7f;
+	};
+	const float BaseMomentum = Momentum(Data->Bullet);
+	LastShotRecoilScale = (BaseMomentum > 0.f ? Momentum(Load) / BaseMomentum : 1.f) * (Attachments ? Attachments->GetRecoilScale() : 1.f);
+
 	LaunchBullet();
-	PlayShotSounds();
+	if (!Attachments || !Attachments->PlayShotSounds(Load))
+	{
+		PlayShotSounds();
+	}
 	if (MuzzleFX)
 	{
+		FHoldoverMuzzleMods Mods;
+		if (Attachments && Attachments->MakeMuzzleMods(Mods))
+		{
+			MuzzleFX->SetShotMods(Mods);
+		}
 		// Socket bones may be turned any way in the model; the bore is always the gun's own X axis.
 		const FTransform MuzzleTM(GetActorQuat(), GetSocketWorldTransform(Data->MuzzleSocket).GetLocation());
 		MuzzleFX->Fire(Data, MuzzleTM, GetSocketWorldTransform(Data->EjectionPortSocket).GetLocation());
@@ -567,12 +590,31 @@ void AHoldoverGun::Fire()
 	bExtractedThisStroke = false;
 	bExtractionFailed = false;
 
+	if (Attachments)
+	{
+		Attachments->NotifyShot();
+	}
 	OnFired.Broadcast(this);
 }
 
 const FHoldoverBulletSpec& AHoldoverGun::GetChamberedLoad() const
 {
-	return Data->Bullet;
+	if (ChamberLoadId.IsNone() || ChamberLoadId == Data->Bullet.LoadId)
+	{
+		return Data->Bullet;
+	}
+	if (const FHoldoverBulletSpec* Cached = LoadCache.Find(ChamberLoadId))
+	{
+		return *Cached;
+	}
+	const FHoldoverBulletSpec* Found = HoldoverAmmo::FindLoad(ChamberLoadId);
+	if (!Found || Found->Caliber != Data->Bullet.Caliber)
+	{
+		return Data->Bullet; // a load that doesn't fit this gun: never fire it
+	}
+	FHoldoverBulletSpec Spec = *Found;
+	Spec.ZeroDistanceMeters = Data->Bullet.ZeroDistanceMeters;
+	return LoadCache.Add(ChamberLoadId, Spec);
 }
 
 void AHoldoverGun::LaunchBullet()
@@ -593,11 +635,17 @@ void AHoldoverGun::LaunchBullet()
 
 	// Sights are regulated with the gun's default load: the bore points slightly up so that load crosses the
 	// sight line at the zero distance. Another load through the same sights hits a little higher or lower.
+	// With an optic the line of sight is its axis, zeroed at the optic's own distance.
 	FVector RearLocal, FrontLocal;
-	GetSightsLocal(RearLocal, FrontLocal);
+	GetAimLineLocal(RearLocal, FrontLocal);
 	const FVector MuzzleLocal = GetSocketLocal(Data->MuzzleSocket);
 	const float SightHeight = FMath::Max(0.f, 0.5f * (RearLocal.Z + FrontLocal.Z) - MuzzleLocal.Z);
-	const float ZeroAngle = UHoldoverBallisticsSubsystem::ComputeZeroAngle(Data->Bullet, Data->BarrelLengthInches, SightHeight, World->GetGravityZ());
+	FHoldoverBulletSpec ZeroSpec = Data->Bullet;
+	if (Attachments && Attachments->GetOpticZeroMeters() > 0.f)
+	{
+		ZeroSpec.ZeroDistanceMeters = Attachments->GetOpticZeroMeters();
+	}
+	const float ZeroAngle = UHoldoverBallisticsSubsystem::ComputeZeroAngle(ZeroSpec, Data->BarrelLengthInches, SightHeight, World->GetGravityZ());
 
 	// Attachments shift the point of impact (1 MOA = 1/60 degree).
 	const float MoaToRad = PI / (180.f * 60.f);
@@ -655,7 +703,8 @@ void AHoldoverGun::UpdateSlide(float Dt)
 	{
 	case EHoldoverSlideMotion::Cycling:
 	{
-		SlidePos += Dt / FMath::Max(Data->CycleTime * 0.5f, 0.005f);
+		// A suppressor's back pressure runs a gas gun faster.
+		SlidePos += Dt / FMath::Max(Data->CycleTime * 0.5f * (Attachments ? Attachments->GetCycleScale() : 1.f), 0.005f);
 		if (!bExtractedThisStroke && SlidePos >= Data->EjectFraction)
 		{
 			OnExtractionPoint(true);
@@ -758,7 +807,7 @@ void AHoldoverGun::OnExtractionPoint(bool bByRecoil)
 			OnMalfunction.Broadcast(this);
 			return;
 		}
-		EjectPiece(false, 1.f);
+		EjectPiece(false, (bByRecoil && Attachments) ? Attachments->GetEjectScale() : 1.f);
 		Chamber = EHoldoverChamber::Empty;
 		break;
 	case EHoldoverChamber::Live:
@@ -830,6 +879,7 @@ void AHoldoverGun::StartReturnToBattery()
 		{
 			--Magazine.Rounds;
 			bFeeding = true;
+			FeedLoadId = Magazine.LoadId;
 		}
 		else if (Chamber == EHoldoverChamber::Spent && bExtractionFailed)
 		{
@@ -856,6 +906,7 @@ void AHoldoverGun::OnSlideArrived()
 		if (bFeeding)
 		{
 			Chamber = EHoldoverChamber::Live;
+			ChamberLoadId = FeedLoadId;
 			bFeeding = false;
 		}
 		return;
@@ -1003,7 +1054,15 @@ void AHoldoverGun::Tick(float DeltaSeconds)
 		}
 	}
 
+	if (Attachments)
+	{
+		Attachments->BeforeGunVisuals();
+	}
 	UpdateVisuals(DeltaSeconds);
+	if (Attachments)
+	{
+		Attachments->AfterGunVisuals(DeltaSeconds);
+	}
 
 	if (HoldoverDebug::Gun() && GEngine)
 	{
@@ -1305,6 +1364,30 @@ void AHoldoverGun::GetSightsLocal(FVector& OutRear, FVector& OutFront) const
 			OutFront -= Back;
 		}
 	}
+}
+
+void AHoldoverGun::GetAimLineLocal(FVector& OutRear, FVector& OutFront) const
+{
+	if (Attachments && Attachments->GetOpticLineLocal(OutRear, OutFront))
+	{
+		return;
+	}
+	GetSightsLocal(OutRear, OutFront);
+}
+
+bool AHoldoverGun::GetBoneRestMesh(FName Bone, FTransform& OutMeshSpace) const
+{
+	if (!bUseSkeletal || !Data || !Data->GunMesh)
+	{
+		return false;
+	}
+	const int32 Index = Data->GunMesh->GetRefSkeleton().FindBoneIndex(Bone);
+	if (Index == INDEX_NONE || !RefComponent.IsValidIndex(Index))
+	{
+		return false;
+	}
+	OutMeshSpace = RefComponent[Index];
+	return true;
 }
 
 FString AHoldoverGun::DescribeState() const

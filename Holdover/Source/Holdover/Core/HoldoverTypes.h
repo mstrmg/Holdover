@@ -61,6 +61,10 @@ struct FHoldoverMagazine
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Magazine")
 	int32 Id = 0;
 
+	/** The ammo it is loaded with (an ammo library load id; None = the gun's default load). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Magazine")
+	FName LoadId;
+
 	FHoldoverMagazine() = default;
 	FHoldoverMagazine(int32 InRounds, int32 InCapacity, int32 InId)
 		: Rounds(InRounds), Capacity(InCapacity), Id(InId) {}
