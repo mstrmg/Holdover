@@ -62,8 +62,15 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Range|Wind")
 	float CanopyHeightM = 22.f;
 
-	/** Compass heading you shoot towards on this range, degrees (wind directions and the Coriolis effect use it). */
+	/**
+	 * Off by default: the weather system sets the compass heading from the sun. Turn on to force it from
+	 * this range instead (wind directions and the Coriolis effect use it).
+	 */
 	UPROPERTY(EditAnywhere, Category = "Range|Wind")
+	bool bSetCompassHeading = false;
+
+	/** Compass heading you shoot towards on this range, degrees (used only with bSetCompassHeading). */
+	UPROPERTY(EditAnywhere, Category = "Range|Wind", meta = (EditCondition = "bSetCompassHeading"))
 	float DownrangeHeadingDeg = 0.f;
 
 protected:

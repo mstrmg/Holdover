@@ -116,6 +116,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Holdover|Atmosphere")
 	void SetSite(const FHoldoverSite& NewSite);
 
+	/**
+	 * Test override (the holdover.Wind / holdover.Air console commands): hold this weather until cleared.
+	 * While it is on, SetWeather / SetWind / SetAir from the weather system are remembered but not applied,
+	 * so a fixed test wind is not overwritten every frame. ClearWeatherOverride blends back to the last
+	 * weather the weather system asked for.
+	 */
+	void SetWeatherOverride(const FHoldoverWeather& NewWeather, float BlendSeconds = 0.f);
+	void ClearWeatherOverride(float BlendSeconds = 3.f);
+	bool IsWeatherOverridden() const { return bOverride; }
+
 	/** Optional: the map's ground height (world Z in cm) at a world X, Y, for the wind's height profile. */
 	void SetGroundHeightFunction(TFunction<float(float X, float Y)> InGroundHeight) { GroundHeight = MoveTemp(InGroundHeight); }
 
@@ -175,15 +185,19 @@ protected:
 
 private:
 	void UpdateDerived();
+	void ApplyWeather(const FHoldoverWeather& NewWeather, float BlendSeconds);
 	float HeightFactor(const FVector& WorldPos) const;
 	/** Gust noise in about -1..1 at a point and time, travelling downwind. */
 	float GustNoise(const FVector& WorldPos) const;
 
 	FHoldoverWeather Current;
-	FHoldoverWeather BlendFrom;
 	FHoldoverWeather Target;
 	float BlendTime = 0.f;
 	float BlendDuration = 0.f;
+
+	/** Test override on: weather-system requests wait in Requested. */
+	bool bOverride = false;
+	FHoldoverWeather Requested;
 
 	FHoldoverSite Site;
 	TFunction<float(float, float)> GroundHeight;
