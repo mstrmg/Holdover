@@ -25,9 +25,13 @@ The keys are built in code (`Player/HoldoverInputSet.cpp`). A rebinding menu com
 | 3 | 1911-style pistol |
 | 4 | FAL-style battle rifle |
 | 5 | AR-15-style carbine |
-| Backspace | Reset: refill pouches, fresh mag in each gun, clear targets and brass |
+| Backspace | Reset: refill pouches, fresh mag in each gun, fresh paper, fallen steel stood back up, score and shot count cleared, brass picked up |
 
 Each gun starts with 4 full magazines in the pouch plus one in the gun.
+
+## Scoring monitor
+
+There is no score on screen. A scoring monitor stands on the bench to your right: glance down at it. It shows the last paper target you hit with every hole numbered (the newest in red), the ring and X of each shot, group size in cm and MOA, where the group sits, total shots, hits and misses, the split between shots, which steel is standing or down, and a list of the last shots.
 
 ## Common sequences
 
@@ -41,7 +45,7 @@ Each gun starts with 4 full magazines in the pouch plus one in the gun.
 
 - `holdover.DebugGun 1`: the gun's state on screen (chamber, mag count, slide).
 - `holdover.DebugBullets 1`: draws each bullet's path.
-- `holdover.DebugShots 1`: score and distance for each hit.
+- `holdover.DebugShots 1`: score and distance for each paper hit, and the momentum each steel hit gave the plate.
 - `holdover.FlashVariant 0/1/2`: force the muzzle flash kind (faint, normal, with a fireball); `-1` is the normal random mix.
 - `holdover.FlashFreeze 1`: hold the muzzle flash on screen to look at it.
 - `holdover.Gun 0-4`: switch guns (same as keys 1 to 5).
