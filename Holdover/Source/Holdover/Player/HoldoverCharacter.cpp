@@ -27,6 +27,8 @@
 #include "Player/HoldoverBodyRig.h"
 #include "Player/HoldoverCameraComponent.h"
 #include "Player/HoldoverInputSet.h"
+#include "Player/HoldoverPlayerController.h"
+#include "Settings/HoldoverUserSettings.h"
 #include "Weapons/HoldoverGun.h"
 #include "Weapons/HoldoverGunData.h"
 #include "Weapons/HoldoverLoosePiece.h"
@@ -164,7 +166,73 @@ void AHoldoverCharacter::BeginPlay()
 
 	Animator->OnEvent.AddUObject(this, &AHoldoverCharacter::OnAnimEvent);
 
+	if (UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get())
+	{
+		Settings->OnChanged.AddUObject(this, &AHoldoverCharacter::ApplyUserSettings);
+	}
+	ApplyUserSettings();
+
 	SpawnGun(0);
+}
+
+void AHoldoverCharacter::ApplyUserSettings()
+{
+	const UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get();
+	if (!Settings)
+	{
+		return;
+	}
+	FieldOfView = Settings->FieldOfView;
+	Camera->SetFieldOfView(FieldOfView);
+	Camera->FirstPersonFieldOfView = FieldOfView;
+	MouseSensitivity = Settings->MouseSensitivity;
+	AimLookScale = Settings->AimSensitivity;
+	bInvertLookY = Settings->bInvertMouseY;
+	SwayStrength = Settings->SwayStrength;
+	RefreshInputContexts(false);
+}
+
+void AHoldoverCharacter::RefreshInputContexts(bool bForce)
+{
+	const UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get();
+	if (!Inputs || !Settings)
+	{
+		return;
+	}
+	const bool bKeysChanged = Settings->GetBindingsRevision() != AppliedBindingsRevision;
+	if (!bForce && !bKeysChanged && Settings->bAssistedMode == bAppliedAssisted)
+	{
+		return;
+	}
+	if (bKeysChanged)
+	{
+		Inputs->RebuildContexts();
+	}
+	AppliedBindingsRevision = Settings->GetBindingsRevision();
+	bAppliedAssisted = Settings->bAssistedMode;
+	AssistQueue.Reset();
+
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController())
+	{
+		return;
+	}
+	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+	{
+		Sub->ClearAllMappings();
+		Sub->AddMappingContext(Inputs->GetActiveContext(), 0);
+	}
+}
+
+void AHoldoverCharacter::ReleaseHeldInputs()
+{
+	OnTriggerReleased();
+	OnAimReleased();
+	OnRackReleased();
+	OnMagCheckReleased();
+	OnPressCheckReleased();
+	bJog = false;
+	AssistQueue.Reset();
 }
 
 void AHoldoverCharacter::SetupBody()
@@ -531,6 +599,8 @@ void AHoldoverCharacter::OnAnimEvent(FName EventName)
 void AHoldoverCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	RunAssistQueue();
 
 	// Keep the eyes on this frame's look direction before anything is placed relative to them.
 	if (Controller)
@@ -1997,22 +2067,15 @@ void AHoldoverCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	EIC->BindAction(Inputs->SelectAR, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectAR);
 	EIC->BindAction(Inputs->SelectM16, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectM16);
 	EIC->BindAction(Inputs->ResetRange, ETriggerEvent::Started, this, &AHoldoverCharacter::OnResetRange);
+	EIC->BindAction(Inputs->Reload, ETriggerEvent::Started, this, &AHoldoverCharacter::OnAssistedReload);
+	EIC->BindAction(Inputs->Menu, ETriggerEvent::Started, this, &AHoldoverCharacter::OnMenu);
 }
 
 void AHoldoverCharacter::PawnClientRestart()
 {
 	Super::PawnClientRestart();
 
-	APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!PC || !Inputs)
-	{
-		return;
-	}
-	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
-	{
-		Sub->ClearAllMappings();
-		Sub->AddMappingContext(Inputs->ManualContext, 0);
-	}
+	RefreshInputContexts(true);
 }
 
 void AHoldoverCharacter::OnMove(const FInputActionValue& Value)
@@ -2025,9 +2088,11 @@ void AHoldoverCharacter::OnMove(const FInputActionValue& Value)
 
 void AHoldoverCharacter::OnLook(const FInputActionValue& Value)
 {
-	const FVector2D V = Value.Get<FVector2D>() * MouseSensitivity;
+	// Slower while aiming if the player asked for it (settings menu), eased with the sights coming up.
+	const float Scale = MouseSensitivity * FMath::Lerp(1.f, AimLookScale, FMath::Clamp(AimAlpha, 0.f, 1.f));
+	const FVector2D V = Value.Get<FVector2D>() * Scale;
 	AddControllerYawInput(V.X);
-	AddControllerPitchInput(V.Y);
+	AddControllerPitchInput(bInvertLookY ? -V.Y : V.Y);
 }
 
 void AHoldoverCharacter::OnJogStart() { bJog = true; }
@@ -2276,3 +2341,60 @@ void AHoldoverCharacter::OnSelectFAL() { SelectGun(3); }
 void AHoldoverCharacter::OnSelectAR() { SelectGun(4); }
 void AHoldoverCharacter::OnSelectM16() { SelectGun(5); }
 void AHoldoverCharacter::OnResetRange() { ResetLoadout(); }
+
+void AHoldoverCharacter::OnMenu()
+{
+	if (AHoldoverPlayerController* PC = Cast<AHoldoverPlayerController>(GetController()))
+	{
+		PC->OpenMenu();
+	}
+}
+
+// ---------- Assisted mode ----------
+
+void AHoldoverCharacter::OnAssistedReload()
+{
+	if (!Gun || !CanStartAction() || Pouch().Num() == 0)
+	{
+		return; // busy, or nothing to reload with: the key does nothing, like reaching for an empty pouch
+	}
+	const UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get();
+	AssistQueue.Reset();
+	AssistGun = Gun;
+	if (Gun->HasMagazine())
+	{
+		// An empty mag always goes on the ground; one with rounds left is kept or dropped as the player chose.
+		const bool bEmpty = Gun->GetMagazine().Rounds <= 0;
+		const bool bDrop = bEmpty || (Settings && Settings->AssistPartialMag == EHoldoverPartialMag::Drop);
+		AssistQueue.Add(bDrop ? FName(TEXT("Drop")) : FName(TEXT("Stow")));
+	}
+	AssistQueue.Add(TEXT("Insert"));
+	if (!Settings || Settings->bAssistReleaseSlide)
+	{
+		AssistQueue.Add(TEXT("Release")); // only acts if the slide or bolt is locked open by then
+	}
+	RunAssistQueue();
+}
+
+void AHoldoverCharacter::RunAssistQueue()
+{
+	if (AssistQueue.Num() == 0)
+	{
+		return;
+	}
+	if (!Gun || AssistGun.Get() != Gun)
+	{
+		AssistQueue.Reset(); // switched guns or reset: forget the rest
+		return;
+	}
+	if (!CanStartAction())
+	{
+		return; // the previous step is still playing
+	}
+	const FName Step = AssistQueue[0];
+	AssistQueue.RemoveAt(0);
+	if (Step == TEXT("Drop")) OnMagDrop();
+	else if (Step == TEXT("Stow")) OnMagStow();
+	else if (Step == TEXT("Insert")) OnMagInsert();
+	else if (Step == TEXT("Release")) OnSlideStop();
+}

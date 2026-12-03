@@ -1,5 +1,7 @@
 #include "Audio/HoldoverAudio.h"
 
+#include "Settings/HoldoverUserSettings.h"
+
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
@@ -8,6 +10,23 @@
 
 namespace HoldoverAudio
 {
+	float GroupVolume(EHoldoverSoundGroup Group)
+	{
+		const UHoldoverUserSettings* S = UHoldoverUserSettings::Get();
+		if (!S)
+		{
+			return 1.f;
+		}
+		switch (Group)
+		{
+		case EHoldoverSoundGroup::Gunshots: return S->GunshotVolume;
+		case EHoldoverSoundGroup::Handling: return S->HandlingVolume;
+		case EHoldoverSoundGroup::Impacts: return S->BrassVolume;
+		case EHoldoverSoundGroup::Ambience: return S->AmbienceVolume;
+		default: return 1.f;
+		}
+	}
+
 	USoundBase* PickVariant(const TArray<TObjectPtr<USoundBase>>& Sounds, int32& InOutLast)
 	{
 		const int32 Num = Sounds.Num();
@@ -49,8 +68,9 @@ namespace HoldoverAudio
 		return Out;
 	}
 
-	void PlayAtEars(const UObject* WorldContext, USoundBase* Sound, float Volume, float PitchSpread, USoundConcurrency* Concurrency)
+	void PlayAtEars(const UObject* WorldContext, USoundBase* Sound, float Volume, float PitchSpread, USoundConcurrency* Concurrency, EHoldoverSoundGroup Group)
 	{
+		Volume *= GroupVolume(Group);
 		if (!Sound || !WorldContext || Volume <= 0.f)
 		{
 			return;
@@ -59,8 +79,9 @@ namespace HoldoverAudio
 		UGameplayStatics::PlaySound2D(WorldContext, Sound, Volume, Pitch, 0.f, Concurrency);
 	}
 
-	void PlayAt(const UObject* WorldContext, USoundBase* Sound, const FVector& Location, float Volume, float Pitch)
+	void PlayAt(const UObject* WorldContext, USoundBase* Sound, const FVector& Location, float Volume, float Pitch, EHoldoverSoundGroup Group)
 	{
+		Volume *= GroupVolume(Group);
 		if (!Sound || !WorldContext || Volume <= 0.f)
 		{
 			return;
