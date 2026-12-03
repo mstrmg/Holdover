@@ -1,0 +1,67 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "HoldoverScoreMonitor.generated.h"
+
+class USceneComponent;
+class UWidgetComponent;
+class SHoldoverScoreScreen;
+
+/**
+ * The range's electronic scoring monitor: a screen on a stand on the shooting bench, like the target-sensor
+ * systems real ranges use. It shows the last paper target hit with every hole numbered, the ring and X of each
+ * shot, group size and centre, the shot count with hits and misses, splits, and which steel is still standing.
+ * Nothing is drawn over the player's view: you glance down at it. The actor's +X faces the shooter.
+ */
+UCLASS()
+class HOLDOVER_API AHoldoverScoreMonitor : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AHoldoverScoreMonitor();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Screen brightness (1 = a normal indoor monitor; raise it if it looks dim in sunlight). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor", meta = (ClampMin = "0.1", ClampMax = "20"))
+	float ScreenBrightness = 1.f;
+
+	/** Width of the visible screen, cm (about a 14 inch panel). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor")
+	float ScreenWidthCm = 30.f;
+
+	/** How far the screen leans back, degrees, so it reads well when you look down at it. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor")
+	float ScreenTilt = 14.f;
+
+	/** Height of the screen's centre above the bench top, cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor")
+	float ScreenHeight = 21.f;
+
+	/** Lane name shown on the screen. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor")
+	FString LaneName = TEXT("LANE 1");
+
+	/** Screen resolution in pixels. */
+	static constexpr int32 PixelsX = 1200;
+	static constexpr int32 PixelsY = 750;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+private:
+	void Build();
+	void Redraw();
+
+	UPROPERTY(VisibleAnywhere, Category = "Monitor")
+	TObjectPtr<USceneComponent> Root;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidgetComponent> Screen;
+
+	TSharedPtr<SHoldoverScoreScreen> ScreenWidget;
+	FDelegateHandle ChangedHandle;
+};

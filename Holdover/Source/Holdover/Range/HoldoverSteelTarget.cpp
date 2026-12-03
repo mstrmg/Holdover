@@ -113,7 +113,12 @@ void AHoldoverSteelTarget::Build()
 	switch (Kind)
 	{
 	case EHoldoverSteelKind::HangingPlates: BuildHanging(); break;
-	case EHoldoverSteelKind::Popper:        BuildPopper(); break;
+	case EHoldoverSteelKind::Popper:
+		for (int32 i = 0; i < FMath::Max(1, PopperCount); ++i)
+		{
+			BuildPopper(((FMath::Max(1, PopperCount) - 1) * 0.5f - i) * PopperSpacing); // first on the shooter's left
+		}
+		break;
 	case EHoldoverSteelKind::PlateRack:     BuildRack(); break;
 	}
 
@@ -167,9 +172,9 @@ void AHoldoverSteelTarget::BuildHanging()
 		const FVector D = B - A;
 		Part(Root, Cube, (A + B) * 0.5f, FRotationMatrix::MakeFromZ(D.GetSafeNormal()).Rotator(), FVector(4.f, 9.f, D.Size()), HoldoverShapes::Wood * 0.85f, true, false);
 		// U bracket holding the pipe.
-		Part(Root, Cube, FVector(0.f, Y, BarHeight + 1.f), FRotator::ZeroRotator, FVector(6.f, 10.5f, 1.f), BareSteel, false, true);
+		Part(Root, Cube, FVector(0.f, Y, BarHeight - 2.2f), FRotator::ZeroRotator, FVector(6.f, 10.5f, 1.f), BareSteel, false, true);
 	}
-	Part(Root, Cyl, FVector(0.f, 0.f, BarHeight + 3.2f), AlongY, FVector(3.4f, 3.4f, HalfBar * 2.f + 16.f), RustySteel, true, true);
+	Part(Root, Cyl, FVector(0.f, 0.f, BarHeight), AlongY, FVector(3.4f, 3.4f, HalfBar * 2.f + 16.f), RustySteel, true, true);
 
 	for (int32 i = 0; i < N; ++i)
 	{
@@ -210,10 +215,10 @@ void AHoldoverSteelTarget::BuildHanging()
 		{
 			const float CY = S * Spread;
 			// Shackle around the pipe and the hook through the plate's hole.
-			Part(P.TwistPivot, Cube, FVector(0.f, CY, 1.5f), FRotator::ZeroRotator, FVector(4.6f, 0.7f, 6.f), BareSteel, false, true);
+			Part(P.TwistPivot, Cube, FVector(0.f, CY, -0.5f), FRotator::ZeroRotator, FVector(4.6f, 0.7f, 5.f), BareSteel, false, true);
 			const float HookZ = bRound ? TopZ - (W * 0.5f - FMath::Sqrt(FMath::Max(0.f, FMath::Square(W * 0.5f) - CY * CY))) - 1.5f : TopZ - 1.5f;
 			Part(P.TwistPivot, Cube, FVector(0.f, CY, HookZ + 1.6f), FRotator::ZeroRotator, FVector(2.2f, 0.6f, 4.f), BareSteel, false, true);
-			const float From = -2.f, To = HookZ + 3.6f;
+			const float From = -3.5f, To = HookZ + 3.6f;
 			const float Link = 3.0f;
 			const int32 Links = FMath::Max(2, FMath::CeilToInt((From - To) / (Link * 0.78f)));
 			for (int32 k = 0; k < Links; ++k)
@@ -259,7 +264,7 @@ void AHoldoverSteelTarget::CalibrateHinged(FPiece& P, float CalibrationNs, const
 	P.bHinged = true;
 }
 
-void AHoldoverSteelTarget::BuildPopper()
+void AHoldoverSteelTarget::BuildPopper(float Y)
 {
 	UStaticMesh* Cube = HoldoverShapes::Cube();
 	UStaticMesh* Cyl = HoldoverShapes::Cylinder();
@@ -267,16 +272,22 @@ void AHoldoverSteelTarget::BuildPopper()
 	const FRotator AlongY(0.f, 0.f, 90.f);
 	const float HingeZ = 7.f;
 
+	USceneComponent* Base = NewObject<USceneComponent>(this);
+	Base->SetupAttachment(Root);
+	Base->SetRelativeLocation(FVector(0.f, Y, 0.f));
+	Base->RegisterComponent();
+	AddInstanceComponent(Base);
+
 	// Base: a steel plate on the ground reaching back to catch the popper, two hinge knuckles, and the front stop.
-	Part(Root, Cube, FVector(-38.f, 0.f, 0.6f), FRotator::ZeroRotator, FVector(100.f, 36.f, 1.2f), BareSteel, true, true);
-	Part(Root, Cube, FVector(0.f, 0.f, HingeZ * 0.5f), FRotator::ZeroRotator, FVector(6.f, 30.f, HingeZ), BareSteel, true, true);
-	Part(Root, Cyl, FVector(0.f, 0.f, HingeZ), AlongY, FVector(3.2f, 3.2f, 28.f), RustySteel, true, true);
-	Part(Root, Cube, FVector(3.5f, 0.f, HingeZ + 6.f), FRotator::ZeroRotator, FVector(2.5f, 24.f, 9.f), BareSteel, true, true);
+	Part(Base, Cube, FVector(-38.f, 0.f, 0.6f), FRotator::ZeroRotator, FVector(100.f, 36.f, 1.2f), BareSteel, true, true);
+	Part(Base, Cube, FVector(0.f, 0.f, HingeZ * 0.5f), FRotator::ZeroRotator, FVector(6.f, 30.f, HingeZ), BareSteel, true, true);
+	Part(Base, Cyl, FVector(0.f, 0.f, HingeZ), AlongY, FVector(3.2f, 3.2f, 28.f), RustySteel, true, true);
+	Part(Base, Cube, FVector(3.5f, 0.f, HingeZ + 6.f), FRotator::ZeroRotator, FVector(2.5f, 24.f, 9.f), BareSteel, true, true);
 	// Rear catch: a rubber-topped bar the popper lands on.
-	Part(Root, Cube, FVector(-62.f, 0.f, 4.5f), FRotator::ZeroRotator, FVector(5.f, 34.f, 6.f), FLinearColor(0.02f, 0.02f, 0.02f), true, false);
+	Part(Base, Cube, FVector(-62.f, 0.f, 4.5f), FRotator::ZeroRotator, FVector(5.f, 34.f, 6.f), FLinearColor(0.02f, 0.02f, 0.02f), true, false);
 
 	FPiece& P = Pieces.AddDefaulted_GetRef();
-	P.PivotPos = FVector(0.f, 0.f, HingeZ);
+	P.PivotPos = FVector(0.f, Y, HingeZ);
 	P.Axis = -FVector::YAxisVector; // positive angle: the top goes downrange
 	P.Pivot = NewObject<USceneComponent>(this);
 	P.Pivot->SetMobility(EComponentMobility::Movable);
@@ -376,7 +387,7 @@ void AHoldoverSteelTarget::BuildRack()
 		const FVector D = B - A;
 		Part(Root, Cube, (A + B) * 0.5f, FRotationMatrix::MakeFromZ(D.GetSafeNormal()).Rotator(), FVector(3.5f, 3.5f, D.Size()), BareSteel, true, true);
 		// Rear catch arms.
-		Part(Root, Cube, FVector(-13.f, Y, HingeZ - 4.f), FRotator::ZeroRotator, FVector(26.f, 4.f, 4.f), BareSteel, true, true);
+		Part(Root, Cube, FVector(-13.f, Y, HingeZ - 1.f), FRotator::ZeroRotator, FVector(26.f, 4.f, 4.f), BareSteel, true, true);
 	}
 	Part(Root, Cube, FVector(0.f, 0.f, HingeZ - 2.5f), FRotator::ZeroRotator, FVector(5.f, Half * 2.f + 5.f, 5.f), BareSteel, true, true);
 	Part(Root, Cube, FVector(4.5f, 0.f, HingeZ + 4.f), FRotator::ZeroRotator, FVector(2.f, Half * 2.f, 3.f), BareSteel, true, true);

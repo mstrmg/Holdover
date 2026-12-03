@@ -25,6 +25,18 @@ struct FHoldoverPaperHit
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Target")
 	float Time = 0.f;
+
+	/** Inside the X ring (the inner ten), the tie-breaker. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Target")
+	bool bX = false;
+
+	/** Hole diameter, cm (the bullet's calibre). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Target")
+	float DiameterCm = 0.9f;
+
+	/** Which shot made it (from the scoring), 0 if unknown. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Target")
+	int32 Shot = 0;
 };
 
 DECLARE_MULTICAST_DELEGATE_TwoParams(FHoldoverPaperHitSignal, AHoldoverPaperTarget*, const FHoldoverPaperHit&);
@@ -52,6 +64,18 @@ public:
 	/** Ring radii in cm, from the 10 ring outwards. Line-breakers score the higher ring. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Target")
 	TArray<float> RingRadii = { 2.5f, 5.f, 7.5f, 10.f, 12.5f, 15.f, 17.5f, 20.f };
+
+	/** Radius of the X ring (inner ten) in cm. A hole touching it counts as an X. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Target")
+	float XRadius = 1.25f;
+
+	/** Name on the scoring monitor, e.g. "Paper 25 m". Set by the range. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Target")
+	FString Label;
+
+	/** Distance from the firing line in metres. Set by the range. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Target")
+	float DistanceM = 0.f;
 
 	/** Rings inside this radius are printed on black. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Target")

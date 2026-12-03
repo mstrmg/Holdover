@@ -111,6 +111,14 @@ public:
 
 	// ---------------- Popper ----------------
 
+	/** Poppers standing side by side in this group. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Steel|Popper")
+	int32 PopperCount = 1;
+
+	/** Centre-to-centre spacing between poppers, cm. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Steel|Popper")
+	float PopperSpacing = 100.f;
+
 	/** Height of the popper from the hinge to the top of the head, cm (an IPSC popper is 85 cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Steel|Popper")
 	float PopperHeight = 85.f;
@@ -215,7 +223,7 @@ private:
 
 	void Build();
 	void BuildHanging();
-	void BuildPopper();
+	void BuildPopper(float Y);
 	void BuildRack();
 
 	/** Adds a painted or bare steel part to a piece (or the stand when Parent is the root). */

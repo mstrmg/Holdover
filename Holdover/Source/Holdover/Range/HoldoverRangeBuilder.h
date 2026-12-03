@@ -2,10 +2,45 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Range/HoldoverSteelTarget.h"
 #include "HoldoverRangeBuilder.generated.h"
 
 class AHoldoverPaperTarget;
+class AHoldoverScoreMonitor;
 class USceneComponent;
+
+/** Where one steel target stands on a range and what it is. */
+USTRUCT(BlueprintType)
+struct FHoldoverSteelPlacement
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Steel")
+	EHoldoverSteelKind Kind = EHoldoverSteelKind::HangingPlates;
+
+	/** Downrange from the firing line, metres. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Steel")
+	float DistanceM = 25.f;
+
+	/** Sideways from the shooter, metres (positive = to the shooter's right). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Steel")
+	float SideM = 0.f;
+
+	/** Hanging plates: plate sizes in cm (round: diameter). Poppers: number of poppers. Rack: number of plates. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Steel")
+	TArray<float> Sizes;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Steel")
+	int32 Count = 1;
+
+	/** Chain bar height for hanging plates, cm (0 = default). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Steel")
+	float BarHeight = 0.f;
+
+	/** Monitor name, e.g. "Poppers". The distance is added. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Steel")
+	FString Name;
+};
 
 /**
  * Builds the gray-box test range at runtime from engine shapes: ground, lane, side walls,
@@ -23,8 +58,16 @@ public:
 	/** Where the player starts: behind the firing line, facing downrange. */
 	FTransform GetFiringPosition() const;
 
-	/** Fresh paper on every target. */
+	/** Fresh paper on every target, steel stood back up, score cleared. */
 	void ResetTargets();
+
+	/** Steel on this range. Empty uses the default layout for the range (DefaultSteelLayout). */
+	UPROPERTY(EditAnywhere, Category = "Range")
+	TArray<FHoldoverSteelPlacement> SteelLayout;
+
+	/** Put the scoring monitor on the shooting bench. */
+	UPROPERTY(EditAnywhere, Category = "Range")
+	bool bScoreMonitor = true;
 
 	/** Target distances in metres. */
 	UPROPERTY(EditAnywhere, Category = "Range")
@@ -67,6 +110,12 @@ protected:
 	/** Height of the ground (cm, actor space) under a target at X, Y (cm). The gray range is flat. */
 	virtual float TargetGroundZ(float X, float Y) const { return 0.f; }
 
+	/** Steel this range places when Steel Layout is empty (positions picked to keep every line of sight clear). */
+	virtual void DefaultSteelLayout(TArray<FHoldoverSteelPlacement>& Out) const;
+
+	/** Where the scoring monitor stands (actor space, cm), facing the shooter. */
+	virtual FTransform MonitorTransform() const;
+
 	/** True when the level already has its own directional light. */
 	bool LevelHasSun() const;
 
@@ -79,7 +128,15 @@ protected:
 
 private:
 	void SpawnTargets();
+	void SpawnSteel();
+	void SpawnMonitor();
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AHoldoverPaperTarget>> Targets;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<AHoldoverSteelTarget>> Steel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AHoldoverScoreMonitor> Monitor;
 };

@@ -129,6 +129,29 @@ float AHoldoverWoodsRange::TargetY(int32 Index) const
 	return (Index - (TargetDistances.Num() - 1) * 0.5f) * TargetSpacing / 100.f;
 }
 
+void AHoldoverWoodsRange::DefaultSteelLayout(TArray<FHoldoverSteelPlacement>& Out) const
+{
+	// Paper stands at 5-150 m from 6.4 m left (near) to 6.4 m right (far). Every piece of steel below was placed so
+	// that no line from the bench to a paper target or to other steel passes through it, and the 5-15 m paper
+	// doesn't hide it: a plate rack right at 10 m, three poppers right at 15 m, three hanging plates left at 25 m
+	// (in the gap between the 10 m and 15 m paper's shadows), a 12 inch plate at 100 m and an 18 inch gong at 150 m.
+	auto Add = [&Out](EHoldoverSteelKind Kind, float D, float Side, int32 Count, TArray<float> Sizes, const TCHAR* Name)
+	{
+		FHoldoverSteelPlacement& P = Out.AddDefaulted_GetRef();
+		P.Kind = Kind;
+		P.DistanceM = D;
+		P.SideM = Side;
+		P.Count = Count;
+		P.Sizes = MoveTemp(Sizes);
+		P.Name = Name;
+	};
+	Add(EHoldoverSteelKind::PlateRack, 10.f, 5.35f, 6, {}, TEXT("Plate rack"));
+	Add(EHoldoverSteelKind::Popper, 15.f, 3.4f, 3, {}, TEXT("Poppers"));
+	Add(EHoldoverSteelKind::HangingPlates, 25.f, -5.f, 3, { 20.3f, 25.4f, 30.5f }, TEXT("Plates"));
+	Add(EHoldoverSteelKind::HangingPlates, 100.f, -3.f, 1, { 30.5f }, TEXT("Plate"));
+	Add(EHoldoverSteelKind::HangingPlates, 150.f, 3.f, 1, { 45.7f }, TEXT("Gong"));
+}
+
 float AHoldoverWoodsRange::WalkwayY(float X) const
 {
 	return -8.f + 1.3f * Wobble(X * 2.6f, 0.8f) + 0.8f * FMath::SmoothStep(120.f, 185.f, X);
