@@ -135,19 +135,19 @@ FHoldoverQualityLevels UHoldoverUserSettings::PresetLevels(EHoldoverGraphicsPres
 	switch (Preset)
 	{
 	case EHoldoverGraphicsPreset::Low:
-		// Lumen off (plain sky light), short draw distance, thin forest, rendered at 58% and upscaled.
-		L.ViewDistance = 1; L.AntiAliasing = 1; L.Shadows = 1; L.GlobalIllumination = 1; L.Reflections = 1;
-		L.PostProcess = 1; L.Textures = 1; L.Effects = 1; L.Foliage = 1; L.Shading = 1; L.RenderScale = 58.f;
+		// Every level at its lowest: no Lumen (flat sky light), short draw distance, thin forest, 67% render scale.
+		L.ViewDistance = 0; L.AntiAliasing = 0; L.Shadows = 0; L.GlobalIllumination = 0; L.Reflections = 0;
+		L.PostProcess = 0; L.Textures = 0; L.Effects = 0; L.Foliage = 0; L.Shading = 0; L.RenderScale = 67.f;
 		break;
 	case EHoldoverGraphicsPreset::Medium:
-		// Lumen on at its 60 fps setting, medium shadows and forest, rendered at 77% and upscaled.
-		L.ViewDistance = 2; L.AntiAliasing = 2; L.Shadows = 2; L.GlobalIllumination = 2; L.Reflections = 2;
-		L.PostProcess = 2; L.Textures = 2; L.Effects = 2; L.Foliage = 2; L.Shading = 2; L.RenderScale = 77.f;
+		// Medium levels, but Lumen kept at High (without it the forest goes flat) and High textures; 83% render scale.
+		L.ViewDistance = 1; L.AntiAliasing = 1; L.Shadows = 1; L.GlobalIllumination = 2; L.Reflections = 1;
+		L.PostProcess = 1; L.Textures = 2; L.Effects = 1; L.Foliage = 1; L.Shading = 1; L.RenderScale = 83.f;
 		break;
 	case EHoldoverGraphicsPreset::High:
-		// Full 1080p, full forest and textures; light, shadows and reflections one step down from Ultra.
-		L.ViewDistance = 3; L.AntiAliasing = 3; L.Shadows = 2; L.GlobalIllumination = 2; L.Reflections = 2;
-		L.PostProcess = 3; L.Textures = 3; L.Effects = 2; L.Foliage = 3; L.Shading = 3; L.RenderScale = 100.f;
+		// High levels with full textures, native 1080p.
+		L.ViewDistance = 2; L.AntiAliasing = 2; L.Shadows = 2; L.GlobalIllumination = 2; L.Reflections = 2;
+		L.PostProcess = 2; L.Textures = 3; L.Effects = 2; L.Foliage = 2; L.Shading = 2; L.RenderScale = 100.f;
 		break;
 	case EHoldoverGraphicsPreset::Ultra:
 	case EHoldoverGraphicsPreset::Custom:
@@ -217,7 +217,7 @@ EHoldoverGraphicsPreset UHoldoverUserSettings::MatchPreset() const
 float UHoldoverUserSettings::GetRenderScale() const
 {
 	float Normalized = 1.f, Value = 100.f, MinValue = 0.f, MaxValue = 100.f;
-	GetResolutionScaleInformationEx(Normalized, Value, MinValue, MaxValue);
+	const_cast<UHoldoverUserSettings*>(this)->GetResolutionScaleInformationEx(Normalized, Value, MinValue, MaxValue);
 	return Value;
 }
 
