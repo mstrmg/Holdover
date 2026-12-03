@@ -171,8 +171,8 @@ void UHoldoverImpactSubsystem::EnsureReady()
 		ISM->bReceivesDecals = false;
 		ISM->SetCanEverAffectNavigation(false);
 		ISM->SetMaterial(0, Mat);
-		ISM->NumCustomDataFloats = Floats;
 		ISM->RegisterComponent();
+		ISM->SetNumCustomDataFloats(Floats);
 		TArray<FTransform> Hidden;
 		Hidden.Init(FTransform(FQuat::Identity, FVector(0.f, 0.f, -100000.f), FVector::ZeroVector), Count);
 		ISM->AddInstances(Hidden, false, true);
