@@ -323,7 +323,17 @@ void AHoldoverCharacter::BuildPlayTest(int32 Slot)
 	Add(TEXT("aim"), [Aim]() { Aim(true); }, 1.3f);
 	for (int32 i = 0; i < 3; ++i)
 	{
-		Add(FString::Printf(TEXT("shot %d"), i + 1), [this, Shoot]() { Shoot(); OnTriggerPressed(); }, 0.05f, false, i == 0);
+		Add(FString::Printf(TEXT("shot %d"), i + 1), [this, Shoot, i]()
+		{
+			Shoot();
+			OnTriggerPressed();
+			if (i == 0)
+			{
+				// The flash lasts 16-50 ms, gone by the step's own picture: catch the very next frame as well.
+				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/playtest") /
+					FString::Printf(TEXT("%s_%02d_shot_1_flash_frame.png"), *PlayTest->Gun, PlayTest->Step), false, false);
+			}
+		}, 0.05f, false, i == 0);
 		Add(FString::Printf(TEXT("shot %d: trigger reset"), i + 1), [this]() { OnTriggerReleased(); }, 0.5f, true, i == 0);
 	}
 	if (D->bHasFullAuto)
