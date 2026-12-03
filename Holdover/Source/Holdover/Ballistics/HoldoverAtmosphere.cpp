@@ -49,13 +49,36 @@ bool UHoldoverAtmosphereSubsystem::DoesSupportWorldType(const EWorldType::Type W
 void UHoldoverAtmosphereSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
-	Target = BlendFrom = Current;
+	Target = Requested = Current;
 	UpdateDerived();
 }
 
 void UHoldoverAtmosphereSubsystem::SetWeather(const FHoldoverWeather& NewWeather, float BlendSeconds)
 {
-	BlendFrom = Current;
+	Requested = NewWeather;
+	if (!bOverride)
+	{
+		ApplyWeather(NewWeather, BlendSeconds);
+	}
+}
+
+void UHoldoverAtmosphereSubsystem::SetWeatherOverride(const FHoldoverWeather& NewWeather, float BlendSeconds)
+{
+	bOverride = true;
+	ApplyWeather(NewWeather, BlendSeconds);
+}
+
+void UHoldoverAtmosphereSubsystem::ClearWeatherOverride(float BlendSeconds)
+{
+	if (bOverride)
+	{
+		bOverride = false;
+		ApplyWeather(Requested, BlendSeconds);
+	}
+}
+
+void UHoldoverAtmosphereSubsystem::ApplyWeather(const FHoldoverWeather& NewWeather, float BlendSeconds)
+{
 	Target = NewWeather;
 	BlendDuration = FMath::Max(0.f, BlendSeconds);
 	BlendTime = 0.f;
@@ -68,7 +91,7 @@ void UHoldoverAtmosphereSubsystem::SetWeather(const FHoldoverWeather& NewWeather
 
 void UHoldoverAtmosphereSubsystem::SetWind(float SpeedMps, float FromDeg, float Gustiness, float BlendSeconds)
 {
-	FHoldoverWeather W = Target;
+	FHoldoverWeather W = Requested;
 	W.WindSpeed = FMath::Max(0.f, SpeedMps);
 	W.WindFromDeg = FromDeg;
 	W.Gustiness = FMath::Clamp(Gustiness, 0.f, 1.f);
@@ -77,7 +100,7 @@ void UHoldoverAtmosphereSubsystem::SetWind(float SpeedMps, float FromDeg, float 
 
 void UHoldoverAtmosphereSubsystem::SetAir(float TemperatureC, float HumidityPct, float SeaLevelPressureHPa, float BlendSeconds)
 {
-	FHoldoverWeather W = Target;
+	FHoldoverWeather W = Requested;
 	W.TemperatureC = TemperatureC;
 	W.HumidityPct = FMath::Clamp(HumidityPct, 0.f, 100.f);
 	W.SeaLevelPressureHPa = SeaLevelPressureHPa;
@@ -100,15 +123,18 @@ void UHoldoverAtmosphereSubsystem::Tick(float DeltaTime)
 
 	if (BlendDuration > 0.f && BlendTime < BlendDuration)
 	{
+		// Ease towards the target a little each frame (most of the way by the end of the blend, then snap).
+		// Done step by step rather than as one fixed curve, so a weather system that calls
+		// SetWeather every frame with a fresh target still moves smoothly instead of restarting each time.
 		BlendTime = FMath::Min(BlendTime + DeltaTime, BlendDuration);
-		const float T = FMath::SmoothStep(0.f, 1.f, BlendTime / BlendDuration);
-		Current.TemperatureC = LerpF(BlendFrom.TemperatureC, Target.TemperatureC, T);
-		Current.HumidityPct = LerpF(BlendFrom.HumidityPct, Target.HumidityPct, T);
-		Current.SeaLevelPressureHPa = LerpF(BlendFrom.SeaLevelPressureHPa, Target.SeaLevelPressureHPa, T);
-		Current.WindSpeed = LerpF(BlendFrom.WindSpeed, Target.WindSpeed, T);
-		Current.WindFromDeg = LerpAngle(BlendFrom.WindFromDeg, Target.WindFromDeg, T);
-		Current.Gustiness = LerpF(BlendFrom.Gustiness, Target.Gustiness, T);
-		Current.DirectionWanderDeg = LerpF(BlendFrom.DirectionWanderDeg, Target.DirectionWanderDeg, T);
+		const float T = (BlendTime >= BlendDuration) ? 1.f : 1.f - FMath::Exp(-4.f * DeltaTime / BlendDuration);
+		Current.TemperatureC = LerpF(Current.TemperatureC, Target.TemperatureC, T);
+		Current.HumidityPct = LerpF(Current.HumidityPct, Target.HumidityPct, T);
+		Current.SeaLevelPressureHPa = LerpF(Current.SeaLevelPressureHPa, Target.SeaLevelPressureHPa, T);
+		Current.WindSpeed = LerpF(Current.WindSpeed, Target.WindSpeed, T);
+		Current.WindFromDeg = LerpAngle(Current.WindFromDeg, Target.WindFromDeg, T);
+		Current.Gustiness = LerpF(Current.Gustiness, Target.Gustiness, T);
+		Current.DirectionWanderDeg = LerpF(Current.DirectionWanderDeg, Target.DirectionWanderDeg, T);
 		UpdateDerived();
 	}
 

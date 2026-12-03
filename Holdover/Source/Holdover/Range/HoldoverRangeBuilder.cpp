@@ -53,8 +53,12 @@ void AHoldoverRangeBuilder::ConfigureAtmosphere()
 	Site.GroundZ = GetActorLocation().Z;
 	Site.CanopyShelter = CanopyShelter;
 	Site.CanopyHeightM = CanopyHeightM;
+	// Heading and latitude belong to the weather system (it knows where the sun is); only force them here when asked.
 	// World +X heading: the range's downrange heading, minus however the range actor is turned in the world.
-	Site.WorldXHeadingDeg = DownrangeHeadingDeg - GetActorRotation().Yaw;
+	if (bSetCompassHeading)
+	{
+		Site.WorldXHeadingDeg = DownrangeHeadingDeg - GetActorRotation().Yaw;
+	}
 	Atmos->SetSite(Site);
 
 	// Wind near the ground follows the terrain: give the air the range's ground height (world cm).

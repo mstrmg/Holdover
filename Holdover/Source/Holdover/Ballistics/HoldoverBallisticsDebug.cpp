@@ -97,7 +97,7 @@ namespace
 
 	FAutoConsoleCommandWithWorldAndArgs CmdWind(
 		TEXT("holdover.Wind"),
-		TEXT("holdover.Wind <m/s> [from deg, 0 = north] [gustiness 0-1]: set the wind."),
+		TEXT("holdover.Wind <m/s> [from deg, 0 = north] [gustiness 0-1]: hold a test wind (the weather system stops changing it). holdover.Wind off: give the weather back."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			UHoldoverAtmosphereSubsystem* Atmos = World ? World->GetSubsystem<UHoldoverAtmosphereSubsystem>() : nullptr;
@@ -105,16 +105,21 @@ namespace
 			{
 				return;
 			}
-			const FHoldoverWeather W = Atmos->GetWeather();
-			const float Speed = FCString::Atof(*Args[0]);
-			const float From = Args.Num() > 1 ? FCString::Atof(*Args[1]) : W.WindFromDeg;
-			const float Gust = Args.Num() > 2 ? FCString::Atof(*Args[2]) : W.Gustiness;
-			Atmos->SetWind(Speed, From, Gust, 3.f);
+			if (Args[0].Equals(TEXT("off"), ESearchCase::IgnoreCase))
+			{
+				Atmos->ClearWeatherOverride(3.f);
+				return;
+			}
+			FHoldoverWeather W = Atmos->GetWeather();
+			W.WindSpeed = FMath::Max(0.f, FCString::Atof(*Args[0]));
+			if (Args.Num() > 1) { W.WindFromDeg = FCString::Atof(*Args[1]); }
+			if (Args.Num() > 2) { W.Gustiness = FMath::Clamp(FCString::Atof(*Args[2]), 0.f, 1.f); }
+			Atmos->SetWeatherOverride(W, 3.f);
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs CmdAir(
 		TEXT("holdover.Air"),
-		TEXT("holdover.Air <temp C> [humidity %] [sea-level hPa]: set the air."),
+		TEXT("holdover.Air <temp C> [humidity %] [sea-level hPa]: hold a test air (the weather system stops changing it). holdover.Air off: give the weather back."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			UHoldoverAtmosphereSubsystem* Atmos = World ? World->GetSubsystem<UHoldoverAtmosphereSubsystem>() : nullptr;
@@ -122,10 +127,16 @@ namespace
 			{
 				return;
 			}
-			const FHoldoverWeather W = Atmos->GetWeather();
-			Atmos->SetAir(FCString::Atof(*Args[0]),
-				Args.Num() > 1 ? FCString::Atof(*Args[1]) : W.HumidityPct,
-				Args.Num() > 2 ? FCString::Atof(*Args[2]) : W.SeaLevelPressureHPa, 0.f);
+			if (Args[0].Equals(TEXT("off"), ESearchCase::IgnoreCase))
+			{
+				Atmos->ClearWeatherOverride(0.f);
+				return;
+			}
+			FHoldoverWeather W = Atmos->GetWeather();
+			W.TemperatureC = FCString::Atof(*Args[0]);
+			if (Args.Num() > 1) { W.HumidityPct = FMath::Clamp(FCString::Atof(*Args[1]), 0.f, 100.f); }
+			if (Args.Num() > 2) { W.SeaLevelPressureHPa = FCString::Atof(*Args[2]); }
+			Atmos->SetWeatherOverride(W, 0.f);
 		}));
 }
 
