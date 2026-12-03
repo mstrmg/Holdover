@@ -143,6 +143,13 @@ public:
 	FHoldoverGunSignal OnMalfunction;
 	FHoldoverGunSignal OnSelectorChanged;
 
+	/** What fitted attachments do to each shot (suppressor velocity gain, point-of-impact shift). Set by the attachment code. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Ballistics")
+	FHoldoverShotModifiers ShotModifiers;
+
+	/** The load of the round being fired. The default load unless something (ammo choice, mixed mags) says otherwise. */
+	virtual const FHoldoverBulletSpec& GetChamberedLoad() const;
+
 protected:
 	virtual void BeginPlay() override;
 
