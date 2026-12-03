@@ -159,7 +159,7 @@ float UHoldoverAtmosphereSubsystem::HeightFactor(const FVector& WorldPos) const
 	{
 		const float Open = FMath::Clamp(H / Site.CanopyHeightM, 0.f, 1.f);
 		const float Shelter = Site.CanopyShelter * (1.f - Open * Open);
-		F *= (1.f - Shelter) + Open * Open * 1.6f; // above the trees the wind is much stronger than in the lane
+		F *= (1.f - Shelter) + Open * Open * 0.6f; // the tree tops catch more wind than the open lane
 	}
 	return FMath::Clamp(F, 0.f, 3.f);
 }

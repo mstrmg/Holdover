@@ -49,7 +49,7 @@ namespace
 	/** Zero angles are solved once per load, barrel, sight height and zero distance. */
 	TMap<FString, float> ZeroCache;
 
-	constexpr float MoaToRad = PI / (180.f * 60.f);
+	constexpr float BallisticsMoaToRad = PI / (180.f * 60.f);
 }
 
 TStatId UHoldoverBallisticsSubsystem::GetStatId() const
@@ -203,7 +203,7 @@ void UHoldoverBallisticsSubsystem::FireBullet(const FHoldoverBulletSpec& Spec, c
 			const float CrossMps = FVector::DotProduct(Atmosphere->GetWindAt(Origin), RightOf(Dir)) / 100.f; // + = blowing to the right (from the left)
 			const double LengthCal = Spec.BulletLengthMm / FMath::Max(Spec.DiameterMm, 1.f);
 			const float JumpMoa = static_cast<float>(HBM::AeroJumpMoaPerMph(B.Stability, LengthCal) * CrossMps * HBM::MphPerMps) * B.SpinSign;
-			B.Velocity = PitchUp(Dir, JumpMoa * MoaToRad) * B.Velocity.Size();
+			B.Velocity = PitchUp(Dir, JumpMoa * BallisticsMoaToRad) * B.Velocity.Size();
 		}
 	}
 }

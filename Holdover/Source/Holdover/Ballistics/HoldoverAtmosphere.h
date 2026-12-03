@@ -26,11 +26,12 @@ struct FHoldoverWeather
 	float SeaLevelPressureHPa = 1016.f;
 
 	/**
-	 * Mean wind speed in m/s at 2 m above the ground in the open (the range lane).
-	 * Calm 0-0.5, light air 1, light breeze 2-3, gentle breeze 4-5, moderate 6-8, fresh 9-11.
+	 * Mean wind speed in m/s at 2 m above open ground (what a weather report would give, scaled to head height).
+	 * The range's tree shelter calms it further in the lane. Calm 0-0.5, light air 1, light breeze 2-3,
+	 * gentle breeze 4-5, moderate 6-8, fresh 9-11.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wind", meta = (ClampMin = "0", ClampMax = "25"))
-	float WindSpeed = 1.8f;
+	float WindSpeed = 3.0f;
 
 	/** Compass direction the wind comes FROM, degrees (0 = from north, 90 = from east). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Wind")
