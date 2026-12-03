@@ -222,6 +222,8 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	virtual bool GetShelterRoof(FBox& OutWorldBox) const override;
+
 protected:
 	virtual void BuildGeometry() override;
 	virtual void SpawnLightingIfMissing() override;

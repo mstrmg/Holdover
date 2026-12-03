@@ -47,6 +47,9 @@ Downloaded copies are kept in `art/textures/<AssetId>/` on Miles's PC (binary fi
 | Muzzle flash atlas (`T_MuzzleFlash`: cores, plumes, end-on bursts, fireballs) and smoke atlas (`T_MuzzleSmoke`) | `tools/fx/gen_fx_textures.py` (Python + numpy, procedural noise) | Written to `art/fx/textures/` on Miles's PC, imported to `/Game/FX` by `tools/unreal/import_fx.py`. 2K. |
 | Gun shots, echo tails and the action cycling inside a shot (handling, brass and drop sounds are recordings now, see below) | `tools/audio/gen_gun_audio.py` (Python + numpy synthesis) | Written to `art/audio/` on Miles's PC, imported to `/Game/Audio` by `tools/unreal/import_fx.py`. |
 | `M_MuzzleFlash`, `M_MuzzleSmoke`, `M_Brass` materials | `tools/unreal/import_fx.py` | Built by script; `M_Brass` is assigned to the `SM_Casing_*` meshes. |
+| Sky and weather textures: cloud noise, rain streaks, roof drips, fallen-leaf atlas, star field with the Milky Way | `tools/fx/gen_env_textures.py` (Python + numpy, procedural) | Written to `art/environment/textures/` on Miles's PC, imported to `/Game/Environment/Textures` by `tools/unreal/make_environment_assets.py`. 2K max. |
+| Wind, gusts, tree rustle, creaking trunks, rain on leaves and on the roof, drips, thunder, highway, light plane, distant shots, insects, small animal in the leaves, bird wings | `tools/audio/make_ambience_audio.py` (Python + numpy synthesis) | Written to `art/audio/ambience/` on Miles's PC, imported to `/Game/Audio/Ambience` by `tools/unreal/make_environment_assets.py`. Any of them can be replaced by a recording listed in `tools/audio/ambience_recordings.json`. |
+| `MPC_HoldoverEnv`, `M_SkyDome`, `M_CloudShadow`, `M_Rain` (+ `MI_RainNear`, `MI_RainFar`, `MI_RoofDrips`), `M_FallingLeaf`, `M_Firefly` | `tools/unreal/make_environment_assets.py` | Built by script. |
 
 ## Freesound recordings (gun handling, brass and drops, downloaded 2026-11-29)
 

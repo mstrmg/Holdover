@@ -26,6 +26,9 @@ public:
 	/** Fresh paper on every target. */
 	void ResetTargets();
 
+	/** World box under a roof at the firing line (rain stops under it, rain drums on it). False when the range has none. */
+	virtual bool GetShelterRoof(FBox& OutWorldBox) const { return false; }
+
 	/** Target distances in metres. */
 	UPROPERTY(EditAnywhere, Category = "Range")
 	TArray<float> TargetDistances = { 5.f, 7.f, 10.f, 15.f, 25.f, 50.f };

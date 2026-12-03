@@ -26,6 +26,9 @@ The keys are built in code (`Player/HoldoverInputSet.cpp`). A rebinding menu com
 | 4 | FAL-style battle rifle |
 | 5 | AR-15-style carbine |
 | Backspace | Reset: refill pouches, fresh mag in each gun, clear targets and brass |
+| F7 | Next time of day (dawn, morning, midday, afternoon, evening, dusk, night) |
+| Shift + F7 | Let the clock run (an hour a minute) or stop it |
+| F8 | Next weather (clear, partly cloudy, overcast, fog, rain, thunderstorm) |
 
 Each gun starts with 4 full magazines in the pouch plus one in the gun.
 

@@ -7,6 +7,9 @@
    turned and a far copy of itself in patches so the repeat is hard to see.
 2. M_WoodsWorld + MI_WoodsTimber / MI_WoodsRoof: textures projected in world space, for the shelter's posts,
    beams and mossy roof boards (built from stretched cubes, which have no usable UVs).
+   With the environment's parameter collection (make_environment_assets.py, run that first) the ground and the
+   timber get wet in the rain and dry out afterwards, with puddles filling in the worn soil of the lane, and the
+   small plants (ferns, shrubs, grass) sway in the shared wind.
 3. Ticks the usage flags (instanced static meshes, Nanite) on every material the imported Poly Haven and Fab
    plants use, so they draw in the game's instanced batches instead of the gray default.
 """
@@ -26,6 +29,12 @@ ST = unreal.MaterialSamplerType
 
 def log(m):
     unreal.log("[woods_materials] " + m)
+
+
+MPC_PATH = "/Game/Environment/MPC_HoldoverEnv"
+MPC = eal.load_asset(MPC_PATH) if eal.does_asset_exist(MPC_PATH) else None
+if not MPC:
+    log("no %s: no wet ground or plant sway (run make_environment_assets.py first)" % MPC_PATH)
 
 
 def tex(tid, kind):
@@ -99,6 +108,27 @@ class Graph:
         self.c(a, ao, n, "A")
         self.c(b, bo, n, "B")
         self.c(t, to, n, "Alpha")
+        return n
+
+    def env(self, name, x, y):
+        """A value from the environment's parameter collection (wind, rain, wetness...)."""
+        n = self.e(unreal.MaterialExpressionCollectionParameter, x, y)
+        n.set_editor_property("collection", MPC)
+        n.set_editor_property("parameter_name", name)
+        return n
+
+    def custom(self, code, inputs, x, y, out=unreal.CustomMaterialOutputType.CMOT_FLOAT3):
+        """HLSL with named inputs: [(name, node, output pin)]."""
+        n = self.e(unreal.MaterialExpressionCustom, x, y, code=code, output_type=out)
+        ins = []
+        for name, _, _ in inputs:
+            ci = unreal.CustomInput()
+            ci.set_editor_property("input_name", name)
+            ins.append(ci)
+        n.set_editor_property("inputs", ins)
+        for name, node, pin in inputs:
+            if not mel.connect_material_expressions(node, pin, n, name):
+                log("could not connect custom input " + name)
         return n
 
     def sample(self, name, kind, texture, uvs, x, y):
@@ -208,6 +238,8 @@ def ground_master():
     floor = g.scalar("RoughnessFloor", 0.75, -300, 100)
     rough = g.op(unreal.MaterialExpressionMax, rough, floor, x=-100, y=0, ao=ro)
     spec = g.scalar("Specular", 0.3, -100, 200)
+    if MPC:
+        col, rough, nrm = wet_ground(g, col, rough, nrm, no, macro_n, vc)
     mel.connect_material_property(col, "", MP.MP_BASE_COLOR)
     mel.connect_material_property(rough, "", MP.MP_ROUGHNESS)
     mel.connect_material_property(spec, "", MP.MP_SPECULAR)
@@ -219,6 +251,56 @@ def ground_master():
     mel.update_material_instance(mi)
     eal.save_loaded_asset(mi)
     log("ground material done")
+
+
+WET_MASK = """
+// How wet this spot is (x) and how much of a puddle (y). Dry under the shelter roof.
+float3 Lo = RoofMin.xyz - float3(40, 40, 600), Hi = RoofMax.xyz + float3(40, 40, 0);
+float Under = (all(P > Lo) && all(P < Hi) && RoofMax.z > RoofMin.z) ? 1.0 : 0.0;
+float W = Wet * (1.0 - Under);
+// Puddles gather where the lane is worn to soil, in the low patches of the big noise, growing as it keeps raining.
+float Low = 1.0 - Macro;
+float Pd = smoothstep(1.0 - Pud * 0.42, 1.0 - Pud * 0.42 + 0.05, Low) * saturate(Soil * 1.6 + 0.1) * (1.0 - Under);
+return float2(W, Pd);
+"""
+
+
+def wet_ground(g, col, rough, nrm, nrm_out, macro_n, vc):
+    """Rain darkens the leaf litter and soil and makes them shine; puddles fill in the worn lane, with rings from the drops."""
+    x = 0
+    wp = g.e(unreal.MaterialExpressionWorldPosition, x - 600, 900)
+    mask = g.custom(WET_MASK, [("P", wp, ""), ("Wet", g.env("Wetness", x - 600, 1000), ""), ("Pud", g.env("Puddles", x - 600, 1100), ""),
+                               ("Macro", macro_n, ""), ("Soil", vc, "G"),
+                               ("RoofMin", g.env("RoofMin", x - 600, 1200), ""), ("RoofMax", g.env("RoofMax", x - 600, 1300), "")],
+                    x - 300, 1000, out=unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+    dark = g.scalar("WetDarkening", 0.42, x - 300, 1150)
+    col = g.custom("float3 C = Col * lerp(1.0, 1.0 - Dark, M.x); return lerp(C, C * 0.35, M.y);",
+                   [("Col", col, ""), ("M", mask, ""), ("Dark", dark, "")], x + 100, -500)
+    rough = g.custom("float R = lerp(Rough, Rough * 0.45, M.x); return lerp(R, 0.03, M.y);",
+                     [("Rough", rough, ""), ("M", mask, "")], x + 100, 0, out=unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    tm = g.e(unreal.MaterialExpressionTime, x - 300, 1300)
+    ripples = """
+// Rings spreading from raindrops on the puddles: a few overlapping grids of drops at different times.
+float3 N = float3(0, 0, 0);
+float2 Q = P.xy / 100.0;    // metres
+[unroll] for (int i = 0; i < 3; i++)
+{
+    float2 Cell = Q * (5.0 + i * 1.7) + i * 7.31;
+    float2 Id = floor(Cell);
+    float2 F = frac(Cell) - 0.5;
+    float H = frac(sin(dot(Id, float2(127.1, 311.7))) * 43758.5453);
+    float T = frac(Time * (0.9 + 0.3 * i) + H);
+    float2 C = (float2(frac(H * 13.7), frac(H * 71.3)) - 0.5) * 0.6;
+    float D = length(F - C);
+    float Ring = sin((D - T * 0.45) * 60.0) * saturate(1.0 - T) * smoothstep(0.0, 0.03, D) * smoothstep(T * 0.45 + 0.02, T * 0.45 - 0.05, D);
+    N.xy += normalize(F - C + 1e-4) * Ring * 0.35;
+}
+float3 Flat = lerp(Nrm, float3(0, 0, 1), M.y);
+return normalize(Flat + N * M.y * saturate(Rain * 3.0));
+"""
+    nrm = g.custom(ripples, [("Nrm", nrm, nrm_out), ("M", mask, ""), ("P", wp, ""), ("Time", tm, ""),
+                             ("Rain", g.env("Rain", x - 300, 1400), "")], x + 100, 500)
+    return col, rough, nrm
 
 
 def world_master():
@@ -268,6 +350,18 @@ def world_master():
                    g.op(unreal.MaterialExpressionSubtract, mask(nrm_w, False, False, True, -1350, -1100), x=-950, y=-1100, cb=0.6), x=-850, y=-1100, cb=3.0), -750, -1100)
         amt = g.op(unreal.MaterialExpressionMultiply, up, g.scalar("MossAmount", 0.0, -950, -1200), x=-650, y=-1100)
         col = g.lerp(col, g.op(unreal.MaterialExpressionMultiply, ms, g.vector("MossTint", (0.5, 0.55, 0.4, 1), -950, -1300), x=-650, y=-1000, ao="RGB"), amt, -300, -700)
+    if MPC:
+        # Wet timber: darker and glossier; the roof's top and anything out in the open, not the posts under the roof.
+        wet = g.custom("""
+float3 Lo = RoofMin.xyz - float3(40, 40, 600), Hi = RoofMax.xyz + float3(40, 40, 0);
+float Under = (all(P > Lo) && all(P < Hi) && RoofMax.z > RoofMin.z) ? 1.0 : 0.0;
+return Wet * max(1.0 - Under, smoothstep(0.5, 0.9, N.z));
+""", [("P", wp, ""), ("N", nrm_w, ""), ("Wet", g.env("Wetness", -600, 1600), ""),
+      ("RoofMin", g.env("RoofMin", -600, 1700), ""), ("RoofMax", g.env("RoofMax", -600, 1800), "")],
+            -300, 1600, out=unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+        col = g.custom("return Col * lerp(1.0, 0.6, W);", [("Col", col, ""), ("W", wet, "")], -150, -600)
+        rough = g.custom("return lerp(R, R * 0.4, W);", [("R", rough, ""), ("W", wet, "")], -150, 200,
+                         out=unreal.CustomMaterialOutputType.CMOT_FLOAT1)
     mel.connect_material_property(col, "", MP.MP_BASE_COLOR)
     mel.connect_material_property(rough, "", MP.MP_ROUGHNESS)
     mel.connect_material_property(nrm, "", MP.MP_NORMAL)
@@ -337,10 +431,51 @@ def foliage_master():
     mel.connect_material_property(rough, "", MP.MP_ROUGHNESS)
     mel.connect_material_property(nrm, "RGB", MP.MP_NORMAL)
     mel.connect_material_property(sss, "", MP.MP_SUBSURFACE_COLOR)
+    if MPC:
+        plant_sway(g, mat)
     usages(mat)
     mel.recompile_material(mat)
     eal.save_loaded_asset(mat)
     return mat
+
+
+SWAY = """
+// Height of this vertex above the plant's root (instance-local), in cm: the top moves, the root stays put.
+float Z = max(Local.z, 0.0);
+float Bend = pow(saturate(Z / 50.0), 2.0) * 0.6 + Z / 250.0;
+// Each plant keeps its own timing; it leans downwind and swings back, harder in a gust.
+float Ph = Phase * Freq + Rand * 6.2831;
+float Main = sin(Ph) * 0.55 + sin(Ph * 2.31 + 1.7) * 0.2 + 0.55;
+float Amp = Wind * Strength * Sway * (0.55 + Gust);
+float3 D = float3(normalize(WindDir.xy + 1e-4), 0.0);
+float3 Off = D * Amp * Main * Bend;
+Off.z -= Amp * Main * Bend * 0.2 * saturate(Z / 80.0);
+// Leaves flutter on their own, faster than the stems sway.
+float Fl = sin(Time * (7.0 + Rand * 3.0) + dot(P, float3(0.13, 0.11, 0.17))) * Flutter * saturate(Wind / 6.0) * Sway * saturate(Z / 30.0);
+Off += float3(-D.y, D.x, 0.6) * Fl;
+return Off;
+"""
+
+
+def plant_sway(g, mat):
+    """Small plants in the shared wind (World Position Offset)."""
+    local = g.e(unreal.MaterialExpressionPreSkinnedPosition, -1200, 900)
+    rnd = g.e(unreal.MaterialExpressionPerInstanceRandom, -1200, 1000)
+    wp = g.e(unreal.MaterialExpressionWorldPosition, -1200, 1100)
+    tm = g.e(unreal.MaterialExpressionTime, -1200, 1200)
+    off = g.custom(SWAY, [("Local", local, ""), ("Rand", rnd, ""), ("P", wp, ""), ("Time", tm, ""),
+                          ("Phase", g.env("WindPhase", -1200, 1300), ""), ("Wind", g.env("WindSpeed", -1200, 1400), ""),
+                          ("Gust", g.env("WindGust", -1200, 1500), ""), ("Sway", g.env("PlantSway", -1200, 1600), ""),
+                          ("WindDir", g.env("WindDir", -1200, 1700), ""),
+                          ("Freq", g.scalar("SwayFrequency", 2.2, -1200, 1800), ""),
+                          ("Strength", g.scalar("SwayCmPerMs", 1.6, -1200, 1900), ""),
+                          ("Flutter", g.scalar("FlutterCm", 0.8, -1200, 2000), "")], -800, 1200)
+    mel.connect_material_property(off, "", MP.MP_WORLD_POSITION_OFFSET)
+    for prop, v in (("max_world_position_offset_displacement", 40.0),):
+        try:
+            mat.set_editor_property(prop, v)
+        except Exception as e:  # noqa
+            log("could not set %s: %s" % (prop, e))
 
 
 def find_tex(folder, key):

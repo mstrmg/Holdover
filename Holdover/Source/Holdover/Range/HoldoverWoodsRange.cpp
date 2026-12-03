@@ -95,6 +95,16 @@ AHoldoverWoodsRange::AHoldoverWoodsRange()
 	PrimaryActorTick.TickInterval = 0.1f;
 }
 
+bool AHoldoverWoodsRange::GetShelterRoof(FBox& OutWorldBox) const
+{
+	// The timber shelter over the firing line (BuildShelter): boards from 60 cm behind the back posts to 70 cm past
+	// the front ones, 60 cm past the end posts, sloping from about 2.6 m at the back to 3 m at the front.
+	const float G = GroundHeight(0.f, 0.f);
+	const FBox Local(FVector(-530.f, -820.f, G + 200.f), FVector(130.f, 820.f, G + 330.f));
+	OutWorldBox = Local.TransformBy(GetActorTransform());
+	return true;
+}
+
 void AHoldoverWoodsRange::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
