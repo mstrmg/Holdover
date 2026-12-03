@@ -14,6 +14,7 @@ Legend: [x] done and tested in the game, [~] code written but not yet built or t
 6. [~] Racking as its own input: hold to pull the slide back, release to let it fly forward; racking a loaded chamber ejects a live round; slide stop locks or releases.
 7. [~] Magazines: drop (stays on the ground with its rounds), insert from the belt pouch, pick up dropped mags, each mag keeps its count.
 8. [~] Simulated bullets for every gun: gravity, air drag from bullet mass, diameter and drag coefficient, sights zeroed per gun, small random dispersion, pass-through on paper, impulses on physics objects.
+   - 2026-12-03: full rework (docs/BALLISTICS.md): G1/G7 drag curves with real ballistic coefficients, ammo library, barrel length and twist per gun, air density from weather, wind field with travelling gusts and range wind flags, spin drift, stability, velocity spread, wood penetration, ricochets, `OnBulletImpact` for effects.
 9. [~] Paper targets with real holes at the true hit point and ring scoring (10 down to 3).
 10. [x] Physical casing and live-round ejection, pooled with a cap. Cases leave the port at the moment the slide or bolt passes the ejector, in each gun's own direction, cartwheeling, and bounce with a clink per surface (`Weapons/HoldoverLoosePiece`).
 11. [~] Gray-box stand-in gun built from simple shapes, so everything works before any model is imported.

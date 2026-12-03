@@ -90,3 +90,12 @@ Miles asked for the settings menu (assisted mode, key rebinding, graphics preset
 59. Volume groups: Master, Gunshots (shot, action, echo), Gun handling (racking, mags, safety, dry fire), Impacts and brass (bullet hits, brass and mags landing), Forest (ambience). Letting go of a slider plays a sample from your current gun.
 60. Look: dark warm-charcoal panels, off-white text, a muted range-flag amber for whatever is selected; Roboto, the engine's font. Every setting explains itself in a column on the right when the mouse is over it, with its default and, for graphics, a rough cost on the graphics card, processor and memory.
 
+## Ballistics (2026-12-03)
+Miles asked for realistic, detailed ballistics per caliber (drop and wind). Choices made inside that, for review (details in docs/BALLISTICS.md):
+- Sights stay zeroed for each gun's default load on a standard day: hot weather or a different load moves the point of impact slightly, as on a real gun.
+- Default woods weather: 24 C, 65% humidity, wind 3 m/s in the open from your left, about half that in the lane under the trees, with gusts that travel downrange.
+- Four range wind flags (red-orange streamers on 3.2 m poles) next to the 25, 50, 100 and 150 m signs so the wind can be read. Delete the flag loop in AHoldoverWoodsRange::PlaceRangeProps to remove them.
+- Rocks and boulders now count as rock for bullets (glances), logs, stumps and roots as wood (penetrable); before, everything solid in the woods counted as dirt.
+- Ricochets and wood penetration are on for every bullet. A ricochet tumbles the bullet and slows it; it can still hit something downrange.
+- The 1911 has left-hand rifling (as the original): its bullets drift slightly left.
+

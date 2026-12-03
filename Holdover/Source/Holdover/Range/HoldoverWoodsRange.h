@@ -312,6 +312,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UPhysicalMaterial> PhysWood;
 
+	/** Rocks and boulders: bullets glance off them instead of digging in like dirt. */
+	UPROPERTY(Transient)
+	TObjectPtr<UPhysicalMaterial> PhysStone;
+
+	/** What a colliding mesh is made of, for bullets: rock, wood or (anything else) dirt. */
+	UPhysicalMaterial* PhysFor(UStaticMesh* Mesh);
+
 	// Asset lists
 	FMeshList Canopy, EdgeTrees, YoungTrees, Elders, Saplings, SmallSaplings, Seedlings, FernPlants, FernFronds,
 		GroundPlants, Moss, Grass, Logs, Stumps, Roots, Branches, Twigs, Rocks, Boulders;
