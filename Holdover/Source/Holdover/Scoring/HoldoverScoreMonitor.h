@@ -6,7 +6,7 @@
 
 class USceneComponent;
 class UWidgetComponent;
-class SHoldoverScoreScreen;
+class SWidget;
 
 /**
  * The range's electronic scoring monitor: a screen on a stand on the shooting bench, like the target-sensor
@@ -62,6 +62,6 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UWidgetComponent> Screen;
 
-	TSharedPtr<SHoldoverScoreScreen> ScreenWidget;
+	TSharedPtr<SWidget> ScreenWidget;
 	FDelegateHandle ChangedHandle;
 };
