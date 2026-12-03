@@ -6,6 +6,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Player/HoldoverCharacter.h"
 #include "Player/HoldoverPlayerController.h"
+#include "Range/HoldoverDesertRange.h"
 #include "Range/HoldoverWoodsRange.h"
 #include "Range/HoldoverRangeBuilder.h"
 #include "Weapons/HoldoverDebrisSubsystem.h"
@@ -23,13 +24,9 @@ void AHoldoverGameMode::InitGame(const FString& MapName, const FString& Options,
 	Super::InitGame(MapName, Options, ErrorMessage);
 
 	const FString RangeOption = UGameplayStatics::ParseOption(Options, TEXT("Range"));
-	if (RangeOption.Equals(TEXT("Gray"), ESearchCase::IgnoreCase) || RangeOption.Equals(TEXT("Grey"), ESearchCase::IgnoreCase))
+	if (!RangeOption.IsEmpty())
 	{
-		bForestRange = false;
-	}
-	else if (RangeOption.Equals(TEXT("Forest"), ESearchCase::IgnoreCase))
-	{
-		bForestRange = true;
+		RangeName = RangeOption;
 	}
 }
 
@@ -56,6 +53,18 @@ AHoldoverRangeBuilder* AHoldoverGameMode::EnsureRange()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	UClass* RangeClass = bForestRange ? AHoldoverWoodsRange::StaticClass() : AHoldoverRangeBuilder::StaticClass();
+	if (RangeName.Equals(TEXT("Desert"), ESearchCase::IgnoreCase))
+	{
+		RangeClass = AHoldoverDesertRange::StaticClass();
+	}
+	else if (RangeName.Equals(TEXT("Woods"), ESearchCase::IgnoreCase) || RangeName.Equals(TEXT("Forest"), ESearchCase::IgnoreCase))
+	{
+		RangeClass = AHoldoverWoodsRange::StaticClass();
+	}
+	else if (RangeName.Equals(TEXT("Gray"), ESearchCase::IgnoreCase) || RangeName.Equals(TEXT("Grey"), ESearchCase::IgnoreCase))
+	{
+		RangeClass = AHoldoverRangeBuilder::StaticClass();
+	}
 	Range = World->SpawnActor<AHoldoverRangeBuilder>(RangeClass, FVector::ZeroVector, FRotator::ZeroRotator, Params);
 	return Range;
 }

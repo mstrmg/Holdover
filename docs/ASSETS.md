@@ -93,3 +93,17 @@ All from https://polyhaven.com, license CC0 1.0 (public domain), 2K glTF/JPG, fe
 | Models: old_military_crate, Barrel_02, hatchet | Ammo crates at the firing line, rubbish barrel, hatchet in a stump |
 | Textures: forest_leaves_02, forest_leaves_04, leaves_forest_ground, forest_ground_05, dirt_floor, leafy_grass, mossy_rock, gravel, moss_wood, bark_brown_02 | Ground layers (leaf litter, worn soil, lane grass, gravel) |
 
+
+## Poly Haven (desert range, downloaded 2026-12-02)
+
+All from https://polyhaven.com, license CC0 1.0 (public domain), 2K glTF/JPG, fetched by `tools/range/fetch_polyhaven.py desert` into `art/polyhaven/`, imported to `/Game/Range/Desert/PolyHaven` and `/Game/Range/Desert/Textures`.
+
+| Assets | Used for |
+|---|---|
+| Models: namaqualand_boulder_02 to _06, namaqualand_boulders_01, namaqualand_cliff_01, namaqualand_cliff_02, namaqualand_rocks_01, namaqualand_stones_01, sand_rocks_small_01 | Granite boulder hills, loose boulders and outcrops, rocks and quartz stones |
+| Models: quiver_tree_01, quiver_tree_02, dead_quiver_trunk, searsia_burchellii, searsia_lucida, wild_rooibos_bush, didelta_spinosa, othonna_cerarioides | Quiver trees and bushes |
+| Models: cheiridopsis_succulent, crystalline_iceplant, leipoldtia_schultzei, flower_empodium, flower_gazania, flower_heliophila, flower_stinkkruid, flower_ursinia | Succulents and wildflower drifts |
+| Models: dead_quiver_branch_01, dead_quiver_branch_02, bark_debris_01, dry_quiver_leaf | Dead wood and litter |
+| Models: ammo_box, wooden_military_crate, metal_jerrycan, metal_jerrycan_green, plastic_jerrycan, plastic_crate_01, metal_trash_can, plastic_monobloc_chair_01, outdoor_table_chair_set_01, portable_generator, concrete_road_barrier, old_tyre, rusted_wheel_rim_01, barrel_03, wooden_picnic_table | Kit on and behind the firing line |
+| Textures: gravelly_sand, sandy_gravel_02, sand_01, red_laterite_soil_stones, gravel, rock_face, tiger_rock | Ground layers |
+| Textures: concrete_floor_worn_02, rusty_metal_02, rusty_corrugated_iron, weathered_planks | Slab, shade roof, steel frame, fence posts and boards |

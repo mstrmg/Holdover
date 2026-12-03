@@ -38,6 +38,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Range")
 	bool bForestRange = true;
 
+	/**
+	 * Which range to build, by name: Woods (the forest), Desert, or Gray. Empty = decided by bForestRange.
+	 * Per launch: the map option ?Range=Woods, ?Range=Desert or ?Range=Gray (Forest also means Woods).
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Range")
+	FString RangeName;
+
 private:
 	AHoldoverRangeBuilder* EnsureRange();
 

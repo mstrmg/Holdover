@@ -1,7 +1,8 @@
-"""Download the CC0 Poly Haven models and textures the forest range uses (Miles OK'd free downloads, 2026-11-27).
+"""Download the CC0 Poly Haven models and textures the ranges use (Miles OK'd free downloads, 2026-11-27).
 
 Run with Blender's bundled Python (no extra modules needed):
-  "C:\\Program Files\\Blender Foundation\\Blender 5.3\\5.3\\python\\bin\\python.exe" -I tools/range/fetch_polyhaven.py
+  "C:\\Program Files\\Blender Foundation\\Blender 5.3\\5.3\\python\\bin\\python.exe" -I tools/range/fetch_polyhaven.py [woods|desert]
+(no argument = the woods range's set).
 Files land in art/polyhaven/<id>/ (glTF + 2K jpg textures for models, 2K jpg maps for textures).
 Already-downloaded files are skipped. All Poly Haven assets are CC0 (public domain).
 """
@@ -34,6 +35,31 @@ TEXTURES = [
     "forest_leaves_02", "forest_leaves_04", "leaves_forest_ground", "forest_ground_05", "dirt_floor",
     "leafy_grass", "mossy_rock", "gravel", "moss_wood", "bark_brown_02",
 ]
+# The desert range (docs/maps/DESERT_RANGE.md): Poly Haven's Namaqualand collection (South African semi-desert),
+# plus props for the firing line. Folders listed by the import script: tools/unreal/import_desert_assets.py.
+DESERT_MODELS = [
+    # granite boulders, boulder piles, cliffs, rocks and quartz stones
+    "namaqualand_boulder_02", "namaqualand_boulder_03", "namaqualand_boulder_04", "namaqualand_boulder_05",
+    "namaqualand_boulder_06", "namaqualand_boulders_01", "namaqualand_cliff_01", "namaqualand_cliff_02",
+    "namaqualand_rocks_01", "namaqualand_stones_01", "sand_rocks_small_01",
+    # quiver trees, shrubs, succulents, flowers
+    "quiver_tree_01", "quiver_tree_02", "dead_quiver_trunk", "searsia_burchellii", "searsia_lucida", "wild_rooibos_bush",
+    "didelta_spinosa", "othonna_cerarioides", "cheiridopsis_succulent", "crystalline_iceplant", "leipoldtia_schultzei",
+    "flower_empodium", "flower_gazania", "flower_heliophila", "flower_stinkkruid", "flower_ursinia",
+    # dead wood and litter
+    "dead_quiver_branch_01", "dead_quiver_branch_02", "bark_debris_01", "dry_quiver_leaf",
+    # range kit
+    "ammo_box", "wooden_military_crate", "metal_jerrycan", "metal_jerrycan_green", "plastic_jerrycan", "plastic_crate_01",
+    "metal_trash_can", "plastic_monobloc_chair_01", "outdoor_table_chair_set_01", "portable_generator",
+    "concrete_road_barrier", "old_tyre", "rusted_wheel_rim_01", "barrel_03", "wooden_picnic_table",
+]
+DESERT_TEXTURES = [
+    "gravelly_sand", "sandy_gravel_02", "sand_01", "red_laterite_soil_stones", "gravel", "rock_face", "tiger_rock",
+    "concrete_floor_worn_02", "weathered_planks", "rusty_corrugated_iron", "rusty_metal_02",
+]
+if len(sys.argv) > 1 and sys.argv[1].lower() == "desert":
+    MODELS, TEXTURES = DESERT_MODELS, DESERT_TEXTURES
+
 TEX_MAPS = ["Diffuse", "nor_gl", "Rough", "Displacement", "AO"]
 
 
