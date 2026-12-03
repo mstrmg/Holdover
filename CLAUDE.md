@@ -56,6 +56,7 @@ Explain everything to Miles in plain language. When he must do something on his 
 - `docs/ROADMAP.md`: the ordered coding backlog with status.
 - `docs/DECISIONS.md`: gameplay choices made without Miles's yes, for him to review.
 - `docs/BALLISTICS.md`: how bullets fly (drag, air, wind, spin, ricochets, penetration), the ammo library and the check tools.
+- `docs/IMPACTS.md`: bullet holes and impacts per surface (marks, thrown-up debris, dust, sparks, sounds), tuning, asset pipeline and the picture test.
 - `docs/maps/WOODS_RANGE.md`: the forest map (the woods range): layout, how it is built, tuning, and the PC pipeline for its art.
 
 ## Plan

@@ -47,6 +47,9 @@ Downloaded copies are kept in `art/textures/<AssetId>/` on Miles's PC (binary fi
 | Muzzle flash atlas (`T_MuzzleFlash`: cores, plumes, end-on bursts, fireballs) and smoke atlas (`T_MuzzleSmoke`) | `tools/fx/gen_fx_textures.py` (Python + numpy, procedural noise) | Written to `art/fx/textures/` on Miles's PC, imported to `/Game/FX` by `tools/unreal/import_fx.py`. 2K. |
 | Gun shots, echo tails and the action cycling inside a shot (handling, brass and drop sounds are recordings now, see below) | `tools/audio/gen_gun_audio.py` (Python + numpy synthesis) | Written to `art/audio/` on Miles's PC, imported to `/Game/Audio` by `tools/unreal/import_fx.py`. |
 | `M_MuzzleFlash`, `M_MuzzleSmoke`, `M_Brass` materials | `tools/unreal/import_fx.py` | Built by script; `M_Brass` is assigned to the `SM_Casing_*` meshes. |
+| Bullet impact atlases (`T_ImpactPaper`, `T_ImpactSteel`, `T_ImpactWood`, `T_ImpactGround` marks with normal and mask maps; `T_ImpactBits` flying pieces; `T_ImpactDust`) | `tools/fx/gen_impact_textures.py` (Python + numpy, procedural) | Written to `art/fx/impacts/` on Miles's PC, imported to `/Game/FX/Impacts` by `tools/unreal/import_impacts.py`. 2K. |
+| Bullet impact sounds (`SW_Impact_*`, `SW_Ricochet_*`) | `tools/audio/make_impact_audio.py` (Python + numpy synthesis, layered with the CC0 recordings below when present) | Written to `art/audio/Impacts/`, imported to `/Game/Audio/Impacts` by `tools/unreal/import_impacts.py`. |
+| `M_ImpactMark`, `MI_Mark_*`, `M_ImpactBits`, `M_ImpactDust`, `M_ImpactSpark` materials | `tools/unreal/import_impacts.py` | Built by script. |
 
 ## Freesound recordings (gun handling, brass and drops, downloaded 2026-11-29)
 
@@ -93,3 +96,9 @@ All from https://polyhaven.com, license CC0 1.0 (public domain), 2K glTF/JPG, fe
 | Models: old_military_crate, Barrel_02, hatchet | Ammo crates at the firing line, rubbish barrel, hatchet in a stump |
 | Textures: forest_leaves_02, forest_leaves_04, leaves_forest_ground, forest_ground_05, dirt_floor, leafy_grass, mossy_rock, gravel, moss_wood, bark_brown_02 | Ground layers (leaf litter, worn soil, lane grass, gravel) |
 
+## Freesound recordings (bullet impacts)
+
+Short real hits from these CC0 recordings are layered over the synthesised impact sounds by `tools/audio/make_impact_audio.py` (fetched by `tools/audio/fetch_impact_sounds.py`, which keeps CC0 only). Rows are added here once the recordings are downloaded and used on Miles's PC.
+
+| Sound | Source | License | Used for |
+|---|---|---|---|

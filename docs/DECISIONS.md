@@ -86,3 +86,12 @@ Miles asked for realistic, detailed ballistics per caliber (drop and wind). Choi
 - Rocks and boulders now count as rock for bullets (glances), logs, stumps and roots as wood (penetrable); before, everything solid in the woods counted as dirt.
 - Ricochets and wood penetration are on for every bullet. A ricochet tumbles the bullet and slows it; it can still hit something downrange.
 - The 1911 has left-hand rifling (as the original): its bullets drift slightly left.
+
+## Bullet impacts (2026-12-03)
+Miles asked for detailed bullet holes and impacts (holes in paper, dents and ring sounds on steel, dust or leaf puffs on the ground). Choices made inside that, for review (details in docs/IMPACTS.md):
+- Paper holes are now drawn by the impact effects (with a torn exit hole on the back of the cardboard); the target's own hole list still scores them.
+- Marks stay until the range is reset or the paper replaced, up to 700, oldest fading first. Thrown-up pieces lie on the ground about 14 s.
+- Impact sounds arrive late by the distance (343 m/s), like real life: the 100 m plate rings about 0.3 s after you see the hit.
+- Steel rings at a pitch set by the plate's size (small plates higher). Rifle hits on steel throw sparks and a bright flash; pistol hits mostly lead splash.
+- Ricochets off rock and steel play a whine.
+- Which ground kind you hit (bare soil, leaves, grass, moss, gravel) follows the ground paint under the hit, so each puff matches what you see there.
