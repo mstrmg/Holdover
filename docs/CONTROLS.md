@@ -2,7 +2,7 @@
 
 Every gun operation is its own key. Nothing happens automatically: a fresh gun has a full magazine in it but an **empty chamber**, so you have to rack it before the first shot.
 
-The keys are built in code (`Player/HoldoverInputSet.cpp`). A rebinding menu comes later (roadmap item 42).
+These are the default keys. Every one can be changed in the menu (Esc or Tab, then Settings, Controls); the menu's first screen always lists your current keys. Saved in `GameUserSettings.ini`.
 
 | Key | What it does |
 |---|---|
@@ -25,9 +25,15 @@ The keys are built in code (`Player/HoldoverInputSet.cpp`). A rebinding menu com
 | 3 | 1911-style pistol |
 | 4 | FAL-style battle rifle |
 | 5 | AR-15-style carbine |
+| 6 | M16-style rifle |
 | Backspace | Reset: refill pouches, fresh mag in each gun, clear targets and brass |
+| Esc or Tab | Pause menu and settings |
 
 Each gun starts with 4 full magazines in the pouch plus one in the gun.
+
+## Assisted mode
+
+Settings, Gameplay, Controls mode: Assisted. Then **E** does the whole reload: the old magazine comes out (dropped if empty; kept in the pouch or dropped if it still has rounds, your choice), a fresh one goes in, and a locked-open slide or bolt is dropped. Racking the first round in, clearing jams, the safety and the checks stay manual.
 
 ## Common sequences
 
