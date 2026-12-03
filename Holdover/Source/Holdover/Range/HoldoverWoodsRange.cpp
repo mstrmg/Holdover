@@ -1,5 +1,6 @@
 #include "Range/HoldoverWoodsRange.h"
 
+#include "Range/HoldoverWindFlag.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Camera/CameraActor.h"
@@ -91,6 +92,9 @@ AHoldoverWoodsRange::AHoldoverWoodsRange()
 {
 	Root->SetMobility(EComponentMobility::Static);
 	TargetDistances = { 5.f, 7.f, 10.f, 15.f, 25.f, 50.f, 75.f, 100.f, 150.f };
+	// A lane cut through tall hardwoods: at head height the trees take most of the wind off.
+	CanopyShelter = 0.55f;
+	CanopyHeightM = 24.f;
 	PrimaryActorTick.bCanEverTick = true; // only for holdover.RangeShots
 	PrimaryActorTick.TickInterval = 0.1f;
 }
@@ -774,6 +778,29 @@ void AHoldoverWoodsRange::FindAssets()
 // ---------------------------------------------------------------------------
 // Instancing
 
+UPhysicalMaterial* AHoldoverWoodsRange::PhysFor(UStaticMesh* Mesh)
+{
+	if (Rocks.Static.Contains(Mesh) || Boulders.Static.Contains(Mesh))
+	{
+		if (!PhysStone)
+		{
+			PhysStone = NewObject<UPhysicalMaterial>(this);
+			PhysStone->SurfaceType = SurfaceType7; // "Concrete": rock and stone
+		}
+		return PhysStone;
+	}
+	if (Logs.Static.Contains(Mesh) || Stumps.Static.Contains(Mesh) || Roots.Static.Contains(Mesh) || Branches.Static.Contains(Mesh))
+	{
+		if (!PhysWood)
+		{
+			PhysWood = NewObject<UPhysicalMaterial>(this);
+			PhysWood->SurfaceType = SurfaceType3; // "Wood"
+		}
+		return PhysWood;
+	}
+	return DirtPhys;
+}
+
 UHierarchicalInstancedStaticMeshComponent* AHoldoverWoodsRange::Batch(UStaticMesh* Mesh, bool bCollide, float CullM, bool bShadow)
 {
 	if (!Mesh)
@@ -793,7 +820,7 @@ UHierarchicalInstancedStaticMeshComponent* AHoldoverWoodsRange::Batch(UStaticMes
 	{
 		H->SetCollisionProfileName(TEXT("BlockAll"));
 		H->SetCollisionResponseToChannel(ECC_HoldoverBullet, ECR_Block);
-		H->SetPhysMaterialOverride(DirtPhys);
+		H->SetPhysMaterialOverride(PhysFor(Mesh));
 	}
 	else
 	{
@@ -1727,6 +1754,23 @@ void AHoldoverWoodsRange::PlaceRangeProps()
 		Text(TEXT("FIRING LINE"), At(0.4f, -8.4f) + FVector(0, 0, 160.f), 180.f, 16.f, FColor(200, 160, 20));
 	}
 	PlaceProp({ TEXT("SM_Sign_CeaseFire"), TEXT("SM_CeaseFireSign") }, FVector(-8.5f, -9.6f, 0.f), FaceShooter + 25.f);
+
+	// Wind flags beside the 25, 50, 100 and 150 m signs: they hang and flutter in the same wind the bullets
+	// fly through, so you can read it at each distance before a long shot.
+	if (UWorld* World = GetWorld())
+	{
+		for (const float D : { 25.f, 50.f, 100.f, 150.f })
+		{
+			const float FY = SignY(D) - 0.9f;
+			FActorSpawnParameters P;
+			P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (AHoldoverWindFlag* Flag = World->SpawnActor<AHoldoverWindFlag>(AHoldoverWindFlag::StaticClass(),
+				GetActorTransform().TransformPosition(At(D + 1.2f, FY, 25.f)), GetActorRotation(), P))
+			{
+				SpawnedHelpers.Add(Flag);
+			}
+		}
+	}
 
 	// A range rules board on the shelter's back left post.
 	const FVector Board = At(-4.6f, -7.3f) + FVector(14.f, 0.f, 150.f);
