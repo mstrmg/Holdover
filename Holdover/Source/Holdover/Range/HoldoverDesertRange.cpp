@@ -120,7 +120,6 @@ namespace Desert
 	}
 }
 
-using namespace Desert;
 
 AHoldoverDesertRange::AHoldoverDesertRange()
 {
@@ -142,13 +141,13 @@ void AHoldoverDesertRange::Tick(float DeltaSeconds)
 float AHoldoverDesertRange::Noise(float X, float Y, float Scale, float Off) const
 {
 	const float S = static_cast<float>(Seed % 997) * 0.37f;
-	return FMath::Clamp(0.5f + 0.5f * Perlin(X / Scale + Off + S, Y / Scale - Off * 1.7f - S), 0.f, 1.f);
+	return FMath::Clamp(0.5f + 0.5f * Desert::Perlin(X / Scale + Off + S, Y / Scale - Off * 1.7f - S), 0.f, 1.f);
 }
 
 float AHoldoverDesertRange::LaneEdge(float X, float Y) const
 {
 	const float Ph = Y >= 0.f ? 2.1f : 5.3f;
-	const float E = LaneHalfWidth + LaneWander * Wobble(X * 1.3f, Ph) + 1.5f * Wobble(X * 3.9f, Ph + 1.f);
+	const float E = LaneHalfWidth + LaneWander * Desert::Wobble(X * 1.3f, Ph) + 1.5f * Desert::Wobble(X * 3.9f, Ph + 1.f);
 	// Near the firing line the clearing is as wide as the pad and the parking spot.
 	return FMath::Lerp(16.f, FMath::Max(E, 14.f), FMath::SmoothStep(3.f, 20.f, X));
 }
@@ -161,14 +160,14 @@ float AHoldoverDesertRange::LaneOpen(float X, float Y) const
 	}
 	const float Rag = (Noise(X, Y, 5.f, 3.1f) - 0.5f) * 5.f;
 	float Open = 1.f - FMath::SmoothStep(-2.f, 4.f, FMath::Abs(Y) - LaneEdge(X, Y) + Rag);
-	Open *= FMath::SmoothStep(-28.f + 3.f * Wobble(Y, 1.f), -16.f, X);
+	Open *= FMath::SmoothStep(-28.f + 3.f * Desert::Wobble(Y, 1.f), -16.f, X);
 	Open *= 1.f - FMath::SmoothStep(BackstopToe + 4.f, BackstopToe + 12.f, X);
 	return Open;
 }
 
 float AHoldoverDesertRange::Backstop(float Y) const
 {
-	return BackstopToe + 1.5f * Wobble(Y * 2.5f, 4.4f);
+	return BackstopToe + 1.5f * Desert::Wobble(Y * 2.5f, 4.4f);
 }
 
 float AHoldoverDesertRange::BackstopHeightAt(float X, float Y) const
@@ -191,7 +190,7 @@ float AHoldoverDesertRange::BackstopHeightAt(float X, float Y) const
 float AHoldoverDesertRange::KoppieAt(float X, float Y, float* OutRock) const
 {
 	float H = 0.f, Rock = 0.f;
-	for (const FKoppie& K : Koppies)
+	for (const Desert::FKoppie& K : Desert::Koppies)
 	{
 		const float DX = X - K.X, DY = Y - K.Y;
 		const float D2 = DX * DX + DY * DY;
@@ -225,22 +224,22 @@ float AHoldoverDesertRange::KoppieAt(float X, float Y, float* OutRock) const
 float AHoldoverDesertRange::WashDistance(float X, float Y) const
 {
 	// A dry sandy stream bed winding across the range between the 100 and 150 m targets.
-	const float Free = 126.f + 30.f * Wobble(Y * 0.8f, 2.1f) + 9.f * Wobble(Y * 2.6f, 5.f);
-	const float Centre = FMath::Lerp(127.f + 2.f * Wobble(Y * 3.f, 1.f), Free, FMath::SmoothStep(20.f, 45.f, FMath::Abs(Y)));
+	const float Free = 126.f + 30.f * Desert::Wobble(Y * 0.8f, 2.1f) + 9.f * Desert::Wobble(Y * 2.6f, 5.f);
+	const float Centre = FMath::Lerp(127.f + 2.f * Desert::Wobble(Y * 3.f, 1.f), Free, FMath::SmoothStep(20.f, 45.f, FMath::Abs(Y)));
 	return FMath::Abs(X - Centre);
 }
 
 float AHoldoverDesertRange::TrackDistance(float X, float Y, float* OutRut) const
 {
 	float Best = TNumericLimits<float>::Max();
-	for (int32 i = 0; i + 1 < UE_ARRAY_COUNT(Track); ++i)
+	for (int32 i = 0; i + 1 < UE_ARRAY_COUNT(Desert::Track); ++i)
 	{
-		Best = FMath::Min(Best, SegmentDistance(FVector2D(X, Y), Track[i], Track[i + 1]));
+		Best = FMath::Min(Best, Desert::SegmentDistance(FVector2D(X, Y), Desert::Track[i], Desert::Track[i + 1]));
 	}
 	if (OutRut)
 	{
 		// Two wheel ruts 1.7 m apart, each about 45 cm wide, wandering a little.
-		const float Off = Best + 0.12f * Wobble(X * 6.f + Y, 3.f);
+		const float Off = Best + 0.12f * Desert::Wobble(X * 6.f + Y, 3.f);
 		*OutRut = 1.f - FMath::SmoothStep(0.12f, 0.32f, FMath::Abs(Off - 0.85f));
 	}
 	return Best;
@@ -259,7 +258,7 @@ float AHoldoverDesertRange::FireDistance(float X, float Y) const
 		const float D = TargetDistances[i];
 		const float End = D + 3.f;
 		const float XC = FMath::Min(X, End);
-		const float Side = FMath::Abs(Y - TargetY(i) * (XC - EyeX) / (D - EyeX));
+		const float Side = FMath::Abs(Y - TargetY(i) * (XC - Desert::EyeX) / (D - Desert::EyeX));
 		Best = FMath::Min(Best, FMath::Sqrt(Side * Side + FMath::Square(FMath::Max(X - End, 0.f))));
 	}
 	return Best;
@@ -276,7 +275,7 @@ float AHoldoverDesertRange::SignY(float D) const
 		{
 			continue;
 		}
-		const float K = (TD - EyeX) / (D - EyeX);
+		const float K = (TD - Desert::EyeX) / (D - Desert::EyeX);
 		if (FMath::Abs(SY * K - TargetY(i)) < 1.2f)
 		{
 			SY = FMath::Min(SY, (TargetY(i) - 1.2f) / K);
@@ -308,7 +307,7 @@ bool AHoldoverDesertRange::KeepClear(float X, float Y, float Margin) const
 	{
 		return true; // the backstop, where the bullets land
 	}
-	for (const int32 SD : SignDistances)
+	for (const int32 SD : Desert::SignDistances)
 	{
 		const float SX = static_cast<float>(SD);
 		const float SY = SignY(SX);
@@ -316,7 +315,7 @@ bool AHoldoverDesertRange::KeepClear(float X, float Y, float Margin) const
 		{
 			return true;
 		}
-		if (X > 1.f && X < SX && FMath::Abs(Y - SY * (X - EyeX) / (SX - EyeX)) < 0.35f + Margin * 0.3f)
+		if (X > 1.f && X < SX && FMath::Abs(Y - SY * (X - Desert::EyeX) / (SX - Desert::EyeX)) < 0.35f + Margin * 0.3f)
 		{
 			return true;
 		}
@@ -331,7 +330,7 @@ bool AHoldoverDesertRange::KeepLow(float X, float Y) const
 
 bool AHoldoverDesertRange::NearShotSpot(float X, float Y, float Radius, float Cone) const
 {
-	for (const FShot& S : Shots)
+	for (const Desert::FShot& S : Desert::Shots)
 	{
 		const FVector2D To = FVector2D(X, Y) - FVector2D(S.X, S.Y);
 		const float D = static_cast<float>(To.Size());
@@ -360,21 +359,21 @@ float AHoldoverDesertRange::GroundHeightM(float X, float Y) const
 	H -= 1.5f * FMath::SmoothStep(20.f, 140.f, -X); // and falls away behind the line
 
 	// Rolling veld outside the lane; the lane itself was graded smooth long ago.
-	const float Roll = 0.65f * Perlin(X / 74.f + 2.3f, Y / 74.f - 1.1f) + 0.35f * Perlin(X / 29.f - 4.1f, Y / 29.f + 0.6f);
+	const float Roll = 0.65f * Desert::Perlin(X / 74.f + 2.3f, Y / 74.f - 1.1f) + 0.35f * Desert::Perlin(X / 29.f - 4.1f, Y / 29.f + 0.6f);
 	H += RollHeight * Roll * (1.f - 0.85f * Open);
-	H += (0.22f * Perlin(X / 7.5f + 3.7f, Y / 7.5f - 2.9f) + 0.06f * Perlin(X / 1.8f - 1.3f, Y / 1.8f + 5.1f)) * (1.f - 0.6f * Open)
-		+ 0.03f * Perlin(X / 0.9f, Y / 0.9f);
+	H += (0.22f * Desert::Perlin(X / 7.5f + 3.7f, Y / 7.5f - 2.9f) + 0.06f * Desert::Perlin(X / 1.8f - 1.3f, Y / 1.8f + 5.1f)) * (1.f - 0.6f * Open)
+		+ 0.03f * Desert::Perlin(X / 0.9f, Y / 0.9f);
 
 	// Granite hills.
 	H += KoppieAt(X, Y);
 
 	// Mid-distance hills and the mountains on the horizon (well outside the detailed ground).
-	const float Far = FVector2D::Distance(FVector2D(X, Y), FVector2D(120.f, 0.f));
+	const float Far = static_cast<float>(FVector2D::Distance(FVector2D(X, Y), FVector2D(120.f, 0.f)));
 	if (Far > 420.f)
 	{
-		const float Hills = 55.f * FMath::SmoothStep(420.f, 900.f, Far) * (0.5f + 0.5f * Perlin(X / 260.f + 7.1f, Y / 260.f - 3.3f));
-		const float Ridge = 1.f - FMath::Abs(Perlin(X / 700.f + 1.7f, Y / 700.f + 4.2f));
-		const float Ridge2 = 1.f - FMath::Abs(Perlin(X / 230.f - 6.4f, Y / 230.f + 2.8f));
+		const float Hills = 55.f * FMath::SmoothStep(420.f, 900.f, Far) * (0.5f + 0.5f * Desert::Perlin(X / 260.f + 7.1f, Y / 260.f - 3.3f));
+		const float Ridge = 1.f - FMath::Abs(Desert::Perlin(X / 700.f + 1.7f, Y / 700.f + 4.2f));
+		const float Ridge2 = 1.f - FMath::Abs(Desert::Perlin(X / 230.f - 6.4f, Y / 230.f + 2.8f));
 		// Higher mountains ahead (downrange) than behind.
 		const float Ahead = FMath::Lerp(0.45f, 1.f, FMath::SmoothStep(-600.f, 900.f, X));
 		const float Mount = MountainHeight * Ahead * FMath::SmoothStep(950.f, 2300.f, Far) * (0.35f + 0.65f * Ridge * Ridge) * (0.75f + 0.25f * Ridge2);
@@ -387,7 +386,7 @@ float AHoldoverDesertRange::GroundHeightM(float X, float Y) const
 	if (Wd < WashW * 1.6f)
 	{
 		const float Cut = 1.f - FMath::SmoothStep(WashW * 0.45f, WashW * 1.15f, Wd);
-		H -= WashDepth * Cut * (1.f - 0.6f * FMath::SmoothStep(30.f, 120.f, FMath::Abs(Y))) + 0.05f * Perlin(X / 1.3f, Y / 3.f) * Cut;
+		H -= WashDepth * Cut * (1.f - 0.6f * FMath::SmoothStep(30.f, 120.f, FMath::Abs(Y))) + 0.05f * Desert::Perlin(X / 1.3f, Y / 3.f) * Cut;
 	}
 
 	// The two-track: a slight cut, with ruts.
@@ -434,10 +433,10 @@ FLinearColor AHoldoverDesertRange::SurfaceWeights(float X, float Y) const
 		{
 			const float D = TargetDistances[i];
 			const FVector2D From(D - 2.f, -27.5f);
-			const float Dist = SegmentDistance(FVector2D(X, Y), From, FVector2D(D - 0.5f, TargetY(i)));
+			const float Dist = Desert::SegmentDistance(FVector2D(X, Y), From, FVector2D(D - 0.5f, TargetY(i)));
 			Soil = FMath::Max(Soil, 0.55f * (1.f - FMath::SmoothStep(0.2f, 0.7f, Dist + (Noise(X, Y, 0.7f, 3.f) - 0.5f) * 0.4f)));
 			// The ground right behind each target stand is trampled bare.
-			Soil = FMath::Max(Soil, 0.6f * (1.f - FMath::SmoothStep(0.6f, 2.f, FVector2D::Distance(FVector2D(X, Y), FVector2D(D + 0.4f, TargetY(i))))));
+			Soil = FMath::Max(Soil, 0.6f * (1.f - FMath::SmoothStep(0.6f, 2.f, static_cast<float>(FVector2D::Distance(FVector2D(X, Y), FVector2D(D + 0.4f, TargetY(i)))))));
 		}
 	}
 	const float Berm = BackstopHeightAt(X, Y);
@@ -755,6 +754,7 @@ void AHoldoverDesertRange::FindAssets()
 			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, this);
 			MID->SetVectorParameterValue(TEXT("Tint"), DryGrassTint);
 			DryGrassMats.Add(M, MID);
+			KeepAlive.Add(MID);
 		}
 	}
 
@@ -765,7 +765,7 @@ void AHoldoverDesertRange::FindAssets()
 	{
 		for (const UStaticMesh* M : *L)
 		{
-			UE_LOG(LogTemp, Log, TEXT("[Holdover] Desert mesh %s: %.2f m tall, %.2f m wide"), *M->GetName(), HeightM(M), WidthM(M));
+			UE_LOG(LogTemp, Log, TEXT("[Holdover] Desert mesh %s: %.2f m tall, %.2f m wide"), *M->GetName(), Desert::HeightM(M), Desert::WidthM(M));
 		}
 	}
 }
@@ -828,7 +828,7 @@ void AHoldoverDesertRange::AddStatic(UStaticMesh* Mesh, const FTransform& T, boo
 
 bool AHoldoverDesertRange::PlaceFrom(const TArray<UStaticMesh*>& L, FRandomStream& R, const FTransform& T, bool bCollide, float CullM, bool bShadow, UMaterialInterface* Override)
 {
-	if (UStaticMesh* M = Pick(L, R))
+	if (UStaticMesh* M = Desert::Pick(L, R))
 	{
 		AddStatic(M, T, bCollide, CullM, bShadow, Override);
 		return true;
@@ -855,7 +855,7 @@ void AHoldoverDesertRange::PileKoppies(FRandomStream& R)
 {
 	// Each granite hill wears a jumble of rounded boulders, biggest on its crown, rock faces on its steep side.
 	int32 Placed = 0;
-	for (const FKoppie& K : Koppies)
+	for (const Desert::FKoppie& K : Desert::Koppies)
 	{
 		const float Area = UE_PI * K.R * K.R;
 		const bool bInside = InDetail(K.X, K.Y);
@@ -886,31 +886,31 @@ void AHoldoverDesertRange::PileKoppies(FRandomStream& R)
 				List = &BoulderPiles;
 				Want = L.FRandRange(4.f, 9.f);
 			}
-			UStaticMesh* M = Pick(*List, L);
+			UStaticMesh* M = Desert::Pick(*List, L);
 			if (!M)
 			{
 				continue;
 			}
-			const float S = FMath::Clamp(Want / SizeM(M), 0.2f, 12.f);
-			const float Sink = HeightM(M) * S * 100.f * L.FRandRange(0.15f, 0.35f);
+			const float S = FMath::Clamp(Want / Desert::SizeM(M), 0.2f, 12.f);
+			const float Sink = Desert::HeightM(M) * S * 100.f * L.FRandRange(0.15f, 0.35f);
 			AddStatic(M, FTransform(FRotator(L.FRandRange(-10.f, 10.f), L.FRandRange(0.f, 360.f), L.FRandRange(-10.f, 10.f)),
-				AtLow(PX, PY, WidthM(M) * S * 0.35f, Sink), FVector(S * L.FRandRange(0.9f, 1.1f), S * L.FRandRange(0.9f, 1.1f), S * L.FRandRange(0.8f, 1.05f))),
+				AtLow(PX, PY, Desert::WidthM(M) * S * 0.35f, Sink), FVector(S * L.FRandRange(0.9f, 1.1f), S * L.FRandRange(0.9f, 1.1f), S * L.FRandRange(0.8f, 1.05f))),
 				true, 0.f);
 			++Placed;
 			// Smaller boulders tumbled at its foot.
 			const int32 Kids = bInside ? L.RandRange(0, 3) : 0;
 			for (int32 k = 0; k < Kids; ++k)
 			{
-				UStaticMesh* B = Pick(Boulders, L);
+				UStaticMesh* B = Desert::Pick(Boulders, L);
 				const float KA = L.FRandRange(0.f, UE_TWO_PI), KD = Want * L.FRandRange(0.5f, 0.9f);
 				const float QX = PX + KD * FMath::Cos(KA), QY = PY + KD * FMath::Sin(KA);
 				if (!B || KeepClear(QX, QY, 3.f))
 				{
 					continue;
 				}
-				const float KS = FMath::Clamp(L.FRandRange(0.6f, 2.2f) / SizeM(B), 0.1f, 6.f);
+				const float KS = FMath::Clamp(L.FRandRange(0.6f, 2.2f) / Desert::SizeM(B), 0.1f, 6.f);
 				AddStatic(B, FTransform(FRotator(L.FRandRange(-20.f, 20.f), L.FRandRange(0.f, 360.f), L.FRandRange(-20.f, 20.f)),
-					AtLow(QX, QY, 0.3f, HeightM(B) * KS * 100.f * 0.25f), FVector(KS)), true, 0.f);
+					AtLow(QX, QY, 0.3f, Desert::HeightM(B) * KS * 100.f * 0.25f), FVector(KS)), true, 0.f);
 				++Placed;
 			}
 		}
@@ -939,15 +939,15 @@ void AHoldoverDesertRange::ScatterOutcrops(FRandomStream& R)
 			FRandomStream L(R.RandHelper(1 << 30));
 			const bool bLane = LaneOpen(PX, PY) > 0.3f;
 			// In the lane only low, half-buried rocks.
-			UStaticMesh* M = Pick(bLane || L.FRand() < 0.55f ? Rocks : Boulders, L);
+			UStaticMesh* M = Desert::Pick(bLane || L.FRand() < 0.55f ? Rocks : Boulders, L);
 			if (!M)
 			{
 				continue;
 			}
 			const float Want = bLane ? L.FRandRange(0.3f, 0.8f) : L.FRandRange(0.5f, 2.6f);
-			const float S = FMath::Clamp(Want / SizeM(M), 0.1f, 8.f);
+			const float S = FMath::Clamp(Want / Desert::SizeM(M), 0.1f, 8.f);
 			AddStatic(M, FTransform(FRotator(L.FRandRange(-15.f, 15.f), L.FRandRange(0.f, 360.f), L.FRandRange(-15.f, 15.f)),
-				AtLow(PX, PY, WidthM(M) * S * 0.3f, HeightM(M) * S * 100.f * L.FRandRange(0.25f, 0.5f)), FVector(S)), true, Want < 1.f ? SmallCull * 2.f : 0.f);
+				AtLow(PX, PY, Desert::WidthM(M) * S * 0.3f, Desert::HeightM(M) * S * 100.f * L.FRandRange(0.25f, 0.5f)), FVector(S)), true, Want < 1.f ? SmallCull * 2.f : 0.f);
 			++Placed;
 		}
 	}
@@ -979,14 +979,14 @@ void AHoldoverDesertRange::ScatterStones(FRandomStream& R)
 			FRandomStream L(R.RandHelper(1 << 30));
 			const float U = L.FRand();
 			const TArray<UStaticMesh*>& List = U < 0.55f ? Stones : (U < 0.8f ? Pebbles : Rocks);
-			UStaticMesh* M = Pick(List.Num() > 0 ? List : Stones, L);
+			UStaticMesh* M = Desert::Pick(List.Num() > 0 ? List : Stones, L);
 			if (!M)
 			{
 				continue;
 			}
-			const float Want = &List == &Rocks ? L.FRandRange(0.12f, 0.3f) : L.FRandRange(0.4f, 1.2f) * FMath::Min(SizeM(M), 1.2f);
-			const float S = FMath::Clamp(Want / SizeM(M), 0.05f, 3.f);
-			AddStatic(M, FTransform(FRotator(L.FRandRange(-10.f, 10.f), L.FRandRange(0.f, 360.f), 0.f), At(PX, PY, HeightM(M) * S * 30.f), FVector(S)),
+			const float Want = &List == &Rocks ? L.FRandRange(0.12f, 0.3f) : L.FRandRange(0.4f, 1.2f) * FMath::Min(Desert::SizeM(M), 1.2f);
+			const float S = FMath::Clamp(Want / Desert::SizeM(M), 0.05f, 3.f);
+			AddStatic(M, FTransform(FRotator(L.FRandRange(-10.f, 10.f), L.FRandRange(0.f, 360.f), 0.f), At(PX, PY, Desert::HeightM(M) * S * 30.f), FVector(S)),
 				false, SmallCull, false);
 			++Placed;
 		}
@@ -1022,11 +1022,11 @@ void AHoldoverDesertRange::GrowQuiverTrees(FRandomStream& R)
 			}
 			FRandomStream L(R.RandHelper(1 << 30));
 			const bool bDead = DeadQuiver.Num() > 0 && L.FRand() < 0.12f;
-			UStaticMesh* M = Pick(bDead ? DeadQuiver : QuiverTrees, L);
+			UStaticMesh* M = Desert::Pick(bDead ? DeadQuiver : QuiverTrees, L);
 			const float Want = bDead ? L.FRandRange(1.5f, 4.f) : L.FRandRange(2.5f, 7.f);
-			const float S = FMath::Clamp(Want / HeightM(M), 0.3f, 4.f);
+			const float S = FMath::Clamp(Want / Desert::HeightM(M), 0.3f, 4.f);
 			const FVector Scale(S * L.FRandRange(0.9f, 1.1f), S * L.FRandRange(0.9f, 1.1f), S);
-			AddStatic(M, Stand(AtLow(PX, PY, 0.5f, 10.f), L.FRandRange(0.f, 360.f), bDead ? L.FRandRange(0.f, 25.f) : L.FRandRange(0.f, 6.f),
+			AddStatic(M, Desert::Stand(AtLow(PX, PY, 0.5f, 10.f), L.FRandRange(0.f, 360.f), bDead ? L.FRandRange(0.f, 25.f) : L.FRandRange(0.f, 6.f),
 				L.FRandRange(0.f, 360.f), Scale), true, 0.f);
 			++Placed;
 			// Fallen leaves and bark round its foot.
@@ -1034,8 +1034,8 @@ void AHoldoverDesertRange::GrowQuiverTrees(FRandomStream& R)
 			{
 				const float A = L.FRandRange(0.f, UE_TWO_PI), D = L.FRandRange(0.3f, Want * 0.5f);
 				const float QX = PX + D * FMath::Cos(A), QY = PY + D * FMath::Sin(A);
-				UStaticMesh* B = Pick(Litter, L);
-				const float BS = FMath::Clamp(L.FRandRange(0.15f, 0.5f) / SizeM(B), 0.05f, 3.f);
+				UStaticMesh* B = Desert::Pick(Litter, L);
+				const float BS = FMath::Clamp(L.FRandRange(0.15f, 0.5f) / Desert::SizeM(B), 0.05f, 3.f);
 				AddStatic(B, FTransform(FRotator(0.f, L.FRandRange(0.f, 360.f), 0.f), At(QX, QY, 1.f), FVector(BS)), false, SmallCull, false);
 			}
 		}
@@ -1043,10 +1043,10 @@ void AHoldoverDesertRange::GrowQuiverTrees(FRandomStream& R)
 	// Two by the firing line, so the place has its character from the first look.
 	for (const FVector2D& P : { FVector2D(-18.f, 21.f), FVector2D(9.f, -40.f) })
 	{
-		FRandomStream L(Seed + static_cast<int32>(P.X * 7.f));
-		UStaticMesh* M = Pick(QuiverTrees, L);
-		const float S = FMath::Clamp(L.FRandRange(4.f, 5.5f) / HeightM(M), 0.3f, 4.f);
-		AddStatic(M, Stand(AtLow(P.X, P.Y, 0.5f, 10.f), L.FRandRange(0.f, 360.f), 3.f, L.FRandRange(0.f, 360.f), FVector(S)), true, 0.f);
+		FRandomStream L(Seed + static_cast<int32>(P.X * 7.0));
+		UStaticMesh* M = Desert::Pick(QuiverTrees, L);
+		const float S = FMath::Clamp(L.FRandRange(4.f, 5.5f) / Desert::HeightM(M), 0.3f, 4.f);
+		AddStatic(M, Desert::Stand(AtLow(static_cast<float>(P.X), static_cast<float>(P.Y), 0.5f, 10.f), L.FRandRange(0.f, 360.f), 3.f, L.FRandRange(0.f, 360.f), FVector(S)), true, 0.f);
 		++Placed;
 	}
 	UE_LOG(LogTemp, Log, TEXT("[Holdover] Desert: %d quiver trees"), Placed);
@@ -1082,15 +1082,15 @@ void AHoldoverDesertRange::GrowShrubs(FRandomStream& R)
 			const bool bLow = KeepLow(PX, PY);
 			const bool bBig = !bLow && BigShrubs.Num() > 0 && L.FRand() < (Wd < 9.f || Rocky > 0.15f ? 0.4f : 0.12f);
 			const TArray<UStaticMesh*>& List = bBig ? BigShrubs : (bLow ? LowShrubs : Shrubs);
-			UStaticMesh* M = Pick(List.Num() > 0 ? List : Shrubs, L);
+			UStaticMesh* M = Desert::Pick(List.Num() > 0 ? List : Shrubs, L);
 			if (!M)
 			{
 				continue;
 			}
 			const float Want = bBig ? L.FRandRange(1.4f, 3.2f) : (bLow ? L.FRandRange(0.25f, 0.55f) : L.FRandRange(0.4f, 1.3f));
-			const float S = FMath::Clamp(Want / HeightM(M), 0.15f, 4.f);
+			const float S = FMath::Clamp(Want / Desert::HeightM(M), 0.15f, 4.f);
 			const FVector Scale(S * L.FRandRange(0.85f, 1.2f), S * L.FRandRange(0.85f, 1.2f), S);
-			AddStatic(M, Stand(AtLow(PX, PY, 0.2f, 4.f), L.FRandRange(0.f, 360.f), L.FRandRange(0.f, 6.f), L.FRandRange(0.f, 360.f), Scale),
+			AddStatic(M, Desert::Stand(AtLow(PX, PY, 0.2f, 4.f), L.FRandRange(0.f, 360.f), L.FRandRange(0.f, 6.f), L.FRandRange(0.f, 360.f), Scale),
 				false, bBig ? 0.f : 260.f, true);
 			++Placed;
 		}
@@ -1121,9 +1121,9 @@ void AHoldoverDesertRange::GrowSucculents(FRandomStream& R)
 				continue;
 			}
 			FRandomStream L(R.RandHelper(1 << 30));
-			UStaticMesh* M = Pick(Succulents, L);
+			UStaticMesh* M = Desert::Pick(Succulents, L);
 			const float Want = L.FRandRange(0.15f, 0.55f);
-			const float S = FMath::Clamp(Want / SizeM(M), 0.1f, 4.f);
+			const float S = FMath::Clamp(Want / Desert::SizeM(M), 0.1f, 4.f);
 			AddStatic(M, FTransform(FRotator(L.FRandRange(-5.f, 5.f), L.FRandRange(0.f, 360.f), 0.f), At(PX, PY, 1.f), FVector(S)), false, SmallCull, false);
 			++Placed;
 		}
@@ -1170,7 +1170,7 @@ void AHoldoverDesertRange::GrowGrass(FRandomStream& R)
 			{
 				const float QX = PX + (k ? L.FRandRange(-0.35f, 0.35f) : 0.f), QY = PY + (k ? L.FRandRange(-0.35f, 0.35f) : 0.f);
 				const float S = L.FRandRange(0.45f, 1.1f) * (KeepLow(QX, QY) ? 0.7f : 1.f);
-				UStaticMesh* M = Pick(Grass, L);
+				UStaticMesh* M = Desert::Pick(Grass, L);
 				AddStatic(M, FTransform(FRotator(L.FRandRange(-6.f, 6.f), L.FRandRange(0.f, 360.f), 0.f), At(QX, QY, 2.f), FVector(S, S, S * L.FRandRange(0.8f, 1.3f))),
 					false, SmallCull, false, DryGrassMats.FindRef(M));
 				++Placed;
@@ -1207,7 +1207,7 @@ void AHoldoverDesertRange::GrowFlowers(FRandomStream& R)
 			for (int32 k = 0; k < N; ++k)
 			{
 				const float QX = PX + L.FRandRange(-1.f, 1.f), QY = PY + L.FRandRange(-1.f, 1.f);
-				const float S = FMath::Clamp(L.FRandRange(0.12f, 0.3f) / SizeM(M), 0.1f, 4.f);
+				const float S = FMath::Clamp(L.FRandRange(0.12f, 0.3f) / Desert::SizeM(M), 0.1f, 4.f);
 				AddStatic(M, FTransform(FRotator(L.FRandRange(-5.f, 5.f), L.FRandRange(0.f, 360.f), 0.f), At(QX, QY, 1.f), FVector(S)), false, SmallCull * 0.8f, false);
 				++Placed;
 			}
@@ -1238,13 +1238,13 @@ void AHoldoverDesertRange::ScatterDeadWood(FRandomStream& R)
 			}
 			FRandomStream L(R.RandHelper(1 << 30));
 			const bool bStick = L.FRand() < 0.6f;
-			UStaticMesh* M = Pick(bStick ? DeadWood : Litter, L);
+			UStaticMesh* M = Desert::Pick(bStick ? DeadWood : Litter, L);
 			if (!M)
 			{
 				continue;
 			}
 			const float Want = bStick ? L.FRandRange(0.4f, 1.6f) : L.FRandRange(0.2f, 0.6f);
-			const float S = FMath::Clamp(Want / SizeM(M), 0.05f, 4.f);
+			const float S = FMath::Clamp(Want / Desert::SizeM(M), 0.05f, 4.f);
 			AddStatic(M, FTransform(FRotator(L.FRandRange(-6.f, 6.f), L.FRandRange(0.f, 360.f), L.FRandRange(-6.f, 6.f)), At(PX, PY, 2.f), FVector(S)),
 				false, SmallCull, false);
 			++Placed;
@@ -1326,20 +1326,36 @@ UStaticMeshComponent* AHoldoverDesertRange::Beam(const FVector& A, const FVector
 
 UStaticMeshComponent* AHoldoverDesertRange::Rod(const FVector& A, const FVector& B, float Diameter, UMaterialInterface* Mat, const FLinearColor& Color, bool bCollide)
 {
-	// A cylinder from A to B (cm).
+	// A cylinder from A to B (cm). Without collision it joins an instanced batch (fence posts, wires: thousands).
 	const FVector D = B - A;
 	const FRotator Rot = FRotationMatrix::MakeFromZ(D.GetSafeNormal()).Rotator();
-	UStaticMeshComponent* C = HoldoverShapes::AddShape(this, Root, HoldoverShapes::Cylinder(), (A + B) * 0.5f, Rot, FVector(Diameter, Diameter, D.Size()), Color, bCollide);
-	if (C)
+	if (!bCollide)
 	{
-		if (Mat)
+		UMaterialInterface* Use = Mat;
+		if (!Use)
 		{
-			C->SetMaterial(0, Mat);
+			const uint32 Key = Color.ToFColor(false).DWColor();
+			if (UMaterialInterface** Found = ColorMats.Find(Key))
+			{
+				Use = *Found;
+			}
+			else if (UMaterialInterface* BaseMat = HoldoverShapes::BaseMaterial())
+			{
+				UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BaseMat, this);
+				MID->SetVectorParameterValue(TEXT("Color"), Color);
+				KeepAlive.Add(MID);
+				ColorMats.Add(Key, MID);
+				Use = MID;
+			}
 		}
-		if (Diameter < 2.f)
-		{
-			C->SetCastShadow(false);
-		}
+		AddStatic(HoldoverShapes::Cylinder(), FTransform(Rot, (A + B) * 0.5f, FVector(Diameter / 100.f, Diameter / 100.f, D.Size() / 100.f)),
+			false, Diameter < 2.f ? 700.f : 0.f, Diameter >= 2.f, Use);
+		return nullptr;
+	}
+	UStaticMeshComponent* C = HoldoverShapes::AddShape(this, Root, HoldoverShapes::Cylinder(), (A + B) * 0.5f, Rot, FVector(Diameter, Diameter, D.Size()), Color, bCollide);
+	if (C && Mat)
+	{
+		C->SetMaterial(0, Mat);
 	}
 	return C;
 }
@@ -1499,7 +1515,7 @@ void AHoldoverDesertRange::PlaceRangeProps()
 	HoldoverShapes::AddShape(this, Root, HoldoverShapes::Cube(), FVector(125.f, 0.f, 12.4f), FRotator::ZeroRotator, FVector(8.f, 2200.f, 1.f), FLinearColor(0.75f, 0.55f, 0.05f), false);
 
 	// Distance boards along the left, facing you.
-	for (const int32 D : SignDistances)
+	for (const int32 D : Desert::SignDistances)
 	{
 		const float X = static_cast<float>(D);
 		const FString Id = FString::FromInt(D);
@@ -1546,12 +1562,13 @@ void AHoldoverDesertRange::BuildFences()
 		for (int32 i = 0; i <= N; ++i)
 		{
 			const FVector2D P = FMath::Lerp(A, B, static_cast<float>(i) / N) + FVector2D(L.FRandRange(-0.15f, 0.15f), L.FRandRange(-0.15f, 0.15f));
-			if (KeepClear(P.X, P.Y, 0.f) && TrackDistance(P.X, P.Y) < 2.5f)
+			const float PX = static_cast<float>(P.X), PY = static_cast<float>(P.Y);
+			if (KeepClear(PX, PY, 0.f) && TrackDistance(PX, PY) < 2.5f)
 			{
 				Tops.Add(FVector::ZeroVector); // a gap where the track goes through
 				continue;
 			}
-			const FVector G = At(P.X, P.Y);
+			const FVector G = At(PX, PY);
 			const float H = (i % 6 == 0 ? 135.f : 118.f) + L.FRandRange(-6.f, 6.f);
 			const FVector Lean(L.FRandRange(-5.f, 5.f), L.FRandRange(-5.f, 5.f), 0.f);
 			Rod(G - FVector(0, 0, 30.f), G + FVector(0, 0, H) + Lean, i % 6 == 0 ? 14.f : 9.f, Timber, FLinearColor(0.35f, 0.3f, 0.24f), false);
@@ -1587,11 +1604,11 @@ void AHoldoverDesertRange::BuildPowerLine()
 	bool bHave = false;
 	for (float Y = -1400.f; Y <= 1400.f; Y += 70.f)
 	{
-		const float X = -95.f + 25.f * Wobble(Y * 0.2f, 1.7f);
+		const float X = -95.f + 25.f * Desert::Wobble(Y * 0.2f, 1.7f);
 		const FVector G = At(X, Y);
 		const float H = 900.f;
 		Rod(G - FVector(0, 0, 80.f), G + FVector(0, 0, H), 24.f, Timber, FLinearColor(0.3f, 0.25f, 0.2f), FMath::Abs(Y) < 240.f);
-		Beam(G + FVector(0, -130.f, H - 40.f), G + FVector(0, 130.f, H - 40.f), 10.f, 10.f, Timber, 0.f, false);
+		Rod(G + FVector(0, -130.f, H - 40.f), G + FVector(0, 130.f, H - 40.f), 11.f, Timber, FLinearColor(0.3f, 0.25f, 0.2f), false);
 		const FVector Pts[3] = { G + FVector(0, -115.f, H - 30.f), G + FVector(0, 0.f, H + 5.f), G + FVector(0, 115.f, H - 30.f) };
 		if (bHave)
 		{
@@ -1773,7 +1790,7 @@ void AHoldoverDesertRange::UpdateRangeShots(float DeltaSeconds)
 		ShotClock = 0.f;
 	}
 	const int32 Spot = (ShotStep - 1) / 2;
-	if (Spot >= UE_ARRAY_COUNT(Shots))
+	if (Spot >= UE_ARRAY_COUNT(Desert::Shots))
 	{
 		if (Mode == 1)
 		{
@@ -1782,7 +1799,7 @@ void AHoldoverDesertRange::UpdateRangeShots(float DeltaSeconds)
 		}
 		return;
 	}
-	const FShot& S = Shots[Spot];
+	const Desert::FShot& S = Desert::Shots[Spot];
 	if ((ShotStep % 2) == 1)
 	{
 		if (ShotCamera)

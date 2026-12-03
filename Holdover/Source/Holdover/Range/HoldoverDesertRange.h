@@ -288,9 +288,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UPhysicalMaterial> MetalPhys;
 
-	/** The dry, bleached material for each grass mesh (the meshes' own material is summer green). */
-	UPROPERTY(Transient)
-	TMap<TObjectPtr<UStaticMesh>, TObjectPtr<UMaterialInterface>> DryGrassMats;
+	/** The dry, bleached material for each grass mesh (the meshes' own material is summer green); kept alive by KeepAlive. */
+	TMap<UStaticMesh*, UMaterialInterface*> DryGrassMats;
+
+	/** Plain-colour versions of the engine shape material, for instanced rods (wires); kept alive by KeepAlive. */
+	TMap<uint32, UMaterialInterface*> ColorMats;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UObject>> KeepAlive;
