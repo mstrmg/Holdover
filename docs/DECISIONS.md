@@ -99,3 +99,15 @@ Miles asked for realistic, detailed ballistics per caliber (drop and wind). Choi
 - Ricochets and wood penetration are on for every bullet. A ricochet tumbles the bullet and slows it; it can still hit something downrange.
 - The 1911 has left-hand rifling (as the original): its bullets drift slightly left.
 
+
+## Gun attachments (2026-12-03)
+Miles asked for gun customization (optics, a suppressor with sound and flash changes, ammo choice), "detailed". Choices made inside that, for review (details in docs/weapons/ATTACHMENTS.md):
+- Three optics: a pistol red dot (pistols only), a 30 mm tube red dot and a 4x prism (rifles and the carbine). No magnified optic on pistols, no long-range scope yet.
+- Red dots are drawn by the game exactly where the optic points, so head position never moves the dot. The 4x prism shows a real magnified picture with scope shadow when the eye is off; when aiming, the gun moves up to 8 cm toward or away from the eye so the eye sits at the prism's eye relief.
+- Where an optic sits: red dots in the middle of the rail, the prism as far back as its eye relief needs. On the M16 the rail bolts to the carry handle (a high sight line, as on the real rifle). On the AK a side mount with a rail over the dust cover. On the pistols a plate over the rear sight, so the dot moves with the slide when it cycles.
+- On the AR carbine the flip-up rear sight folds down when an optic is fitted.
+- Zero distances: pistol dot 25 m, tube dot 50 m, prism 100 m, each for the chosen load.
+- Suppressors: one per cartridge. The first shot after 25 seconds of rest is louder with a bigger flash (first round pop). The supersonic crack still sounds for every load faster than sound. Point of impact moves 1 to 2 MOA with a can on, different for each gun. Rifles spit gas back at the face; actions run faster and throw brass farther. Cans heat up, steam, shimmer and glow past 450 C.
+- Recoil scales with the load's momentum (bullet plus powder gas) against the gun's default load, and a can softens it 12 to 20%.
+- Changing the ammo refills the magazines with the new load and empties the chamber (as if unloaded and loaded again); changing an optic or can does not touch the ammo.
+- The Gunsmith is a page of the pause menu (Esc or Tab), not a workbench in the world; choices are saved per gun.

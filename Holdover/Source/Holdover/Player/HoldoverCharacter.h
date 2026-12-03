@@ -14,6 +14,7 @@ class UHoldoverGunAnimator;
 class UHoldoverBodyRig;
 class UHoldoverGunData;
 class AHoldoverGun;
+struct FHoldoverGunLoadout;
 class UAnimInstance;
 class USkeletalMesh;
 class USkeletalMeshComponent;
@@ -51,7 +52,7 @@ public:
 	 * Fits an optic, suppressor and ammo to a gun and saves the choice. A new ammo choice refills that gun's
 	 * magazines with it (the gun is reloaded with an empty chamber, as after Reset range).
 	 */
-	void SetGunLoadout(int32 Slot, const struct FHoldoverGunLoadout& Loadout);
+	void SetGunLoadout(int32 Slot, const FHoldoverGunLoadout& Loadout);
 
 	/** Switches to the gun in the given slot (0 = M9, 1 = AK, 2 = 1911, 3 = FAL, 4 = AR). */
 	void SelectGun(int32 Slot);

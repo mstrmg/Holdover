@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "HoldoverAttachmentCatalog.generated.h"
 
+class UStaticMesh;
+
 /**
  * Every optic, mount and suppressor in the game, and which gun takes which. Numbers come from the Blender build
  * (tools/blender/build_attachments.py, which prints them as it builds) and from real parts of the same kind;
@@ -172,5 +174,5 @@ namespace HoldoverAttachmentCatalog
 	HOLDOVER_API void Save(FName GunId, const FHoldoverGunLoadout& Loadout);
 
 	/** Loads /Game/Attachments/<Name>.<Name> (null if not imported yet). */
-	HOLDOVER_API class UStaticMesh* LoadMesh(const FString& Name);
+	HOLDOVER_API UStaticMesh* LoadMesh(const FString& Name);
 }
