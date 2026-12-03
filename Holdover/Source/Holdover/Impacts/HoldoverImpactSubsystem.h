@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "Engine/HitResult.h"
+#include "Core/HoldoverBulletReceiver.h"
 #include "HoldoverImpactSubsystem.generated.h"
 
 class AActor;
@@ -13,8 +14,6 @@ class UPrimitiveComponent;
 class USoundAttenuation;
 class USoundBase;
 class USoundConcurrency;
-struct FHoldoverBulletImpact;
-enum class EHoldoverImpactResult : uint8;
 
 /** What a bullet struck, as far as the look and sound of the impact go (finer than the physical surfaces). */
 UENUM(BlueprintType)
@@ -62,7 +61,7 @@ public:
 	static void ClearMarksOn(AActor* Actor);
 
 	/** The impact of one bullet contact. Velocity in cm/s at contact. bExit: the bullet is coming out of this surface. */
-	void SpawnImpact(const FHitResult& Hit, const FVector& Velocity, float MassKg, float DiameterCm, bool bExit, bool bRicochet, bool bPassedThrough);
+	void SpawnImpact(const FHitResult& Hit, const FVector& Velocity, float MassKg, float DiameterCm, bool bExit, bool bRicochet, bool bPassedThrough, bool bTumbling = false);
 
 	/** Decides what the hit surface looks and sounds like. */
 	EHoldoverImpactSurface ClassifySurface(const FHitResult& Hit) const;
@@ -188,7 +187,7 @@ private:
 	float AlongRoll(const FVector& Normal, const FVector& Dir) const;
 
 	// ---------------------------------------------------------------- per surface
-	void ImpactPaper(const FHitResult& Hit, const FVector& Dir, float Speed, float Diameter, bool bCardOnly, bool bRifle);
+	void ImpactPaper(const FHitResult& Hit, const FVector& Dir, float Speed, float Diameter, bool bCardOnly, bool bRifle, bool bTumbling);
 	void ImpactSteel(const FHitResult& Hit, const FVector& Dir, float Speed, float Diameter, float Energy, bool bRifle);
 	void ImpactWood(const FHitResult& Hit, const FVector& Dir, float Speed, float Diameter, float Energy, bool bExit, bool bBark);
 	void ImpactGround(const FHitResult& Hit, const FVector& Dir, float Speed, float Diameter, float Energy, EHoldoverImpactSurface Surface, bool bRicochet);
@@ -254,10 +253,48 @@ private:
 	FDelegateHandle BallisticsHandle;
 
 	// Test pictures (holdover.ImpactShots)
-	int32 TestStep = -1;
+	struct FTestShot
+	{
+		FName Load;
+		FVector2D Offset = FVector2D::ZeroVector; // cm on the surface (right, up)
+		bool bSlowMo = false;
+		float FromAngleDeg = 0.f;                 // turns the line of fire sideways (glancing hits)
+	};
+	struct FTestStation
+	{
+		FString Name;
+		EHoldoverImpactSurface Force = EHoldoverImpactSurface::Default; // ground stations: this surface, not a weighted pick
+		bool bForce = false;
+		FVector Target = FVector::ZeroVector;
+		FVector Normal = FVector::UpVector;
+		FVector From = FVector::ZeroVector;      // where the bullets come from
+		FVector SideCam = FVector::ZeroVector;   // slow-motion pictures
+		FVector CloseCam = FVector::ZeroVector;  // the mark close up
+		FVector BackCam = FVector::ZeroVector;   // behind (paper), zero = none
+		TArray<FTestShot> Shots;
+	};
+	void BuildTestStations();
+	void PlaceTestCamera(const FVector& At, const FVector& LookAt);
+	void TestScreenshot(const FString& Label);
+
+	TArray<FTestStation> TestStations;
+	int32 TestStep = -1;       // -1 off, 0 starting, 1 running
+	int32 TestStation = 0;
+	int32 TestShot = 0;
+	int32 TestPhase = 0;
+	int32 TestFrame = 0;
 	float TestClock = 0.f;
-	int32 TestShotIndex = 0;
+	float TestImpactTime = -1.f;
+	float TestFireTime = -1.f;
+	bool bTestForce = false;
+	EHoldoverImpactSurface TestForce = EHoldoverImpactSurface::Default;
 	TArray<FString> TestLog;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> TestCamera;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> TestPlate;
 
 	static constexpr int32 NumBits = 700;
 	static constexpr int32 NumDust = 220;

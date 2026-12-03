@@ -1,5 +1,7 @@
 #include "Impacts/HoldoverImpactSubsystem.h"
 
+#include "Audio/HoldoverAudio.h"
+#include "Ballistics/HoldoverAmmo.h"
 #include "Ballistics/HoldoverBallisticsSubsystem.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -22,6 +24,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/App.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Range/HoldoverPaperTarget.h"
@@ -249,7 +253,8 @@ void UHoldoverImpactSubsystem::ClearMarksOn(AActor* Actor)
 void UHoldoverImpactSubsystem::OnBallisticsImpact(const FHoldoverBulletImpact& Impact, EHoldoverImpactResult Result)
 {
 	SpawnImpact(Impact.Hit, Impact.Velocity, Impact.MassKg, Impact.DiameterCm,
-		Result == EHoldoverImpactResult::Exited, Result == EHoldoverImpactResult::Ricocheted, Result == EHoldoverImpactResult::PassedThrough);
+		Result == EHoldoverImpactResult::Exited || Impact.bExit, Result == EHoldoverImpactResult::Ricocheted, Result == EHoldoverImpactResult::PassedThrough,
+		Impact.bTumbling);
 }
 
 const TCHAR* UHoldoverImpactSubsystem::SurfaceName(EHoldoverImpactSurface Surface)
@@ -345,7 +350,7 @@ EHoldoverImpactSurface UHoldoverImpactSubsystem::ClassifySurface(const FHitResul
 }
 
 void UHoldoverImpactSubsystem::SpawnImpact(const FHitResult& Hit, const FVector& Velocity, float MassKg, float DiameterCm,
-	bool bExit, bool bRicochet, bool bPassedThrough)
+	bool bExit, bool bRicochet, bool bPassedThrough, bool bTumbling)
 {
 	EnsureReady();
 	if (!Holder)
@@ -357,7 +362,12 @@ void UHoldoverImpactSubsystem::SpawnImpact(const FHitResult& Hit, const FVector&
 	const float Energy = 0.5f * FMath::Max(MassKg, 0.001f) * Speed * Speed; // J
 	const float Diameter = FMath::Max(DiameterCm, 0.4f);
 	const bool bRifle = Speed >= RifleSpeed;
-	const EHoldoverImpactSurface Surface = ClassifySurface(Hit);
+	EHoldoverImpactSurface Surface = ClassifySurface(Hit);
+	if (bTestForce && (Surface == EHoldoverImpactSurface::Dirt || Surface == EHoldoverImpactSurface::Litter || Surface == EHoldoverImpactSurface::Grass
+		|| Surface == EHoldoverImpactSurface::Moss || Surface == EHoldoverImpactSurface::Gravel))
+	{
+		Surface = TestForce;
+	}
 
 	if (TestStep >= 0)
 	{
@@ -372,7 +382,7 @@ void UHoldoverImpactSubsystem::SpawnImpact(const FHitResult& Hit, const FVector&
 	case EHoldoverImpactSurface::Cardboard:
 		if (!bExit)
 		{
-			ImpactPaper(Hit, Dir, Speed, Diameter, Surface == EHoldoverImpactSurface::Cardboard, bRifle);
+			ImpactPaper(Hit, Dir, Speed, Diameter, Surface == EHoldoverImpactSurface::Cardboard, bRifle, bTumbling);
 		}
 		break;
 	case EHoldoverImpactSurface::Steel:
@@ -488,13 +498,14 @@ float UHoldoverImpactSubsystem::GrainRoll(const FHitResult& Hit, const FVector& 
 // ===========================================================================
 // Paper
 
-void UHoldoverImpactSubsystem::ImpactPaper(const FHitResult& Hit, const FVector& Dir, float Speed, float Diameter, bool bCardOnly, bool bRifle)
+void UHoldoverImpactSubsystem::ImpactPaper(const FHitResult& Hit, const FVector& Dir, float Speed, float Diameter, bool bCardOnly, bool bRifle, bool bTumbling)
 {
 	const FVector N = Hit.ImpactNormal;
-	const float Cos = FMath::Clamp(-FVector::DotProduct(Dir, N), 0.35f, 1.f);
+	// A tumbling bullet goes through sideways: an oval "keyhole" as long as the bullet, at any turn.
+	const float Cos = bTumbling ? Rand(0.4f, 0.6f) : FMath::Clamp(-FVector::DotProduct(Dir, N), 0.35f, 1.f);
 	// The decal is 1 / HolePaper bullet radii wide: the hole comes out the bullet's own size, longer when it went in at an angle.
 	const float W = Diameter / HolePaper;
-	const float Roll = AlongRoll(N, Dir);
+	const float Roll = bTumbling ? Rand(0.f, 360.f) : AlongRoll(N, Dir);
 	const int32 Frame = bCardOnly ? 12 + FMath::RandRange(0, 3) : (bRifle ? 4 : 0) + FMath::RandRange(0, 3);
 	// Centred in front of the face so it covers the printed rings but never reaches the back of the board.
 	AddMark(EAtlas::Paper, Frame, Hit, Hit.ImpactPoint + N * 0.9f, N, W / Cos, W, 1.9f, Roll, FLinearColor::White);
@@ -1287,4 +1298,537 @@ void UHoldoverImpactSubsystem::Tick(float DeltaTime)
 	}
 
 	UpdateTestShots(DeltaTime);
+}
+
+// ===========================================================================
+// Test pictures: holdover.ImpactShots 1
+
+void UHoldoverImpactSubsystem::PlaceTestCamera(const FVector& At, const FVector& LookAt)
+{
+	if (TestCamera)
+	{
+		TestCamera->SetActorLocationAndRotation(At, (LookAt - At).Rotation());
+	}
+}
+
+void UHoldoverImpactSubsystem::TestScreenshot(const FString& Label)
+{
+	const FString File = FPaths::ProjectSavedDir() / TEXT("Screenshots/impacts") / Label + TEXT(".png");
+	FScreenshotRequest::RequestScreenshot(File, false, false);
+	TestLog.Add(FString::Printf(TEXT("picture %s"), *Label));
+	UE_LOG(LogHoldover, Log, TEXT("[Impacts] picture %s"), *File);
+}
+
+void UHoldoverImpactSubsystem::BuildTestStations()
+{
+	UWorld* World = GetWorld();
+	TestStations.Reset();
+	const FVector Up = FVector::UpVector;
+	const FName Pistol = TEXT("9x19_124_FMJ");
+	const FName Big = TEXT("45ACP_230_FMJ");
+	const FName Rifle = TEXT("762x39_123_FMJ");
+	const FName Rifle556 = TEXT("556x45_62_M855");
+
+	AHoldoverWoodsRange* Woods = nullptr;
+	for (TActorIterator<AHoldoverWoodsRange> It(World); It; ++It)
+	{
+		Woods = *It;
+		break;
+	}
+	const FTransform RangeT = Woods ? Woods->GetActorTransform() : FTransform::Identity;
+	const FVector Fwd = RangeT.GetUnitAxis(EAxis::X);
+	const FVector Right = RangeT.GetUnitAxis(EAxis::Y);
+
+	auto GroundAt = [&](float Xm, float Ym, FVector& OutP, FVector& OutN)
+	{
+		const FVector P = RangeT.TransformPosition(FVector(Xm * 100.f, Ym * 100.f, 0.f));
+		FHitResult H;
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(HoldoverImpactTest), true);
+		if (World->LineTraceSingleByChannel(H, P + Up * 3000.f, P - Up * 3000.f, ECC_HoldoverBullet, Q))
+		{
+			OutP = H.ImpactPoint;
+			OutN = H.ImpactNormal;
+			return H.GetComponent() && !H.GetComponent()->IsA<UInstancedStaticMeshComponent>();
+		}
+		return false;
+	};
+
+	// ---- Paper: a group on the nearest target, then front, close and back views.
+	{
+		AHoldoverPaperTarget* Best = nullptr;
+		float BestD = 1e9f;
+		for (TActorIterator<AHoldoverPaperTarget> It(World); It; ++It)
+		{
+			const float D = FMath::Abs(FVector::Dist2D(It->GetActorLocation(), RangeT.GetLocation()) - 700.f);
+			if (D < BestD)
+			{
+				BestD = D;
+				Best = *It;
+			}
+		}
+		if (Best)
+		{
+			FTestStation S;
+			S.Name = TEXT("paper");
+			S.Normal = Best->GetActorForwardVector();
+			const FVector R = Best->GetActorRightVector();
+			S.Target = Best->GetActorLocation() + Up * Best->CentreHeight;
+			S.From = S.Target + S.Normal * 700.f + Up * 15.f;
+			S.SideCam = S.Target + S.Normal * 70.f - R * 55.f + Up * 8.f;
+			S.CloseCam = S.Target + S.Normal * 32.f + Up * 3.f;
+			S.BackCam = S.Target - S.Normal * 55.f + R * 10.f + Up * 5.f;
+			S.Shots = { { Pistol, FVector2D(-1.5f, 2.f), true }, { Pistol, FVector2D(3.f, -1.f) }, { Pistol, FVector2D(-4.f, -3.5f) },
+				{ Big, FVector2D(5.5f, 4.f) }, { Rifle556, FVector2D(-7.f, 6.f) }, { Rifle, FVector2D(1.f, -8.f) }, { Pistol, FVector2D(12.f, -2.f) } };
+			TestStations.Add(S);
+		}
+	}
+
+	// ---- Steel: a painted plate on a post (test only), struck square by pistol and rifle, and at a glance.
+	{
+		FVector G, GN;
+		GroundAt(10.f, -3.f, G, GN);
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		TestPlate = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, P);
+		if (TestPlate)
+		{
+			USceneComponent* Root = NewObject<USceneComponent>(TestPlate, TEXT("Root"));
+			TestPlate->SetRootComponent(Root);
+			Root->RegisterComponent();
+			const FVector Centre = G + Up * 110.f;
+			Root->SetWorldLocationAndRotation(Centre, (-Fwd).Rotation());
+			UStaticMeshComponent* Plate = HoldoverShapes::AddShape(TestPlate, Root, HoldoverShapes::Cube(), FVector::ZeroVector, FRotator::ZeroRotator,
+				FVector(1.f, 30.f, 45.f), FLinearColor(0.62f, 0.6f, 0.55f), true);
+			HoldoverShapes::AddShape(TestPlate, Root, HoldoverShapes::Cube(), FVector(-4.f, 0.f, -60.f), FRotator::ZeroRotator,
+				FVector(4.f, 4.f, 120.f), FLinearColor(0.05f, 0.05f, 0.05f), true);
+			if (Plate)
+			{
+				Plate->SetCollisionResponseToChannel(ECC_HoldoverBullet, ECR_Block);
+				UPhysicalMaterial* Steel = NewObject<UPhysicalMaterial>(TestPlate);
+				Steel->SurfaceType = SurfaceType2;
+				Plate->SetPhysMaterialOverride(Steel);
+			}
+			FTestStation S;
+			S.Name = TEXT("steel");
+			S.Normal = -Fwd;
+			S.Target = Centre + S.Normal * 0.5f;
+			S.From = S.Target + S.Normal * 900.f + Up * 20.f;
+			S.SideCam = S.Target + S.Normal * 120.f + Right * 110.f + Up * 15.f;
+			S.CloseCam = S.Target + S.Normal * 45.f + Up * 4.f;
+			S.Shots = { { Rifle, FVector2D(-5.f, 8.f), true }, { Pistol, FVector2D(6.f, -6.f), true }, { Pistol, FVector2D(-8.f, -12.f) },
+				{ Big, FVector2D(7.f, 12.f) }, { Rifle556, FVector2D(0.f, 0.f) }, { Pistol, FVector2D(8.f, 4.f), false, 72.f } };
+			TestStations.Add(S);
+		}
+	}
+
+	// ---- Ground: the spot of the woods range where each kind of floor is strongest.
+	struct FGroundKind { const TCHAR* Name; EHoldoverImpactSurface Surface; int32 Channel; FName Load; };
+	const FGroundKind Kinds[] = {
+		{ TEXT("soil"), EHoldoverImpactSurface::Dirt, 1, Rifle },
+		{ TEXT("litter"), EHoldoverImpactSurface::Litter, 4, Pistol },
+		{ TEXT("grass"), EHoldoverImpactSurface::Grass, 0, Rifle556 },
+		{ TEXT("moss"), EHoldoverImpactSurface::Moss, 3, Pistol },
+		{ TEXT("gravel"), EHoldoverImpactSurface::Gravel, 2, Rifle },
+	};
+	for (const FGroundKind& K : Kinds)
+	{
+		FVector BestP = FVector::ZeroVector, BestN = Up;
+		float Best = -1.f;
+		for (float X = 3.f; X <= 60.f; X += 1.f)
+		{
+			for (float Y = -30.f; Y <= 30.f; Y += 1.f)
+			{
+				float W = 0.f;
+				if (Woods)
+				{
+					const FLinearColor C = Woods->SurfaceWeights(X, Y);
+					const float L = FMath::Max(0.f, 1.f - C.R - C.G - C.B - C.A);
+					W = K.Channel == 0 ? C.R : K.Channel == 1 ? C.G : K.Channel == 2 ? C.B : K.Channel == 3 ? C.A : L;
+				}
+				else
+				{
+					W = (X == 10.f && Y == 0.f) ? 1.f : 0.f;
+				}
+				W -= FMath::Abs(Y) * 0.004f + X * 0.002f; // prefer spots near the lane and the shooter
+				if (W > Best)
+				{
+					FVector P, N;
+					if (GroundAt(X, Y, P, N))
+					{
+						Best = W;
+						BestP = P;
+						BestN = N;
+					}
+				}
+			}
+		}
+		if (Best < 0.f)
+		{
+			continue;
+		}
+		FTestStation S;
+		S.Name = K.Name;
+		S.bForce = true;
+		S.Force = K.Surface;
+		S.Target = BestP;
+		S.Normal = BestN;
+		S.From = S.Target - Fwd * 450.f + Up * 160.f;
+		S.SideCam = S.Target + Right * 230.f - Fwd * 60.f + Up * 55.f;
+		S.CloseCam = S.Target - Fwd * 40.f + Up * 75.f;
+		S.Shots = { { K.Load, FVector2D::ZeroVector, true }, { K.Load == Pistol ? Rifle : Pistol, FVector2D(30.f, 15.f) } };
+		TestStations.Add(S);
+	}
+
+	// ---- A standing tree beside the lane, a fallen log, a rock, and a post of the shelter.
+	if (Woods)
+	{
+		for (const float Side : { 1.f, -1.f })
+		{
+			FHitResult H;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(HoldoverImpactTest), true);
+			Q.bReturnPhysicalMaterial = true;
+			FVector P, N;
+			GroundAt(14.f, 0.f, P, N);
+			if (World->LineTraceSingleByChannel(H, P + Up * 130.f, P + Up * 130.f + Right * Side * 6000.f, ECC_HoldoverBullet, Q)
+				&& ClassifySurface(H) == EHoldoverImpactSurface::Bark)
+			{
+				FTestStation S;
+				S.Name = TEXT("tree");
+				S.Target = H.ImpactPoint;
+				S.Normal = H.ImpactNormal;
+				const FVector T = FVector::CrossProduct(Up, S.Normal).GetSafeNormal();
+				S.From = S.Target + S.Normal * 500.f + Up * 25.f;
+				S.SideCam = S.Target + S.Normal * 150.f + T * 120.f + Up * 15.f;
+				S.CloseCam = S.Target + S.Normal * 45.f + Up * 3.f;
+				S.Shots = { { Rifle, FVector2D::ZeroVector, true }, { Pistol, FVector2D(-8.f, 14.f) } };
+				TestStations.Add(S);
+				break;
+			}
+		}
+
+		TInlineComponentArray<UInstancedStaticMeshComponent*> ISMs(Woods);
+		auto FindPiece = [&](std::initializer_list<const TCHAR*> Words, const TCHAR* Name, FName Load)
+		{
+			float BestD = 1e9f;
+			UInstancedStaticMeshComponent* BestC = nullptr;
+			FTransform BestT;
+			for (UInstancedStaticMeshComponent* C : ISMs)
+			{
+				if (!C || !C->GetStaticMesh() || C->GetCollisionEnabled() == ECollisionEnabled::NoCollision || !NameHas(C->GetStaticMesh()->GetName(), Words))
+				{
+					continue;
+				}
+				for (int32 i = 0; i < C->GetInstanceCount(); ++i)
+				{
+					FTransform T;
+					C->GetInstanceTransform(i, T, true);
+					const FVector L = RangeT.InverseTransformPosition(T.GetLocation()) / 100.f;
+					if (L.X < 4.f || L.X > 90.f)
+					{
+						continue;
+					}
+					const float D = FMath::Abs(L.Y) + L.X * 0.3f;
+					if (D < BestD)
+					{
+						BestD = D;
+						BestC = C;
+						BestT = T;
+					}
+				}
+			}
+			if (!BestC)
+			{
+				TestLog.Add(FString::Printf(TEXT("no %s found near the lane"), Name));
+				return;
+			}
+			// Look for its top from above and from the lane side.
+			const FVector Ctr = BestT.GetLocation() + Up * 40.f;
+			const FVector ToLane = (RangeT.TransformPosition(FVector(RangeT.InverseTransformPosition(Ctr).X, 0.f, 0.f)) - Ctr).GetSafeNormal2D();
+			FHitResult H;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(HoldoverImpactTest), true);
+			const FVector Start = Ctr + ToLane * 400.f + Up * 150.f;
+			if (!BestC->LineTraceComponent(H, Start, Ctr - ToLane * 100.f - Up * 60.f, Q))
+			{
+				TestLog.Add(FString::Printf(TEXT("%s: could not find its surface"), Name));
+				return;
+			}
+			H.Component = BestC;
+			FTestStation S;
+			S.Name = Name;
+			S.Target = H.ImpactPoint;
+			S.Normal = H.ImpactNormal;
+			S.From = S.Target + (H.ImpactNormal * 0.6f + ToLane * 0.6f + Up * 0.3f).GetSafeNormal() * 500.f;
+			const FVector T = FVector::CrossProduct(Up, ToLane).GetSafeNormal();
+			S.SideCam = S.Target + ToLane * 160.f + T * 110.f + Up * 60.f;
+			S.CloseCam = S.Target + H.ImpactNormal * 45.f + Up * 10.f;
+			S.Shots = { { Load, FVector2D::ZeroVector, true }, { Load == Pistol ? Rifle : Pistol, FVector2D(10.f, 6.f) } };
+			TestStations.Add(S);
+		};
+		FindPiece({ TEXT("rock"), TEXT("boulder"), TEXT("stone") }, TEXT("rock"), Rifle);
+		FindPiece({ TEXT("trunk"), TEXT("log") }, TEXT("log"), Pistol);
+
+		// Shelter post: the nearest upright timber with the wood surface.
+		TInlineComponentArray<UStaticMeshComponent*> Comps(Woods);
+		UStaticMeshComponent* Post = nullptr;
+		float BestD = 1e9f;
+		for (UStaticMeshComponent* C : Comps)
+		{
+			if (!C || C->IsA<UInstancedStaticMeshComponent>() || !C->GetBodyInstance())
+			{
+				continue;
+			}
+			const UPhysicalMaterial* PM = C->GetBodyInstance()->GetSimplePhysicalMaterial();
+			if (!PM || PM->SurfaceType != SurfaceType3)
+			{
+				continue;
+			}
+			const FVector S = C->GetComponentScale().GetAbs();
+			if (FMath::Abs(C->GetComponentTransform().GetUnitAxis(EAxis::X).Z) < 0.8f || S.X < 1.f)
+			{
+				continue; // only upright posts (beams lie along X)
+			}
+			const float D = FVector::Dist(C->GetComponentLocation(), RangeT.GetLocation());
+			if (D < BestD)
+			{
+				BestD = D;
+				Post = C;
+			}
+		}
+		if (Post)
+		{
+			const FVector C = Post->GetComponentLocation();
+			const FVector From = C + (RangeT.GetLocation() - C).GetSafeNormal2D() * 400.f;
+			FHitResult H;
+			FCollisionQueryParams Q(SCENE_QUERY_STAT(HoldoverImpactTest), true);
+			if (Post->LineTraceComponent(H, From, C, Q))
+			{
+				H.Component = Post;
+				FTestStation S;
+				S.Name = TEXT("post");
+				S.Target = H.ImpactPoint;
+				S.Normal = H.ImpactNormal;
+				S.From = S.Target + S.Normal * 450.f;
+				const FVector T = FVector::CrossProduct(Up, S.Normal).GetSafeNormal();
+				S.SideCam = S.Target + S.Normal * 130.f + T * 100.f + Up * 10.f;
+				S.CloseCam = S.Target + S.Normal * 40.f + Up * 3.f;
+				S.Shots = { { Pistol, FVector2D::ZeroVector, true }, { Rifle, FVector2D(0.f, 12.f) } };
+				TestStations.Add(S);
+			}
+		}
+	}
+
+	for (const FTestStation& S : TestStations)
+	{
+		TestLog.Add(FString::Printf(TEXT("station %s at %s normal %s"), *S.Name, *S.Target.ToCompactString(), *S.Normal.ToCompactString()));
+	}
+}
+
+void UHoldoverImpactSubsystem::UpdateTestShots(float DeltaTime)
+{
+	const int32 Mode = CVarImpactShots.GetValueOnGameThread();
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	if (Mode <= 0 || !PC || !World)
+	{
+		return;
+	}
+	const float Real = FApp::GetDeltaTime(); // real seconds, not slowed by the time dilation
+	TestClock += Real;
+	AWorldSettings* WS = World->GetWorldSettings();
+
+	if (TestStep < 0)
+	{
+		if (TestClock < 8.f)
+		{
+			return; // let the range build, shaders settle and the eye adapt
+		}
+		if (APawn* Pawn = PC->GetPawn())
+		{
+			TArray<AActor*> Attached;
+			Pawn->GetAttachedActors(Attached, true, true);
+			Pawn->SetActorHiddenInGame(true);
+			for (AActor* A : Attached)
+			{
+				A->SetActorHiddenInGame(true);
+			}
+		}
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (ACameraActor* Cam = World->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform::Identity, P))
+		{
+			Cam->GetCameraComponent()->SetFieldOfView(60.f);
+			Cam->GetCameraComponent()->SetConstraintAspectRatio(false);
+			PC->SetViewTarget(Cam);
+			TestCamera = Cam;
+		}
+		BuildTestStations();
+		TestStep = 1;
+		TestStation = 0;
+		TestShot = 0;
+		TestPhase = 0;
+		TestClock = 0.f;
+	}
+
+	auto Finish = [&]()
+	{
+		WS->SetTimeDilation(1.f);
+		const FString LogFile = FPaths::ProjectSavedDir() / TEXT("Screenshots/impacts/impacts_log.txt");
+		FFileHelper::SaveStringArrayToFile(TestLog, *LogFile);
+		UE_LOG(LogHoldover, Log, TEXT("[Impacts] test pictures done, log in %s"), *LogFile);
+		TestStep = 2;
+		bTestForce = false;
+		if (Mode == 1)
+		{
+			CVarImpactShots->Set(0, ECVF_SetByConsole);
+			PC->ConsoleCommand(TEXT("quit"));
+		}
+	};
+	if (TestStep == 2)
+	{
+		return;
+	}
+	if (!TestStations.IsValidIndex(TestStation))
+	{
+		Finish();
+		return;
+	}
+	const FTestStation& S = TestStations[TestStation];
+	bTestForce = S.bForce;
+	TestForce = S.Force;
+	const FVector Up = FVector::UpVector;
+	FVector R = FVector::CrossProduct(Up, S.Normal).GetSafeNormal();
+	if (R.IsNearlyZero())
+	{
+		R = FVector::RightVector;
+	}
+	const FVector U = FVector::CrossProduct(S.Normal, R).GetSafeNormal();
+	const FString Base = FString::Printf(TEXT("%02d_%s"), TestStation, *S.Name);
+
+	switch (TestPhase)
+	{
+	case 0: // camera on the side view, let the exposure settle
+		PlaceTestCamera(S.SideCam, S.Target);
+		TestClock = 0.f;
+		TestPhase = 1;
+		break;
+	case 1:
+		if (TestClock > 2.5f)
+		{
+			TestScreenshot(Base + TEXT("_0before"));
+			TestClock = 0.f;
+			TestPhase = 2;
+		}
+		break;
+	case 2: // fire the next shot
+	{
+		if (!S.Shots.IsValidIndex(TestShot))
+		{
+			TestPhase = 10;
+			TestClock = 0.f;
+			break;
+		}
+		const FTestShot& Shot = S.Shots[TestShot];
+		const FVector Aim = S.Target + R * Shot.Offset.X + U * Shot.Offset.Y;
+		FVector From = S.From + R * Shot.Offset.X + U * Shot.Offset.Y;
+		if (Shot.FromAngleDeg != 0.f)
+		{
+			From = Aim + (S.Normal.RotateAngleAxis(Shot.FromAngleDeg, U)) * 600.f;
+		}
+		const FHoldoverBulletSpec Spec = HoldoverAmmo::GetLoad(Shot.Load);
+		if (UHoldoverBallisticsSubsystem* B = World->GetSubsystem<UHoldoverBallisticsSubsystem>())
+		{
+			if (Shot.bSlowMo)
+			{
+				WS->SetTimeDilation(0.02f);
+			}
+			TestImpactTime = -1.f;
+			TestFireTime = World->GetTimeSeconds();
+			B->FireBullet(Spec, FHoldoverLaunch(), From, (Aim - From).GetSafeNormal() * Spec.MuzzleVelocity * 100.f, nullptr, TArray<AActor*>());
+			TestLog.Add(FString::Printf(TEXT("%s shot %d: %s from %s"), *S.Name, TestShot, *Shot.Load.ToString(), *From.ToCompactString()));
+		}
+		TestFrame = 0;
+		TestClock = 0.f;
+		TestPhase = Shot.bSlowMo ? 3 : 4;
+		break;
+	}
+	case 3: // slow motion: pictures at set moments after the strike
+	{
+		static const float Moments[] = { 0.003f, 0.012f, 0.03f, 0.07f, 0.15f, 0.35f, 0.8f, 2.0f };
+		if (TestImpactTime < 0.f)
+		{
+			if (World->GetTimeSeconds() - TestFireTime > 0.5f)
+			{
+				TestLog.Add(FString::Printf(TEXT("%s shot %d: no impact seen"), *S.Name, TestShot));
+				WS->SetTimeDilation(1.f);
+				++TestShot;
+				TestPhase = 2;
+			}
+			break;
+		}
+		const float Since = World->GetTimeSeconds() - TestImpactTime;
+		if (TestFrame < UE_ARRAY_COUNT(Moments) && Since >= Moments[TestFrame])
+		{
+			if (Moments[TestFrame] > 0.3f)
+			{
+				WS->SetTimeDilation(0.25f);
+			}
+			TestScreenshot(FString::Printf(TEXT("%s_s%d_t%04d"), *Base, TestShot, FMath::RoundToInt(Moments[TestFrame] * 1000.f)));
+			++TestFrame;
+		}
+		if (TestFrame >= UE_ARRAY_COUNT(Moments))
+		{
+			WS->SetTimeDilation(1.f);
+			++TestShot;
+			TestClock = 0.f;
+			TestPhase = 2;
+		}
+		break;
+	}
+	case 4: // normal speed: just let it land
+		if (TestClock > 0.4f)
+		{
+			++TestShot;
+			TestPhase = 2;
+		}
+		break;
+	case 10: // all shots done: the marks close up (and from behind for paper)
+		if (TestClock > 2.f)
+		{
+			TestScreenshot(Base + TEXT("_1after"));
+			PlaceTestCamera(S.CloseCam, S.Target);
+			TestClock = 0.f;
+			TestPhase = 11;
+		}
+		break;
+	case 11:
+		if (TestClock > 2.5f)
+		{
+			TestScreenshot(Base + TEXT("_2close"));
+			TestClock = 0.f;
+			if (!S.BackCam.IsZero())
+			{
+				PlaceTestCamera(S.BackCam, S.Target - S.Normal * 2.f);
+				TestPhase = 12;
+			}
+			else
+			{
+				TestPhase = 13;
+			}
+		}
+		break;
+	case 12:
+		if (TestClock > 2.5f)
+		{
+			TestScreenshot(Base + TEXT("_3back"));
+			TestClock = 0.f;
+			TestPhase = 13;
+		}
+		break;
+	default: // next station
+		++TestStation;
+		TestShot = 0;
+		TestPhase = 0;
+		TestClock = 0.f;
+		break;
+	}
 }
