@@ -10,6 +10,7 @@
 #include "UnrealClient.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/HoldoverGameMode.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -18,6 +19,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Animation/AnimSequence.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Holdover.h"
@@ -2248,19 +2250,7 @@ void AHoldoverCharacter::OnInteract()
 	{
 		return;
 	}
-	const FVector Start = Camera->GetComponentLocation();
-	const FVector End = Start + Camera->GetForwardVector() * ReachDistance;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(HoldoverReach), false, this);
-	if (Gun)
-	{
-		Params.AddIgnoredActor(Gun);
-	}
-	FHitResult Hit;
-	if (!World->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(8.f), Params))
-	{
-		return;
-	}
-	AHoldoverLoosePiece* Piece = Cast<AHoldoverLoosePiece>(Hit.GetActor());
+	AHoldoverLoosePiece* Piece = FindPickup();
 	if (!Piece)
 	{
 		return;
@@ -2278,6 +2268,61 @@ void AHoldoverCharacter::OnInteract()
 	default:
 		break; // fired cases stay where they fell
 	}
+}
+
+AHoldoverLoosePiece* AHoldoverCharacter::FindPickup() const
+{
+	// The magazine or live round closest to where the eyes look, within reach. One thin sweep along the look line
+	// stopped at the first thing it touched, usually a fired case lying next to the dropped mag, so F picked up
+	// nothing (play test: mag pick-up failed on four of five guns).
+	UWorld* World = GetWorld();
+	const FVector Eye = Camera->GetComponentLocation();
+	const FVector Look = Camera->GetForwardVector();
+	const float ConeTan = FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(PickupConeDeg, 0.f, 45.f)));
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(HoldoverReach), false, this);
+	if (Gun)
+	{
+		Params.AddIgnoredActor(Gun);
+	}
+
+	AHoldoverLoosePiece* Best = nullptr;
+	float BestScore = TNumericLimits<float>::Max();
+	for (TActorIterator<AHoldoverLoosePiece> It(World); It; ++It)
+	{
+		AHoldoverLoosePiece* P = *It;
+		if (!P || P->IsActorBeingDestroyed() || P->Kind == EHoldoverPieceKind::Casing)
+		{
+			continue;
+		}
+		const FVector At = P->GetMesh() ? P->GetMesh()->Bounds.Origin : P->GetActorLocation();
+		const FVector ToP = At - Eye;
+		const float Along = FVector::DotProduct(ToP, Look);
+		if (Along <= 0.f || ToP.Size() > ReachDistance)
+		{
+			continue;
+		}
+		const float Off = (ToP - Look * Along).Size();
+		const float Allowed = FMath::Max(PickupRadius, Along * ConeTan);
+		if (Off > Allowed)
+		{
+			continue;
+		}
+		// Something solid (a wall, a bench) between the eye and the piece hides it; other loose pieces don't.
+		FHitResult Hit;
+		if (World->LineTraceSingleByChannel(Hit, Eye, At, ECC_Visibility, Params) && Hit.GetActor() != P
+			&& !Cast<AHoldoverLoosePiece>(Hit.GetActor()) && FVector::Dist(Hit.ImpactPoint, At) > PickupRadius)
+		{
+			continue;
+		}
+		const float Score = Off / Allowed + ToP.Size() / ReachDistance * 0.1f;
+		if (Score < BestScore)
+		{
+			BestScore = Score;
+			Best = P;
+		}
+	}
+	return Best;
 }
 
 void AHoldoverCharacter::OnSelectPistol() { SelectGun(0); }

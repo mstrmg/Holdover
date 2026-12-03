@@ -342,6 +342,17 @@ void AHoldoverGun::BeginRack()
 	PlayGunSound(Data->SlideBackSound);
 }
 
+void AHoldoverGun::SetHandSlideTarget(float Target)
+{
+	HandSlideTarget = Target;
+	if (Target >= 0.f && Motion == EHoldoverSlideMotion::HandPulling)
+	{
+		// The slide is in the hand: it is where the hand is right now. Waiting for the gun's own tick lost a quick
+		// pull's peak when the hand let go in the same frame, so the stroke counted as short.
+		UpdateSlide(0.f);
+	}
+}
+
 void AHoldoverGun::EndRack()
 {
 	if (!bRackHeld)

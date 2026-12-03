@@ -238,10 +238,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guns")
 	float ReachDistance = 220.f;
 
+	/** Pick-up (F): how far off the look line a mag or round can be and still be the one you mean, cm close up... */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guns")
+	float PickupRadius = 12.f;
+
+	/** ...and as an angle further out, degrees. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guns")
+	float PickupConeDeg = 8.f;
+
 protected:
 	virtual void BeginPlay() override;
 
 private:
+	/** The loose mag or live round F would pick up right now, or null. */
+	class AHoldoverLoosePiece* FindPickup() const;
+
 	// Input handlers
 	void OnMove(const FInputActionValue& Value);
 	void OnLook(const FInputActionValue& Value);

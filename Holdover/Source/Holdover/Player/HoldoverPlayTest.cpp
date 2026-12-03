@@ -19,6 +19,7 @@
 #include "Animation/HoldoverGunAnimator.h"
 #include "Camera/CameraComponent.h"
 #include "Core/HoldoverDebug.h"
+#include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -389,7 +390,30 @@ void AHoldoverCharacter::BuildPlayTest(int32 Slot)
 
 	// ---------- Empty reload ----------
 	Add(TEXT("drop the empty mag (Q)"), [this, EP]() { EP->Mag = -1; ++EP->Loose; OnMagDrop(); }, 0.8f, true, true);
-	Add(TEXT("look down at it"), [SetPitch]() { SetPitch(-78.f); }, 0.8f, true, true);
+	Add(TEXT("look down at it"), [this, SetPitch]()
+	{
+		// Look at the mag where it landed, as a player would (it bounces a little differently every time).
+		SetPitch(-78.f);
+		AHoldoverLoosePiece* Mag = nullptr;
+		float Near = TNumericLimits<float>::Max();
+		for (TActorIterator<AHoldoverLoosePiece> It(GetWorld()); It; ++It)
+		{
+			const float D = FVector::Dist(It->GetActorLocation(), GetActorLocation());
+			if (It->Kind == EHoldoverPieceKind::Magazine && !It->IsActorBeingDestroyed() && D < Near)
+			{
+				Near = D;
+				Mag = *It;
+			}
+		}
+		if (Mag && Controller)
+		{
+			const FVector At = Mag->GetMesh() ? Mag->GetMesh()->Bounds.Origin : Mag->GetActorLocation();
+			Controller->SetControlRotation((At - Camera->GetComponentLocation()).Rotation());
+		}
+	}, 0.8f, true, true, [this]()
+	{
+		return FindPickup() ? FString() : FString(TEXT("no mag within reach of the eyes' line"));
+	});
 	Add(TEXT("pick it up (F)"), [this, EP]() { --EP->Loose; EP->Pouch.Add(0); OnInteract(); }, 0.3f);
 	Add(TEXT("look up"), [SetPitch]() { SetPitch(0.f); }, 0.4f);
 	Add(TEXT("fresh mag in (E)"), [this, EP]() { if (EP->Pouch.Num()) { EP->Mag = EP->Pouch[0]; EP->Pouch.RemoveAt(0); } OnMagInsert(); }, 0.6f, true, true);

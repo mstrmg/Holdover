@@ -93,6 +93,12 @@ public:
 	/** Seconds the gun and hands take to settle back when a fidget is cut short. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation", meta = (ClampMin = "0.02", ClampMax = "0.6"))
 	float FidgetBlendOut = 0.18f;
+
+	/** Longest step (seconds of timeline) between samples of the hand on the slide or charging handle. A tapped rack
+	 *  holds the slide past the ejector for only 12-17 ms, so one sample per frame could step straight over it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation", meta = (ClampMin = "0.001", ClampMax = "0.02"))
+	float SlideSampleStep = 0.004f;
+
 	/** True while playing an action a shooter does without lowering the gun from the eye (safety, decock, slide or
 	 *  bolt release): aiming carries on through it. */
 	bool KeepsAim() const;
@@ -150,7 +156,8 @@ private:
 	static float SampleAway(const TArray<HoldoverAnim::FHandKey>& Keys, float T);
 	void SampleFingers(float T);
 	void ApplyBoneTracks(float T);
-	void ApplySlideHand(float T);
+	void ApplySlideHand(float From, float To);
+	void StepSlideHand(float T);
 	void ApplyAttachments(float T, const FHoldoverAnimFrame& Frame);
 	void FireEvents(float From, float To);
 	void FinishAction();

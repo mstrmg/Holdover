@@ -75,7 +75,7 @@ public:
 	 * While the hand is on the slide, the animation can drive the slide position directly
 	 * (0 = forward, 1 = fully back). Pass a negative value to hand control back to BeginRack's ramp.
 	 */
-	void SetHandSlideTarget(float Target) { HandSlideTarget = Target; }
+	void SetHandSlideTarget(float Target);
 
 	/**
 	 * Extra bone offset for this frame, in gun space (cm, rotation about the bone's pivot).

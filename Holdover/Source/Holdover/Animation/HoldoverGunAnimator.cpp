@@ -339,7 +339,7 @@ void UHoldoverGunAnimator::Update(float DeltaSeconds, const FHoldoverAnimFrame& 
 	if (Current && Gun.IsValid())
 	{
 		ApplyBoneTracks(Time);
-		ApplySlideHand(Time);
+		ApplySlideHand(Prev, Time);
 		ApplyAttachments(Time, Final);
 	}
 	if (Gun.IsValid())
@@ -500,12 +500,32 @@ void UHoldoverGunAnimator::ApplyBoneTracks(float T)
 	}
 }
 
-void UHoldoverGunAnimator::ApplySlideHand(float T)
+void UHoldoverGunAnimator::ApplySlideHand(float From, float To)
+{
+	const UHoldoverGunData* Data = Gun->GetData();
+	const FBoneTrack* Track = Data ? Current->Bones.Find(Data->SlideMotion.Bone) : nullptr;
+	if (!Track || Track->Loc.Num() == 0 || To < Track->FirstTime() || bSlideReleased)
+	{
+		return;
+	}
+
+	// Follow the hand along its path since the last frame, not only where it is now. A tapped R pulls the pistol slide
+	// past the ejector for only 12-17 ms; when no frame landed in that window the slide went back without
+	// extracting or feeding (play test: racks after a dud or a double feed that did nothing).
+	const float Start = FMath::Max(From, Track->FirstTime());
+	const int32 Steps = FMath::Clamp(FMath::CeilToInt((To - Start) / FMath::Max(SlideSampleStep, 0.001f)), 1, 64);
+	for (int32 i = 1; i <= Steps && !bSlideReleased && Current; ++i)
+	{
+		StepSlideHand(Steps == 1 ? To : FMath::Lerp(Start, To, static_cast<float>(i) / Steps));
+	}
+}
+
+void UHoldoverGunAnimator::StepSlideHand(float T)
 {
 	AHoldoverGun* G = Gun.Get();
 	const UHoldoverGunData* Data = G->GetData();
-	const FBoneTrack* Track = Data ? Current->Bones.Find(Data->SlideMotion.Bone) : nullptr;
-	if (!Track || Track->Loc.Num() == 0 || T < Track->FirstTime() || bSlideReleased)
+	const FBoneTrack* Track = Current->Bones.Find(Data->SlideMotion.Bone);
+	if (!Track)
 	{
 		return;
 	}
