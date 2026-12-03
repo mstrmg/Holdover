@@ -570,6 +570,11 @@ void AHoldoverGun::Fire()
 	OnFired.Broadcast(this);
 }
 
+const FHoldoverBulletSpec& AHoldoverGun::GetChamberedLoad() const
+{
+	return Data->Bullet;
+}
+
 void AHoldoverGun::LaunchBullet()
 {
 	UWorld* World = GetWorld();
@@ -579,25 +584,43 @@ void AHoldoverGun::LaunchBullet()
 		return;
 	}
 
+	const FHoldoverBulletSpec& Load = GetChamberedLoad();
 	const FTransform GunTM = GetActorTransform();
 	const FVector Muzzle = GetSocketWorldTransform(Data->MuzzleSocket).GetLocation();
 	const FVector Fwd = GunTM.GetUnitAxis(EAxis::X);
 	const FVector Up = GunTM.GetUnitAxis(EAxis::Z);
+	const FVector Right = GunTM.GetUnitAxis(EAxis::Y);
 
-	// Sights are regulated: the bore points slightly up so the bullet crosses the sight line at the zero distance.
+	// Sights are regulated with the gun's default load: the bore points slightly up so that load crosses the
+	// sight line at the zero distance. Another load through the same sights hits a little higher or lower.
 	FVector RearLocal, FrontLocal;
 	GetSightsLocal(RearLocal, FrontLocal);
 	const FVector MuzzleLocal = GetSocketLocal(Data->MuzzleSocket);
 	const float SightHeight = FMath::Max(0.f, 0.5f * (RearLocal.Z + FrontLocal.Z) - MuzzleLocal.Z);
-	const float ZeroAngle = UHoldoverBallisticsSubsystem::ComputeZeroAngle(Data->Bullet, SightHeight, World->GetGravityZ());
-	FVector Dir = (Fwd * FMath::Cos(ZeroAngle) + Up * FMath::Sin(ZeroAngle)).GetSafeNormal();
+	const float ZeroAngle = UHoldoverBallisticsSubsystem::ComputeZeroAngle(Data->Bullet, Data->BarrelLengthInches, SightHeight, World->GetGravityZ());
 
-	// Mechanical dispersion: MOA is the full cone diameter, 1 MOA = 1/60 degree.
-	const float HalfAngleRad = FMath::DegreesToRadians(Data->Bullet.AccuracyMOA / 60.f) * 0.5f;
+	// Attachments shift the point of impact (1 MOA = 1/60 degree).
+	const float MoaToRad = PI / (180.f * 60.f);
+	const float Elev = ZeroAngle + ShotModifiers.ShiftUpMOA * MoaToRad;
+	const float Wind = ShotModifiers.ShiftRightMOA * MoaToRad;
+	FVector Dir = (Fwd * FMath::Cos(Elev) + Up * FMath::Sin(Elev)).GetSafeNormal();
+	Dir = (Dir * FMath::Cos(Wind) + Right * FMath::Sin(Wind)).GetSafeNormal();
+
+	// Dispersion: gun, ammo and attachments add up as independent spreads. MOA is the full cone diameter.
+	const float SpreadMOA = FMath::Sqrt(FMath::Square(Data->MechanicalAccuracyMOA) + FMath::Square(Load.AccuracyMOA)
+		+ FMath::Square(ShotModifiers.ExtraDispersionMOA));
+	const float HalfAngleRad = SpreadMOA * MoaToRad * 0.5f;
 	if (HalfAngleRad > 0.f)
 	{
 		Dir = FMath::VRandCone(Dir, HalfAngleRad);
 	}
+
+	// This shot's muzzle velocity: barrel length, today's powder temperature and shot-to-shot spread.
+	const float MuzzleVelocity = Ballistics->RollMuzzleVelocity(Load, Data->BarrelLengthInches) * ShotModifiers.VelocityScale;
+
+	FHoldoverLaunch Launch;
+	Launch.TwistInches = Data->TwistInches;
+	Launch.bRightHandTwist = Data->bRightHandTwist;
 
 	const FVector Inherit = GetOwner() ? GetOwner()->GetVelocity() : FVector::ZeroVector;
 	TArray<AActor*> Ignore;
@@ -606,7 +629,7 @@ void AHoldoverGun::LaunchBullet()
 	{
 		Ignore.Add(GetOwner());
 	}
-	Ballistics->FireBullet(Data->Bullet, Muzzle, Dir * Data->Bullet.MuzzleVelocity * 100.f + Inherit, GetOwner(), Ignore);
+	Ballistics->FireBullet(Load, Launch, Muzzle, Dir * MuzzleVelocity * 100.f + Inherit, GetOwner(), Ignore);
 }
 
 // =====================================================================
