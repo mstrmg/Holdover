@@ -50,3 +50,4 @@ There is no score on screen. A scoring monitor stands on the bench to your right
 - `holdover.FlashFreeze 1`: hold the muzzle flash on screen to look at it.
 - `holdover.Gun 0-4`: switch guns (same as keys 1 to 5).
 - `holdover.TestShots 2`: fires every gun and saves pictures of the flash kinds, the case leaving the port in slow motion and the smoke to `Saved/Screenshots/test/fire_*.png`, then quits (`3` = only the M9 and AK).
+- `holdover.TargetShots 1`: shoots every steel target and the 10 m paper with test bullets, photographs the steel swinging and falling, the scoring monitor, and everything again after a reset, into `Saved/Screenshots/targets` with a `report.txt`, then quits (`2` = stays).

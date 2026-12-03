@@ -535,3 +535,8 @@ void AHoldoverScoreMonitor::Tick(float DeltaSeconds)
 	// Steel standing back up after a reset and plates still swinging change the screen without a new shot.
 	Redraw();
 }
+
+USceneComponent* AHoldoverScoreMonitor::GetScreenComponent() const
+{
+	return Screen;
+}

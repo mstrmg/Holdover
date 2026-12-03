@@ -59,6 +59,9 @@ public:
 	/** Removes all holes and clears the hit list (fresh paper). */
 	void ResetPaper();
 
+	/** World position of the middle of the target face (the centre of the X ring). */
+	FVector GetFaceCentre() const;
+
 	const TArray<FHoldoverPaperHit>& GetHits() const { return Hits; }
 
 	/** Ring radii in cm, from the 10 ring outwards. Line-breakers score the higher ring. */

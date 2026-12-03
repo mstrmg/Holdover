@@ -643,6 +643,24 @@ bool AHoldoverSteelTarget::IsPlateDown(int32 Index) const
 	return Pieces.IsValidIndex(Index) && Pieces[Index].bHinged && (Pieces[Index].bDown || Pieces[Index].Angle > Pieces[Index].DownAngle);
 }
 
+FVector AHoldoverSteelTarget::GetPlateAimPoint(int32 Index) const
+{
+	if (!Pieces.IsValidIndex(Index) || !Pieces[Index].Pivot)
+	{
+		return GetActorLocation();
+	}
+	return Pieces[Index].Pivot->GetComponentTransform().TransformPosition(Pieces[Index].Centre);
+}
+
+FVector AHoldoverSteelTarget::GetPlatePivot(int32 Index) const
+{
+	if (!Pieces.IsValidIndex(Index) || !Pieces[Index].Pivot)
+	{
+		return GetActorLocation();
+	}
+	return Pieces[Index].Pivot->GetComponentLocation();
+}
+
 void AHoldoverSteelTarget::ResetSteel()
 {
 	bool bAny = false;

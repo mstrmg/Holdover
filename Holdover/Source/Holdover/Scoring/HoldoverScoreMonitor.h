@@ -24,6 +24,9 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** The screen surface (its +X is the side that shows the picture). */
+	USceneComponent* GetScreenComponent() const;
+
 	/** Screen brightness (1 = a normal indoor monitor; raise it if it looks dim in sunlight). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor", meta = (ClampMin = "0.1", ClampMax = "20"))
 	float ScreenBrightness = 1.f;

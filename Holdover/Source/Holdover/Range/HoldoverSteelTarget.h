@@ -65,6 +65,12 @@ public:
 	/** Hits per plate since the last reset. */
 	int32 GetPlateHits(int32 Index) const { return Pieces.IsValidIndex(Index) ? Pieces[Index].Hits : 0; }
 
+	/** World position of the middle of plate Index's face (a popper's head), as it hangs or stands now. */
+	FVector GetPlateAimPoint(int32 Index) const;
+
+	/** World position of the hinge or chain bar plate Index turns about. */
+	FVector GetPlatePivot(int32 Index) const;
+
 	/** Short name for the scoring monitor, e.g. "Poppers 15 m". Set by the range. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Steel")
 	FString Label;

@@ -200,3 +200,8 @@ void AHoldoverPaperTarget::ResetPaper()
 	Hits.Reset();
 	NextHole = 0;
 }
+
+FVector AHoldoverPaperTarget::GetFaceCentre() const
+{
+	return GetActorTransform().TransformPosition(FVector(FaceFrontX, 0.f, CentreHeight));
+}
