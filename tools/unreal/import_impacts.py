@@ -270,9 +270,10 @@ def build_dust_material():
 
 
 SPARK = """float2 d = UV * 2.0 - 1.0;
-float across = exp(-d.y * d.y * 9.0);
-float along = saturate(1.0 - d.x * d.x);
-return across * along * (0.35 + 0.65 * saturate(d.x * 0.5 + 0.5));"""
+// A soft round glow in the card's own space: on a square card a round flash, on a long thin card a streak whose
+// ends taper off, a little brighter at its head.
+float r2 = d.x * d.x + d.y * d.y;
+return exp(-r2 * 5.0) * saturate(1.0 - r2) * (0.45 + 0.55 * saturate(d.x * 0.5 + 0.5));"""
 
 
 def build_spark_material():
@@ -282,7 +283,6 @@ def build_spark_material():
     setp(mat, "shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     setp(mat, "two_sided", True)
     setp(mat, "enable_responsive_aa", True)
-    setp(mat, "apply_fogging", False)
     bright = custom_data(mat, 0, -700, 0, 1.0)
     r = custom_data(mat, 1, -900, -400, 1.0)
     g = custom_data(mat, 2, -900, -300, 0.7)
@@ -305,7 +305,7 @@ def build_spark_material():
     m2 = expr(mat, unreal.MaterialExpressionMultiply, -250, 0)
     link(m1, "", m2, "A")
     link(bright, "", m2, "B")
-    gain = expr(mat, unreal.MaterialExpressionConstant, -400, 150, r=12.0)
+    gain = expr(mat, unreal.MaterialExpressionConstant, -400, 150, r=6.0)
     m3 = expr(mat, unreal.MaterialExpressionMultiply, -100, 50)
     link(m2, "", m3, "A")
     link(gain, "", m3, "B")

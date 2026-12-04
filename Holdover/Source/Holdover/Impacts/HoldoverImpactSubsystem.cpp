@@ -346,6 +346,12 @@ EHoldoverImpactSurface UHoldoverImpactSubsystem::ClassifySurface(const FHitResul
 	default:
 		break;
 	}
+	// An unmarked floor (the gray test range, a level without physical materials) is treated as bare soil, so a shot
+	// into the ground always throws dirt rather than the neutral chip of an unknown hard surface.
+	if (Hit.ImpactNormal.Z > 0.6f && !ISM)
+	{
+		return EHoldoverImpactSurface::Dirt;
+	}
 	return EHoldoverImpactSurface::Default;
 }
 
@@ -363,7 +369,7 @@ void UHoldoverImpactSubsystem::SpawnImpact(const FHitResult& Hit, const FVector&
 	const float Diameter = FMath::Max(DiameterCm, 0.4f);
 	const bool bRifle = Speed >= RifleSpeed;
 	EHoldoverImpactSurface Surface = ClassifySurface(Hit);
-	if (bTestForce && (Surface == EHoldoverImpactSurface::Dirt || Surface == EHoldoverImpactSurface::Litter || Surface == EHoldoverImpactSurface::Grass
+	if (bTestForce && (Surface == EHoldoverImpactSurface::Default || Surface == EHoldoverImpactSurface::Dirt || Surface == EHoldoverImpactSurface::Litter || Surface == EHoldoverImpactSurface::Grass
 		|| Surface == EHoldoverImpactSurface::Moss || Surface == EHoldoverImpactSurface::Gravel))
 	{
 		Surface = TestForce;
@@ -608,8 +614,8 @@ void UHoldoverImpactSubsystem::ImpactSteel(const FHitResult& Hit, const FVector&
 	const int32 NumSpark = FMath::RoundToInt((bRifle ? Rand(14.f, 26.f) * S : (FMath::FRand() < 0.3f ? Rand(1.f, 4.f) : 0.f)) * SparkAmount);
 	if (NumSpark > 0)
 	{
-		SpawnSparks(Hit.ImpactPoint + N * 0.5f, N, Along * (1.f - SinA), NumSpark, bRifle ? 2600.f : 1400.f, 0.8f,
-			bRifle ? FLinearColor(1.f, 0.72f, 0.38f) : FLinearColor(1.f, 0.45f, 0.15f), bRifle ? 1.f : 0.5f);
+		SpawnSparks(Hit.ImpactPoint + N * 0.5f, N, Along * (1.f - SinA), NumSpark, bRifle ? 1800.f : 1000.f, 0.8f,
+			bRifle ? FLinearColor(1.f, 0.55f, 0.22f) : FLinearColor(1.f, 0.4f, 0.12f), bRifle ? 0.8f : 0.4f);
 	}
 	if (bRifle)
 	{
@@ -618,11 +624,11 @@ void UHoldoverImpactSubsystem::ImpactSteel(const FHitResult& Hit, const FVector&
 		{
 			P->Pos = Hit.ImpactPoint + N * 1.f;
 			P->Vel = FVector::ZeroVector;
-			P->Life = Rand(0.025f, 0.045f);
-			P->Size0 = FVector2D(9.f, 9.f) * S;
-			P->Size1 = P->Size0 * 1.6f;
-			P->Peak = 3.f * SparkAmount;
-			P->Color = FLinearColor(1.f, 0.85f, 0.6f);
+			P->Life = Rand(0.012f, 0.025f);
+			P->Size0 = FVector2D(4.f, 4.f) * FMath::Sqrt(S);
+			P->Size1 = P->Size0 * 1.5f;
+			P->Peak = 1.2f * SparkAmount;
+			P->Color = FLinearColor(1.f, 0.75f, 0.45f);
 			P->Gravity = 0.f;
 			P->Drag = 0.f;
 			P->bFacing = true;
@@ -723,7 +729,8 @@ void UHoldoverImpactSubsystem::ImpactGround(const FHitResult& Hit, const FVector
 	default: break;
 	}
 	const int32 FrameSpan = (Surface == EHoldoverImpactSurface::Grass || Surface == EHoldoverImpactSurface::Moss) ? 1 : 3;
-	const float W = Rand(6.f, 10.f) * S;
+	// The crater fills about a fifth of the decal's width; the thrown earth and torn litter reach most of the way out.
+	const float W = Rand(16.f, 22.f) * S;
 	AddMark(EAtlas::Ground, Frame0 + FMath::RandRange(0, FrameSpan), Hit, Hit.ImpactPoint, N, W * Stretch, W, 14.f, AlongRoll(N, Dir),
 		FLinearColor(Rand(0.85f, 1.1f), Rand(0.85f, 1.05f), Rand(0.85f, 1.f), 1.f));
 
@@ -795,7 +802,7 @@ void UHoldoverImpactSubsystem::ImpactHard(const FHitResult& Hit, const FVector& 
 	const bool bGravel = Surface == EHoldoverImpactSurface::Gravel;
 	const bool bRifle = Speed >= RifleSpeed;
 
-	const float W = (bGravel ? Rand(5.f, 8.f) : Rand(6.f, 9.f)) * S;
+	const float W = (bGravel ? Rand(12.f, 16.f) : Rand(9.f, 13.f)) * S;
 	AddMark(EAtlas::Ground, 8 + FMath::RandRange(0, 3), Hit, Hit.ImpactPoint, N, W * FMath::Clamp(1.f / SinA, 1.f, 1.8f), W, 10.f, AlongRoll(N, Dir),
 		FLinearColor(Rand(0.9f, 1.05f), Rand(0.9f, 1.05f), Rand(0.9f, 1.05f), 1.f));
 
@@ -1171,7 +1178,7 @@ void UHoldoverImpactSubsystem::UpdateParticles(float Dt)
 					// A streak as long as the spark travels in about a hundredth of a second (what the eye blurs).
 					const float Speed = P.Vel.Size();
 					const FVector Axis = Speed > 1.f ? P.Vel / Speed : FVector::UpVector;
-					const float Len = FMath::Clamp(Speed * 0.012f, 0.6f, 40.f);
+					const float Len = FMath::Clamp(Speed * 0.005f, 0.5f, 12.f);
 					const FVector Center = P.Pos - Axis * Len * 0.5f;
 					T = FTransform(AxialRot(Center, Axis), Center, FVector(Len / 100.f, P.Size0.Y / 100.f, 1.f));
 				}
@@ -1308,6 +1315,13 @@ void UHoldoverImpactSubsystem::PlaceTestCamera(const FVector& At, const FVector&
 	if (TestCamera)
 	{
 		TestCamera->SetActorLocationAndRotation(At, (LookAt - At).Rotation());
+		if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+		{
+			if (PC->PlayerCameraManager)
+			{
+				PC->PlayerCameraManager->SetGameCameraCutThisFrame(); // no motion blur or eye-adaptation smear from the jump
+			}
+		}
 	}
 }
 
@@ -1432,11 +1446,13 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 	};
 	for (const FGroundKind& K : Kinds)
 	{
+		// Out in the open lane (sunlit, no ferns in front of the camera), 6 to 35 m out; the surface is forced, the
+		// floor paint only picks the most fitting spot.
 		FVector BestP = FVector::ZeroVector, BestN = Up;
-		float Best = -1.f;
-		for (float X = 3.f; X <= 60.f; X += 1.f)
+		float Best = -1e9f;
+		for (float X = 6.f; X <= 35.f; X += 1.f)
 		{
-			for (float Y = -30.f; Y <= 30.f; Y += 1.f)
+			for (float Y = -5.f; Y <= 5.f; Y += 1.f)
 			{
 				float W = 0.f;
 				if (Woods)
@@ -1449,7 +1465,8 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 				{
 					W = (X == 10.f && Y == 0.f) ? 1.f : 0.f;
 				}
-				W -= FMath::Abs(Y) * 0.004f + X * 0.002f; // prefer spots near the lane and the shooter
+				W -= FMath::Abs(Y) * 0.02f + X * 0.004f; // prefer the lane centre and spots near the shooter
+				W -= 0.3f * FMath::Abs(Y - (&K - Kinds) * 2.f + 4.f) / 5.f; // keep the stations apart
 				if (W > Best)
 				{
 					FVector P, N;
@@ -1462,7 +1479,7 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 				}
 			}
 		}
-		if (Best < 0.f)
+		if (Best < -1e8f)
 		{
 			continue;
 		}
@@ -1472,9 +1489,9 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 		S.Force = K.Surface;
 		S.Target = BestP;
 		S.Normal = BestN;
-		S.From = S.Target - Fwd * 450.f + Up * 160.f;
-		S.SideCam = S.Target + Right * 230.f - Fwd * 60.f + Up * 55.f;
-		S.CloseCam = S.Target - Fwd * 40.f + Up * 75.f;
+		S.From = S.Target - Fwd * 300.f + Up * 140.f;
+		S.SideCam = S.Target + Right * 200.f - Fwd * 50.f + Up * 60.f;
+		S.CloseCam = S.Target - Fwd * 35.f + Up * 70.f;
 		S.Shots = { { K.Load, FVector2D::ZeroVector, true }, { K.Load == Pistol ? Rifle : Pistol, FVector2D(30.f, 15.f) } };
 		TestStations.Add(S);
 	}
@@ -1482,39 +1499,84 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 	// ---- A standing tree beside the lane, a fallen log, a rock, and a post of the shelter.
 	if (Woods)
 	{
-		for (const float Side : { 1.f, -1.f })
+		// The trees' bullets stop on hidden cylinders (the Megaplant trunks have no collision of their own): take the
+		// nearest one beside the lane and strike it at chest height from the lane side.
+		TInlineComponentArray<UInstancedStaticMeshComponent*> ISMs(Woods);
 		{
-			FHitResult H;
-			FCollisionQueryParams Q(SCENE_QUERY_STAT(HoldoverImpactTest), true);
-			Q.bReturnPhysicalMaterial = true;
-			FVector P, N;
-			GroundAt(14.f, 0.f, P, N);
-			if (World->LineTraceSingleByChannel(H, P + Up * 130.f, P + Up * 130.f + Right * Side * 6000.f, ECC_HoldoverBullet, Q)
-				&& ClassifySurface(H) == EHoldoverImpactSurface::Bark)
+			UInstancedStaticMeshComponent* Trunks = nullptr;
+			for (UInstancedStaticMeshComponent* C : ISMs)
 			{
-				FTestStation S;
-				S.Name = TEXT("tree");
-				S.Target = H.ImpactPoint;
-				S.Normal = H.ImpactNormal;
-				const FVector T = FVector::CrossProduct(Up, S.Normal).GetSafeNormal();
-				S.From = S.Target + S.Normal * 500.f + Up * 25.f;
-				S.SideCam = S.Target + S.Normal * 150.f + T * 120.f + Up * 15.f;
-				S.CloseCam = S.Target + S.Normal * 45.f + Up * 3.f;
-				S.Shots = { { Rifle, FVector2D::ZeroVector, true }, { Pistol, FVector2D(-8.f, 14.f) } };
-				TestStations.Add(S);
-				break;
+				if (C && C->GetName().Contains(TEXT("TrunkColliders")))
+				{
+					Trunks = C;
+					break;
+				}
+			}
+			int32 BestI = INDEX_NONE;
+			float BestD = 1e9f;
+			FTransform BestT;
+			for (int32 i = 0; Trunks && i < Trunks->GetInstanceCount(); ++i)
+			{
+				FTransform T;
+				Trunks->GetInstanceTransform(i, T, true);
+				const FVector L = RangeT.InverseTransformPosition(T.GetLocation()) / 100.f;
+				const float Radius = T.GetScale3D().X * 50.f;
+				if (L.X < 8.f || L.X > 45.f || FMath::Abs(L.Y) < 3.5f || FMath::Abs(L.Y) > 18.f || Radius < 12.f)
+				{
+					continue;
+				}
+				const float D = FMath::Abs(L.Y) + L.X * 0.25f - Radius * 0.05f; // near, and a good thick trunk
+				if (D < BestD)
+				{
+					BestD = D;
+					BestI = i;
+					BestT = T;
+				}
+			}
+			if (BestI != INDEX_NONE)
+			{
+				const float HalfH = BestT.GetScale3D().Z * 50.f;
+				const FVector Base = BestT.GetLocation() - Up * (HalfH - 20.f);
+				const FVector Ctr = Base + Up * 130.f;
+				const FVector L = RangeT.InverseTransformPosition(Ctr);
+				const FVector LanePt = RangeT.TransformPosition(FVector(L.X - 300.f, 0.f, L.Z));
+				const FVector ToLane = (LanePt - Ctr).GetSafeNormal2D();
+				FHitResult H;
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(HoldoverImpactTest), true);
+				if (Trunks->LineTraceComponent(H, Ctr + ToLane * 500.f, Ctr, Q))
+				{
+					FTestStation S;
+					S.Name = TEXT("tree");
+					S.Target = H.ImpactPoint;
+					S.Normal = H.ImpactNormal;
+					S.TargetComp = Trunks;
+					const FVector T = FVector::CrossProduct(Up, S.Normal).GetSafeNormal();
+					S.From = S.Target + S.Normal * 500.f + Up * 25.f;
+					S.SideCam = S.Target + S.Normal * 150.f + T * 120.f + Up * 15.f;
+					S.CloseCam = S.Target + S.Normal * 45.f + Up * 3.f;
+					S.Shots = { { Rifle, FVector2D::ZeroVector, true }, { Pistol, FVector2D(-6.f, 14.f) } };
+					TestStations.Add(S);
+				}
+				else
+				{
+					TestLog.Add(TEXT("tree: could not find the trunk's surface"));
+				}
+			}
+			else
+			{
+				TestLog.Add(TEXT("no tree found beside the lane"));
 			}
 		}
 
-		TInlineComponentArray<UInstancedStaticMeshComponent*> ISMs(Woods);
 		auto FindPiece = [&](std::initializer_list<const TCHAR*> Words, const TCHAR* Name, FName Load)
 		{
-			float BestD = 1e9f;
-			UInstancedStaticMeshComponent* BestC = nullptr;
-			FTransform BestT;
+			// Candidates near the lane, nearest first; only pieces that stop bullets count.
+			struct FCand { UInstancedStaticMeshComponent* C; FTransform T; float D; };
+			TArray<FCand> Cands;
 			for (UInstancedStaticMeshComponent* C : ISMs)
 			{
-				if (!C || !C->GetStaticMesh() || C->GetCollisionEnabled() == ECollisionEnabled::NoCollision || !NameHas(C->GetStaticMesh()->GetName(), Words))
+				if (!C || !C->GetStaticMesh() || C->GetCollisionEnabled() == ECollisionEnabled::NoCollision
+					|| C->GetCollisionResponseToChannel(ECC_HoldoverBullet) != ECR_Block || !NameHas(C->GetStaticMesh()->GetName(), Words))
 				{
 					continue;
 				}
@@ -1527,42 +1589,49 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 					{
 						continue;
 					}
-					const float D = FMath::Abs(L.Y) + L.X * 0.3f;
-					if (D < BestD)
-					{
-						BestD = D;
-						BestC = C;
-						BestT = T;
-					}
+					Cands.Add({ C, T, FMath::Abs(L.Y) + L.X * 0.3f });
 				}
 			}
-			if (!BestC)
+			Cands.Sort([](const FCand& A, const FCand& B) { return A.D < B.D; });
+			for (int32 k = 0; k < FMath::Min(Cands.Num(), 12); ++k)
 			{
-				TestLog.Add(FString::Printf(TEXT("no %s found near the lane"), Name));
+				const FCand& Cand = Cands[k];
+				// Look for its top from above and from the lane side, then check that a bullet from there reaches it.
+				const FVector Mid = Cand.T.GetLocation() + Up * 40.f;
+				const FVector ToLane = (RangeT.TransformPosition(FVector(RangeT.InverseTransformPosition(Mid).X, 0.f, 0.f)) - Mid).GetSafeNormal2D();
+				FHitResult H;
+				FCollisionQueryParams Q(SCENE_QUERY_STAT(HoldoverImpactTest), true);
+				if (!Cand.C->LineTraceComponent(H, Mid + ToLane * 400.f + Up * 150.f, Mid - ToLane * 100.f - Up * 60.f, Q))
+				{
+					continue;
+				}
+				const FVector From = H.ImpactPoint + (H.ImpactNormal * 0.6f + ToLane * 0.6f + Up * 0.3f).GetSafeNormal() * 500.f;
+				FHitResult W;
+				FCollisionQueryParams WQ(SCENE_QUERY_STAT(HoldoverImpactTest), true);
+				if (APawn* Pawn = World->GetFirstPlayerController() ? World->GetFirstPlayerController()->GetPawn() : nullptr)
+				{
+					WQ.AddIgnoredActor(Pawn);
+				}
+				const FVector Dir = (H.ImpactPoint - From).GetSafeNormal();
+				if (!World->LineTraceSingleByChannel(W, From, H.ImpactPoint + Dir * 20.f, ECC_HoldoverBullet, WQ) || W.GetComponent() != Cand.C
+					|| FVector::Dist(W.ImpactPoint, H.ImpactPoint) > 30.f)
+				{
+					continue; // a fern, another rock or the slope is in the way, or bullets pass through it
+				}
+				FTestStation S;
+				S.Name = Name;
+				S.Target = W.ImpactPoint;
+				S.Normal = W.ImpactNormal;
+				S.TargetComp = Cand.C;
+				S.From = From;
+				const FVector T = FVector::CrossProduct(Up, ToLane).GetSafeNormal();
+				S.SideCam = S.Target + ToLane * 160.f + T * 110.f + Up * 60.f;
+				S.CloseCam = S.Target + W.ImpactNormal * 45.f + Up * 10.f;
+				S.Shots = { { Load, FVector2D::ZeroVector, true }, { Load == Pistol ? Rifle : Pistol, FVector2D(10.f, 6.f) } };
+				TestStations.Add(S);
 				return;
 			}
-			// Look for its top from above and from the lane side.
-			const FVector Ctr = BestT.GetLocation() + Up * 40.f;
-			const FVector ToLane = (RangeT.TransformPosition(FVector(RangeT.InverseTransformPosition(Ctr).X, 0.f, 0.f)) - Ctr).GetSafeNormal2D();
-			FHitResult H;
-			FCollisionQueryParams Q(SCENE_QUERY_STAT(HoldoverImpactTest), true);
-			const FVector Start = Ctr + ToLane * 400.f + Up * 150.f;
-			if (!BestC->LineTraceComponent(H, Start, Ctr - ToLane * 100.f - Up * 60.f, Q))
-			{
-				TestLog.Add(FString::Printf(TEXT("%s: could not find its surface"), Name));
-				return;
-			}
-			H.Component = BestC;
-			FTestStation S;
-			S.Name = Name;
-			S.Target = H.ImpactPoint;
-			S.Normal = H.ImpactNormal;
-			S.From = S.Target + (H.ImpactNormal * 0.6f + ToLane * 0.6f + Up * 0.3f).GetSafeNormal() * 500.f;
-			const FVector T = FVector::CrossProduct(Up, ToLane).GetSafeNormal();
-			S.SideCam = S.Target + ToLane * 160.f + T * 110.f + Up * 60.f;
-			S.CloseCam = S.Target + H.ImpactNormal * 45.f + Up * 10.f;
-			S.Shots = { { Load, FVector2D::ZeroVector, true }, { Load == Pistol ? Rifle : Pistol, FVector2D(10.f, 6.f) } };
-			TestStations.Add(S);
+			TestLog.Add(FString::Printf(TEXT("no %s near the lane that a bullet can reach (%d tried)"), Name, FMath::Min(Cands.Num(), 12)));
 		};
 		FindPiece({ TEXT("rock"), TEXT("boulder"), TEXT("stone") }, TEXT("rock"), Rifle);
 		FindPiece({ TEXT("trunk"), TEXT("log") }, TEXT("log"), Pistol);
@@ -1602,9 +1671,9 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 			FCollisionQueryParams Q(SCENE_QUERY_STAT(HoldoverImpactTest), true);
 			if (Post->LineTraceComponent(H, From, C, Q))
 			{
-				H.Component = Post;
 				FTestStation S;
 				S.Name = TEXT("post");
+				S.TargetComp = Post;
 				S.Target = H.ImpactPoint;
 				S.Normal = H.ImpactNormal;
 				S.From = S.Target + S.Normal * 450.f;
@@ -1617,8 +1686,35 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 		}
 	}
 
-	for (const FTestStation& S : TestStations)
+	// Clear line of fire: if anything (a fern, the shelter, a slope) stands between the muzzle and the mark, move the
+	// muzzle up to just in front of it, so the test strikes the surface it is meant to.
+	FCollisionQueryParams CQ(SCENE_QUERY_STAT(HoldoverImpactTest), true);
+	if (APlayerController* PC = World->GetFirstPlayerController())
 	{
+		if (APawn* Pawn = PC->GetPawn())
+		{
+			CQ.AddIgnoredActor(Pawn);
+			TArray<AActor*> Attached;
+			Pawn->GetAttachedActors(Attached, true, true);
+			CQ.AddIgnoredActors(Attached);
+		}
+	}
+	if (TestCamera)
+	{
+		CQ.AddIgnoredActor(TestCamera);
+	}
+	for (FTestStation& S : TestStations)
+	{
+		const FVector Dir = (S.Target - S.From).GetSafeNormal();
+		FHitResult H;
+		if (World->LineTraceSingleByChannel(H, S.From, S.Target - Dir * 3.f, ECC_HoldoverBullet, CQ)
+			&& !(S.TargetComp && H.GetComponent() == S.TargetComp.Get()))
+		{
+			const float Gap = FMath::Max(FVector::Dist(H.ImpactPoint, S.Target) - 40.f, 60.f);
+			TestLog.Add(FString::Printf(TEXT("station %s: %s was in the way at %.0f cm from the mark, muzzle moved to %.0f cm"),
+				*S.Name, H.GetComponent() ? *H.GetComponent()->GetName() : TEXT("?"), FVector::Dist(H.ImpactPoint, S.Target), Gap));
+			S.From = S.Target - Dir * Gap;
+		}
 		TestLog.Add(FString::Printf(TEXT("station %s at %s normal %s"), *S.Name, *S.Target.ToCompactString(), *S.Normal.ToCompactString()));
 	}
 }
@@ -1658,6 +1754,13 @@ void UHoldoverImpactSubsystem::UpdateTestShots(float DeltaTime)
 		{
 			Cam->GetCameraComponent()->SetFieldOfView(60.f);
 			Cam->GetCameraComponent()->SetConstraintAspectRatio(false);
+			// Still pictures: no motion blur (the slow-motion frames would smear the debris) and no depth of field.
+			FPostProcessSettings& PP = Cam->GetCameraComponent()->PostProcessSettings;
+			PP.bOverride_MotionBlurAmount = true;
+			PP.MotionBlurAmount = 0.f;
+			PP.bOverride_DepthOfFieldFocalDistance = true;
+			PP.DepthOfFieldFocalDistance = 0.f;
+			Cam->GetCameraComponent()->PostProcessBlendWeight = 1.f;
 			PC->SetViewTarget(Cam);
 			TestCamera = Cam;
 		}
@@ -1743,7 +1846,17 @@ void UHoldoverImpactSubsystem::UpdateTestShots(float DeltaTime)
 			}
 			TestImpactTime = -1.f;
 			TestFireTime = World->GetTimeSeconds();
-			B->FireBullet(Spec, FHoldoverLaunch(), From, (Aim - From).GetSafeNormal() * Spec.MuzzleVelocity * 100.f, nullptr, TArray<AActor*>());
+			TArray<AActor*> Ignore;
+			if (APawn* Pawn = PC->GetPawn())
+			{
+				Ignore.Add(Pawn);
+				Pawn->GetAttachedActors(Ignore, false, true);
+			}
+			if (TestCamera)
+			{
+				Ignore.Add(TestCamera);
+			}
+			B->FireBullet(Spec, FHoldoverLaunch(), From, (Aim - From).GetSafeNormal() * Spec.MuzzleVelocity * 100.f, nullptr, Ignore);
 			TestLog.Add(FString::Printf(TEXT("%s shot %d: %s from %s"), *S.Name, TestShot, *Shot.Load.ToString(), *From.ToCompactString()));
 		}
 		TestFrame = 0;
@@ -1791,10 +1904,18 @@ void UHoldoverImpactSubsystem::UpdateTestShots(float DeltaTime)
 			TestPhase = 2;
 		}
 		break;
+	// A picture is taken when the frame is drawn, after this tick: the camera only moves a moment after each one.
 	case 10: // all shots done: the marks close up (and from behind for paper)
 		if (TestClock > 2.f)
 		{
 			TestScreenshot(Base + TEXT("_1after"));
+			TestClock = 0.f;
+			TestPhase = 20;
+		}
+		break;
+	case 20:
+		if (TestClock > 0.3f)
+		{
 			PlaceTestCamera(S.CloseCam, S.Target);
 			TestClock = 0.f;
 			TestPhase = 11;
@@ -1805,15 +1926,15 @@ void UHoldoverImpactSubsystem::UpdateTestShots(float DeltaTime)
 		{
 			TestScreenshot(Base + TEXT("_2close"));
 			TestClock = 0.f;
-			if (!S.BackCam.IsZero())
-			{
-				PlaceTestCamera(S.BackCam, S.Target - S.Normal * 2.f);
-				TestPhase = 12;
-			}
-			else
-			{
-				TestPhase = 13;
-			}
+			TestPhase = S.BackCam.IsZero() ? 13 : 21;
+		}
+		break;
+	case 21:
+		if (TestClock > 0.3f)
+		{
+			PlaceTestCamera(S.BackCam, S.Target - S.Normal * 2.f);
+			TestClock = 0.f;
+			TestPhase = 12;
 		}
 		break;
 	case 12:
@@ -1822,6 +1943,15 @@ void UHoldoverImpactSubsystem::UpdateTestShots(float DeltaTime)
 			TestScreenshot(Base + TEXT("_3back"));
 			TestClock = 0.f;
 			TestPhase = 13;
+		}
+		break;
+	case 13:
+		if (TestClock > 0.3f)
+		{
+			++TestStation;
+			TestShot = 0;
+			TestPhase = 0;
+			TestClock = 0.f;
 		}
 		break;
 	default: // next station

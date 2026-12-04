@@ -271,6 +271,7 @@ private:
 		FVector SideCam = FVector::ZeroVector;   // slow-motion pictures
 		FVector CloseCam = FVector::ZeroVector;  // the mark close up
 		FVector BackCam = FVector::ZeroVector;   // behind (paper), zero = none
+		TWeakObjectPtr<UPrimitiveComponent> TargetComp; // the piece being struck, if known (for the line-of-fire check)
 		TArray<FTestShot> Shots;
 	};
 	void BuildTestStations();

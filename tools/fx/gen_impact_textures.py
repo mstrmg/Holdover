@@ -523,19 +523,25 @@ def litter_strike(k):
 
 
 def stone_chip(k):
+    """A bullet strike on rock: a small crushed crater of fresh, lighter stone with a dark shadowed centre, a thin
+    halo of rock powder and a few short crack and chip lines. Fresh stone is only a little lighter than weathered,
+    so it reads as a pale scar, not a white glow."""
     u, v = frame_coords()
     s = 12000 + k * 17
     r, th = polar(u, v)
-    R = 0.09 * (0.8 + 0.5 * angle_noise(th, 8, 4, s))
+    R = 0.18 * (0.8 + 0.5 * angle_noise(th, 8, 4, s))
     pit = smoothstep(R, R * 0.3, r)
-    powder = smoothstep(0.5, 0.05, r) * (0.4 + 0.6 * fbm(u * 5, v * 5, 4, 6, seed=s + 1))
-    streak = rays(th, r, 22, (0.2, 0.55), (0.01, 0.03), s + 2, start=0.04)
-    flakes = blobs(u, v, 30, 0.01, 0.03, 0.08, s + 3, cluster_r=R)
+    centre = smoothstep(R * 0.45, 0.0, r)
+    powder = smoothstep(0.42, 0.08, r) * (0.3 + 0.7 * fbm(u * 5, v * 5, 4, 6, seed=s + 1))
+    streak = rays(th, r, 14, (0.22, 0.4), (0.006, 0.016), s + 2, start=0.13)
+    flakes = blobs(u, v, 24, 0.01, 0.03, 0.12, s + 3, cluster_r=R)
     lead = smoothstep(R * 0.6, 0.0, r) * (k % 2 == 0)
-    rgb = col((0.72, 0.71, 0.68), u.shape) * (0.85 + 0.3 * fbm(u * 8, v * 8, 3, 6, seed=s + 4))[..., None]
-    rgb = mix(rgb, col((0.4, 0.4, 0.41), u.shape), lead * 0.7)
-    alpha = np.clip(np.maximum(np.maximum(pit, powder * 0.55), np.maximum(streak * 0.6, flakes * 0.85)), 0, 1)
-    height = -pit * 0.04 - flakes * 0.01
+    fresh = col((0.24, 0.235, 0.22), u.shape) * (0.85 + 0.3 * fbm(u * 8, v * 8, 3, 6, seed=s + 4))[..., None]
+    rgb = mix(fresh, fresh * 0.45, centre * 0.8)
+    rgb = mix(rgb, col((0.12, 0.12, 0.125), u.shape), lead * 0.6)
+    alpha = np.maximum(np.maximum(pit * 0.95, powder * 0.3), np.maximum(streak * 0.45, flakes * 0.7))
+    alpha = np.clip(alpha, 0, 1)
+    height = -pit * 0.05 - flakes * 0.01
     return rgb, alpha, height, np.full_like(u, 0.9), lead * 0.4
 
 

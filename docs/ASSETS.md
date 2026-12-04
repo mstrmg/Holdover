@@ -115,6 +115,5 @@ Short real hits from these CC0 recordings are layered over the synthesised impac
 | Wood impact 1.wav by deleted_user_2104797 (Freesound 325267) | https://freesound.org/people/deleted_user_2104797/sounds/325267/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
 | Wood impact 5.wav by deleted_user_2104797 (Freesound 325271) | https://freesound.org/people/deleted_user_2104797/sounds/325271/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
 | Stone hit by CamoMano (Freesound 431019) | https://freesound.org/people/CamoMano/sounds/431019/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
-| Rustling leaves by giddster (Freesound 437356) | https://freesound.org/people/giddster/sounds/437356/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
 | Leaves Crunching by PaulOcone (Freesound 460236) | https://freesound.org/people/PaulOcone/sounds/460236/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
 | Bullet impact ground (subsonic) SFX by modusmogulus (Freesound 789388) | https://freesound.org/people/modusmogulus/sounds/789388/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |

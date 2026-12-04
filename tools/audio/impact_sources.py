@@ -8,8 +8,8 @@ SOURCES = {
     "Steel": [262516, 592960, 182240, 182262],
     # Soil: a bullet or a stone thumping into dirt.
     "Dirt": [789388, 150837, 150838, 150839, 319222],
-    # Dry leaves on the forest floor crunching.
-    "Litter": [460236, 407654, 421616, 437356],
+    # Dry leaves on the forest floor crunching (437356 dropped: a steady rustle, not a hit).
+    "Litter": [460236, 407654, 421616],
     # Sawn wood and logs knocked hard.
     "Wood": [319226, 325267, 325271, 245293, 269717],
     # Rock and stone cracking, chips and pebbles scattering.

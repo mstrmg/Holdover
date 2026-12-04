@@ -275,13 +275,14 @@ def paper(i):
     hollow knock and the sheet fluttering for a moment."""
     sec = 0.35
     pap = highpass(noise(0.004), 900) * env(0.004, 0.00005, 0.0018)
-    knock = modes(0.06, [rng.uniform(180, 260), rng.uniform(420, 560), rng.uniform(900, 1200)],
-                  [0.022, 0.015, 0.01], [1, 0.6, 0.3])
+    # Cardboard is a dead, damped board: the knock is gone in a few hundredths of a second, not a ring.
+    knock = modes(0.04, [rng.uniform(180, 260), rng.uniform(420, 560), rng.uniform(900, 1200)],
+                  [0.009, 0.006, 0.004], [1, 0.5, 0.2]) * (1 + 0.6 * lowpass(noise(0.04), 900))
     rattle_t = t_axis(0.12)
     rattle = bandpass(noise(0.12), 1500, 7000) * env(0.12, 0.002, 0.08) * (0.6 + 0.4 * np.sin(2 * np.pi * rng.uniform(25, 45) * rattle_t))
     y = np.zeros(n_of(sec))
     place(y, pap, 0.0, 1.0 / (np.max(np.abs(pap)) + 1e-9))
-    place(y, knock, 0.0005, 0.2 / (np.max(np.abs(knock)) + 1e-9))
+    place(y, knock, 0.0005, 0.12 / (np.max(np.abs(knock)) + 1e-9))
     place(y, rattle, 0.004, 0.12 / (np.max(np.abs(rattle)) + 1e-9))
     return y
 
@@ -351,8 +352,21 @@ def hits_in(x, maxlen, rel=-30.0, gap=0.12, minlen=0.02):
 REC_CLIP = {"Steel": 1.2, "Dirt": 0.6, "Litter": 0.7, "Wood": 0.5, "Rock": 0.5, "Gravel": 0.6, "Paper": 0.3,
             "Ricochet": 1.0}
 # How much of the result is the real recording (the rest synthesis).
-REC_MIX = {"Steel": 0.45, "Dirt": 0.55, "Litter": 0.6, "Wood": 0.5, "Rock": 0.5, "Gravel": 0.55, "Paper": 0.45,
+REC_MIX = {"Steel": 0.45, "Dirt": 0.55, "Litter": 0.6, "Wood": 0.5, "Rock": 0.5, "Gravel": 0.55, "Paper": 0.35,
            "Ricochet": 0.4}
+# After its first 15 ms each recorded hit dies away with this time constant (seconds), so a take that carries on
+# (footsteps in leaves, a rattle, the next hit) can't hold the sound up at full level. None = left as recorded.
+REC_DECAY = {"Steel": None, "Dirt": 0.16, "Litter": 0.14, "Wood": 0.25, "Rock": 0.22, "Gravel": 0.2, "Paper": 0.05,
+             "Ricochet": 0.3}
+
+
+def decay_tail(x, tau):
+    if tau is None:
+        return x
+    e = np.abs(x)
+    on = int(np.argmax(e > e.max() * 0.25))
+    t = np.maximum(0.0, (np.arange(len(x)) - on - n_of(0.015)) / SR)
+    return x * np.exp(-t / tau)
 
 
 def recorded_hits(key):
@@ -362,7 +376,7 @@ def recorded_hits(key):
         if x is None:
             continue
         for c in hits_in(x, REC_CLIP[key]):
-            clips.append((sid, highpass(c, 60)))
+            clips.append((sid, decay_tail(highpass(c, 60), REC_DECAY[key])))
     return clips
 
 
@@ -456,6 +470,7 @@ def main():
                 used.add(sid)
             y = highpass(y, 35)
             y = trim(norm(y, peak))
+            y = fade(y, 0.0005, min(0.1, len(y) / SR * 0.25))  # a long last fade: no click where the take is cut
             y = norm(y, peak + rng.uniform(-1.0, 0.0))
             name = "SW_%s_%02d" % (prefix, i + 1)
             write_wav16(os.path.join(OUT, name + ".wav"), y)
