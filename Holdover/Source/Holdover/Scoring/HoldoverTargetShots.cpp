@@ -191,7 +191,7 @@ void UHoldoverTargetShots::Start()
 			USceneComponent* S = Monitor->GetScreenComponent();
 			if (S)
 			{
-				View(S->GetComponentLocation() + S->GetForwardVector() * 45.f, S->GetComponentLocation(), 50.f);
+				View(S->GetComponentLocation() + S->GetForwardVector() * 60.f, S->GetComponentLocation(), 50.f);
 			}
 		});
 		Then(3.f, [this]() { Picture(TEXT("01_monitor_ready")); });
@@ -242,7 +242,7 @@ void UHoldoverTargetShots::Start()
 			USceneComponent* S = Monitor->GetScreenComponent();
 			if (S)
 			{
-				View(S->GetComponentLocation() + S->GetForwardVector() * 45.f, S->GetComponentLocation(), 50.f);
+				View(S->GetComponentLocation() + S->GetForwardVector() * 60.f, S->GetComponentLocation(), 50.f);
 			}
 		});
 		Then(2.f, [this]() { Picture(TEXT("41_monitor_scored")); });
@@ -285,7 +285,9 @@ void UHoldoverTargetShots::Start()
 		Then(0.2f, [this, S]()
 		{
 			const FVector At = S->GetActorLocation() + FVector(0.f, 0.f, 70.f);
-			View(At + S->GetActorForwardVector() * 320.f + S->GetActorRightVector() * 70.f + FVector(0.f, 0.f, 35.f), At, 65.f);
+			const bool bRack = S->Kind == EHoldoverSteelKind::PlateRack;
+			View(At + S->GetActorForwardVector() * (bRack ? 230.f : 320.f) + S->GetActorRightVector() * (bRack ? 30.f : 70.f)
+				+ FVector(0.f, 0.f, bRack ? 70.f : 35.f), At, 65.f);
 		});
 		Then(2.f, [this, Name]() { Picture(Name); });
 	}
@@ -296,7 +298,7 @@ void UHoldoverTargetShots::Start()
 			USceneComponent* S = Monitor->GetScreenComponent();
 			if (S)
 			{
-				View(S->GetComponentLocation() + S->GetForwardVector() * 45.f, S->GetComponentLocation(), 50.f);
+				View(S->GetComponentLocation() + S->GetForwardVector() * 60.f, S->GetComponentLocation(), 50.f);
 			}
 		});
 		Then(2.f, [this]() { Picture(TEXT("59_monitor_after_reset")); });
