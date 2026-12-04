@@ -218,7 +218,8 @@ float UHoldoverUserSettings::GetRenderScale() const
 {
 	float Normalized = 1.f, Value = 100.f, MinValue = 0.f, MaxValue = 100.f;
 	const_cast<UHoldoverUserSettings*>(this)->GetResolutionScaleInformationEx(Normalized, Value, MinValue, MaxValue);
-	return Value;
+	// A fresh install stores 0, the engine's "automatic" screen percentage, which draws at full resolution at 1080p.
+	return Value > 1.f ? FMath::Clamp(Value, 50.f, 100.f) : 100.f;
 }
 
 void UHoldoverUserSettings::SetRenderScale(float Percent)

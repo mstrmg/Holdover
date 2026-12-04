@@ -22,6 +22,36 @@ namespace HoldoverMenuStyle
 			return C;
 		}
 
+		/** A 1x48 strip in the panel's color, solid at one end and clear at the other: the fade at a list's cut edge. */
+		UTexture2D* MakeFadeTexture(bool bSolidAtTop)
+		{
+			const int32 H = 48;
+			UTexture2D* T = UTexture2D::CreateTransient(1, H, PF_B8G8R8A8, bSolidAtTop ? TEXT("HoldoverMenuFadeTop") : TEXT("HoldoverMenuFadeBottom"));
+			if (!T)
+			{
+				return nullptr;
+			}
+			T->SRGB = true;
+			T->Filter = TF_Bilinear;
+			T->AddressX = TA_Clamp;
+			T->AddressY = TA_Clamp;
+			uint8* Pixels = static_cast<uint8*>(T->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE));
+			for (int32 Y = 0; Y < H; ++Y)
+			{
+				const float V = Y / float(H - 1);
+				const float Solid = FMath::SmoothStep(0.f, 1.f, bSolidAtTop ? 1.f - V : V);
+				uint8* P = Pixels + Y * 4;
+				P[0] = 20; // B
+				P[1] = 19; // G
+				P[2] = 18; // R
+				P[3] = uint8(FMath::RoundToInt(Solid * 0.92f * 255.f));
+			}
+			T->GetPlatformData()->Mips[0].BulkData.Unlock();
+			T->UpdateResource();
+			T->AddToRoot();
+			return T;
+		}
+
 		/** A 256x1 strip from dark (left) to lighter (right), made once at runtime. */
 		UTexture2D* MakeBackdropTexture()
 		{
@@ -82,6 +112,9 @@ namespace HoldoverMenuStyle
 			FButtonStyle OutlineButton;
 			FSliderStyle Slider;
 			FScrollBarStyle ScrollBar;
+			FSlateBrush FadeTop;
+			FSlateBrush FadeBottom;
+			FScrollBoxStyle ScrollBox;
 
 			FBrushes()
 			{
@@ -124,6 +157,25 @@ namespace HoldoverMenuStyle
 					.SetHoveredThumbImage(SliderThumbHover)
 					.SetDisabledThumbImage(SliderThumb)
 					.SetBarThickness(4.f);
+
+				for (int32 Pass = 0; Pass < 2; ++Pass)
+				{
+					FSlateBrush& Fade = Pass == 0 ? FadeTop : FadeBottom;
+					Fade.ImageSize = FVector2f(8.f, 48.f);
+					if (UTexture2D* T = MakeFadeTexture(Pass == 0))
+					{
+						Fade.DrawAs = ESlateBrushDrawType::Image;
+						Fade.SetResourceObject(T);
+					}
+					else
+					{
+						Fade.DrawAs = ESlateBrushDrawType::NoDrawType;
+					}
+				}
+				ScrollBox = FCoreStyle::Get().GetWidgetStyle<FScrollBoxStyle>("ScrollBox");
+				ScrollBox
+					.SetTopShadowBrush(FadeTop)
+					.SetBottomShadowBrush(FadeBottom);
 
 				ScrollBar = FCoreStyle::Get().GetWidgetStyle<FScrollBarStyle>("ScrollBar");
 				ScrollBar
@@ -172,6 +224,7 @@ namespace HoldoverMenuStyle
 	const FButtonStyle& OutlineButton() { return B().OutlineButton; }
 	const FSliderStyle& Slider() { return B().Slider; }
 	const FScrollBarStyle& ScrollBar() { return B().ScrollBar; }
+	const FScrollBoxStyle& ScrollBox() { return B().ScrollBox; }
 
 	TSharedRef<SWidget> SectionHeader(const FText& Title)
 	{

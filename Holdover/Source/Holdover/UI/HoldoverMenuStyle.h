@@ -41,6 +41,7 @@ namespace HoldoverMenuStyle
 	HOLDOVER_API const FButtonStyle& OutlineButton(); // outlined button (Keep, Reset page)
 	HOLDOVER_API const FSliderStyle& Slider();
 	HOLDOVER_API const FScrollBarStyle& ScrollBar();
+	HOLDOVER_API const FScrollBoxStyle& ScrollBox(); // list with soft fades at the edges where it runs on
 
 	/** An upper-case, spaced-out section title with a thin rule under it. */
 	HOLDOVER_API TSharedRef<SWidget> SectionHeader(const FText& Title);

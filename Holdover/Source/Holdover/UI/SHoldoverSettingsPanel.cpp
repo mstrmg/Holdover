@@ -112,12 +112,25 @@ void SHoldoverSettingsPanel::Construct(const FArguments& InArgs)
 					.BorderImage(S::Panel())
 					.Padding(FMargin(18.f, 4.f, 10.f, 14.f))
 					[
-						SAssignNew(Pages, SWidgetSwitcher)
-						.WidgetIndex_Lambda([this]() { return int32(Tab); })
-						+ SWidgetSwitcher::Slot()[MakeGameplayPage()]
-						+ SWidgetSwitcher::Slot()[MakeControlsPage()]
-						+ SWidgetSwitcher::Slot()[MakeGraphicsPage()]
-						+ SWidgetSwitcher::Slot()[MakeAudioPage()]
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().FillHeight(1.f)
+						[
+							SAssignNew(Pages, SWidgetSwitcher)
+							.WidgetIndex_Lambda([this]() { return int32(Tab); })
+							+ SWidgetSwitcher::Slot()[MakeGameplayPage()]
+							+ SWidgetSwitcher::Slot()[MakeControlsPage()]
+							+ SWidgetSwitcher::Slot()[MakeGraphicsPage()]
+							+ SWidgetSwitcher::Slot()[MakeAudioPage()]
+						]
+						// The footer sits inside the dark panel so its text never lands on the bright range.
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f, 14.f, 12.f)
+						[
+							SNew(SBox).HeightOverride(1.f)[SNew(SImage).Image(S::Solid()).ColorAndOpacity(FLinearColor(1.f, 1.f, 1.f, 0.08f))]
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 0.f, 14.f, 0.f)
+						[
+							MakeFooter()
+						]
 					]
 				]
 				+ SHorizontalBox::Slot().AutoWidth().Padding(18.f, 0.f, 0.f, 0.f)
@@ -127,10 +140,6 @@ void SHoldoverSettingsPanel::Construct(const FArguments& InArgs)
 						MakeInfoColumn()
 					]
 				]
-			]
-			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 14.f, 0.f, 0.f)
-			[
-				MakeFooter()
 			]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
@@ -203,6 +212,7 @@ TSharedRef<SWidget> SHoldoverSettingsPanel::MakeTabBar()
 TSharedRef<SWidget> SHoldoverSettingsPanel::MakeScrollPage(const TSharedRef<SVerticalBox>& Content)
 {
 	return SNew(SScrollBox)
+		.Style(&S::ScrollBox()) // soft fades where the list runs on above or below
 		.ScrollBarStyle(&S::ScrollBar())
 		.ScrollBarThickness(FVector2D(6.f, 6.f))
 		.ScrollBarPadding(FMargin(8.f, 0.f, 0.f, 0.f))
@@ -337,7 +347,7 @@ TSharedRef<SWidget> SHoldoverSettingsPanel::MakeFooter()
 				if (FPlatformTime::Seconds() < StatusUntil) return Status;
 				return LOCTEXT("SavedHint", "Changes take effect right away and are saved when you close the menu.");
 			})
-			.ColorAndOpacity_Lambda([this]() { return FSlateColor(FPlatformTime::Seconds() < StatusUntil ? StatusColor : S::Faint()); })
+			.ColorAndOpacity_Lambda([this]() { return FSlateColor(FPlatformTime::Seconds() < StatusUntil ? StatusColor : S::Muted()); })
 			.Font(S::Font(14))
 			.AutoWrapText(true)
 		];
