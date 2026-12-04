@@ -922,7 +922,8 @@ void AHoldoverGun::PlayHandlingSound(FName Name)
 	if (const FHoldoverSoundList* List = Data->HandlingSounds.Find(Name))
 	{
 		int32& Last = LastHandlingVariant.FindOrAdd(Name, -1);
-		HoldoverAudio::PlayAtEars(this, HoldoverAudio::PickVariant(List->Sounds, Last), Data->HandlingVolume * FMath::FRandRange(0.85f, 1.f), 0.04f);
+		HoldoverAudio::PlayAtEars(this, HoldoverAudio::PickVariant(List->Sounds, Last), Data->HandlingVolume * FMath::FRandRange(0.85f, 1.f), 0.04f,
+			nullptr, EHoldoverSoundGroup::Handling);
 	}
 }
 
@@ -930,7 +931,7 @@ void AHoldoverGun::PlayGunSound(USoundBase* Sound) const
 {
 	if (Sound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
+		UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation(), HoldoverAudio::GroupVolume(EHoldoverSoundGroup::Handling));
 	}
 }
 

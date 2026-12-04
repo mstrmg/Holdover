@@ -23,6 +23,8 @@ public class Holdover : ModuleRules
 			"AssetRegistry",           // finds the trees and plants placed in the forest folders
 			"MeshDescription",         // the woods range bakes its ground into mesh tiles in the editor
 			"StaticMeshDescription",
+			"Slate",                   // the pause and settings menus are Slate widgets made in code
+			"SlateCore",
 		});
 	}
 }

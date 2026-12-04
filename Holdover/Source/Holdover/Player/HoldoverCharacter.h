@@ -44,6 +44,12 @@ public:
 	/** Refills the pouches, puts a full mag in the gun with an empty chamber, clears the range. */
 	void ResetLoadout();
 
+	/** Takes the player's settings (field of view, mouse, sway, keys, control mode) from UHoldoverUserSettings. */
+	void ApplyUserSettings();
+
+	/** Lets go of every held input (trigger, aim, rack, checks), e.g. when the menu opens. */
+	void ReleaseHeldInputs();
+
 	// ---------- Eye view ----------
 
 	/** Horizontal field of view, degrees. */
@@ -268,6 +274,21 @@ private:
 	void OnSelectAR();
 	void OnSelectM16();
 	void OnResetRange();
+	void OnMenu();
+
+	// Assisted mode: one key reloads. The steps (old mag out, new mag in, slide dropped) run one after the other.
+	void OnAssistedReload();
+	void RunAssistQueue();
+	TArray<FName> AssistQueue;
+	TWeakObjectPtr<AHoldoverGun> AssistGun;
+
+	/** Rebuilds the key layout when the bindings or the control mode changed. */
+	void RefreshInputContexts(bool bForce);
+	int32 AppliedBindingsRevision = -1;
+	bool bAppliedAssisted = false;
+	/** Share of the mouse speed kept while aiming, and invert, from the settings menu. */
+	float AimLookScale = 1.f;
+	bool bInvertLookY = false;
 
 	// Gun and animation glue
 	void SpawnGun(int32 Slot);
