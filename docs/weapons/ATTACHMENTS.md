@@ -89,3 +89,11 @@ coefficient), typical group size and recoil compared with the default load. Reco
    (Claude runs these through Remote Control).
 3. Without the imported models the game still runs: the menu works, ammo choice works, the suppressor still changes
    sound and flash, but no optic or can is drawn.
+
+## Picture test
+
+`holdover.AttachShots 1` (for example `-ExecCmds="holdover.AttachShots 1"` on the gray range) fits every optic and
+then the suppressor to every gun in turn and photographs each set-up aimed from the eye, from the side and close
+beside the gun; with the suppressor it also photographs a shot (flash held still), the smoke, and the can after
+about 20 quick shots. Pictures: `Saved/Screenshots/attach/<GunId>_<part>_<view>.png`. The player's saved choices are
+put back at the end, then the game quits (`2` stays open).

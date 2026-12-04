@@ -696,6 +696,7 @@ void AHoldoverCharacter::Tick(float DeltaSeconds)
 	UpdateHold(DeltaSeconds);
 	UpdateDebugView();
 	UpdateTestShots(DeltaSeconds);
+	UpdateAttachShots(DeltaSeconds);
 }
 
 // =====================================================================

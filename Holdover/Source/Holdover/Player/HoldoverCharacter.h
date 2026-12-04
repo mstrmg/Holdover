@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Core/HoldoverTypes.h"
+#include "Weapons/HoldoverAttachmentCatalog.h"
 #include "HoldoverCharacter.generated.h"
 
 class UCameraComponent;
@@ -14,7 +15,6 @@ class UHoldoverGunAnimator;
 class UHoldoverBodyRig;
 class UHoldoverGunData;
 class AHoldoverGun;
-struct FHoldoverGunLoadout;
 class UAnimInstance;
 class USkeletalMesh;
 class USkeletalMeshComponent;
@@ -374,6 +374,17 @@ private:
 	int32 FilmView = 0;
 	float FilmWait = 0.f;
 	void LogArmDiagnostics(const FString& Label) const;
+	/** holdover.AttachShots 1: fits every optic and the suppressor to every gun in turn and photographs them from the
+	 *  eye (aimed), the side and close beside the gun, fires the suppressed gun (flash held still) and heats the can;
+	 *  pictures in Saved/Screenshots/attach, then the saved loadouts are put back and the game quits. */
+	void UpdateAttachShots(float DeltaSeconds);
+	struct FAttachShot { int32 Slot; FName Optic; FName Muzzle; FString Name; };
+	TArray<FAttachShot> AttachPlan;
+	TArray<TPair<FName, FHoldoverGunLoadout>> AttachSaved;
+	int32 AttachIndex = -1;
+	int32 AttachPhase = 0;
+	float AttachTime = 0.f;
+	int32 AttachShotsFired = 0;
 
 	UPROPERTY(Transient)
 	TObjectPtr<class ACameraActor> DebugCam;
