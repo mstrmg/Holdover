@@ -272,10 +272,10 @@ void AHoldoverRangeBuilder::SpawnSteel()
 
 FTransform AHoldoverRangeBuilder::MonitorTransform() const
 {
-	// On the shooting bench to the shooter's right (bench top 90.5 cm, centred at X -30, Y 110), near its left
-	// front corner, turned toward where you stand.
-	const FVector At(-12.f, 62.f, TargetGroundZ(-12.f, 62.f) + 90.5f);
-	const FVector Eye(-110.f, 0.f, 0.f);
+	// On the shooting bench to the shooter's right (bench top 90.5 cm, X -65..5, Y 40..180), at its corner nearest
+	// you (you stand at X -150, Y 0). It turns to face your eyes once you are in the game.
+	const FVector At(-50.f, 58.f, TargetGroundZ(-50.f, 58.f) + 90.5f);
+	const FVector Eye(-138.f, 0.f, 0.f);
 	const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Eye.Y - At.Y, Eye.X - At.X));
 	return FTransform(FRotator(0.f, Yaw, 0.f), At);
 }

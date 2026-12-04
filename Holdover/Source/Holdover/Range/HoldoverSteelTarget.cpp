@@ -314,7 +314,7 @@ void AHoldoverSteelTarget::BuildPopper(float Y)
 			if (Height > 8.f)
 			{
 				Part(Base, Cube, FVector(S.Key, 0.f, -Height * 0.5f), FRotator::ZeroRotator, FVector(14.f, 50.f, Height),
-					HoldoverShapes::Wood * 0.7f, true, false);
+					FLinearColor(0.15f, 0.12f, 0.09f), true, false); // weathered, soil-stained timber
 			}
 		}
 	}

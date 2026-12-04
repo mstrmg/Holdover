@@ -313,7 +313,9 @@ void UHoldoverTargetShots::AddSteelSteps(int32 Index, AHoldoverSteelTarget* S)
 	Then(0.3f, [this, S, Fwd, Right]()
 	{
 		const FVector At = S->GetActorLocation() + FVector(0.f, 0.f, S->Kind == EHoldoverSteelKind::HangingPlates ? 110.f : 70.f);
-		View(At + Fwd * 320.f + Right * 70.f + FVector(0.f, 0.f, 35.f), At, 65.f);
+		// The rack stands in the lane edge's bushes: look from closer and higher.
+		const bool bRack = S->Kind == EHoldoverSteelKind::PlateRack;
+		View(At + Fwd * (bRack ? 230.f : 320.f) + Right * (bRack ? 30.f : 70.f) + FVector(0.f, 0.f, bRack ? 70.f : 35.f), At, 65.f);
 		LogSteel(S, TEXT("before"));
 	});
 	Then(3.f, [this, Base]() { Picture(Base + TEXT("_a_ready")); });

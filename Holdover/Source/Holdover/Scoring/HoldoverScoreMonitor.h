@@ -27,13 +27,13 @@ public:
 	/** The screen surface (its +X is the side that shows the picture). */
 	USceneComponent* GetScreenComponent() const;
 
-	/** Screen brightness (1 = a normal indoor monitor; raise it if it looks dim in sunlight). */
+	/** Screen brightness: 1 on the gray range (weak sun); in a range lit by a real-strength sun about 450 (the forest sets it). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor", meta = (ClampMin = "0.1", ClampMax = "2000"))
 	float ScreenBrightness = 1.f;
 
-	/** Width of the visible screen, cm (about a 14 inch panel). */
+	/** Width of the visible screen, cm (about a 17 inch panel). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor")
-	float ScreenWidthCm = 30.f;
+	float ScreenWidthCm = 37.f;
 
 	/** How far the screen leans back, degrees, so it reads well when you look down at it. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor")

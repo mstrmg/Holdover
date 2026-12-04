@@ -499,8 +499,9 @@ void AHoldoverScoreMonitor::Build()
 				FVector(4.2f, 4.f, 4.f), FLinearColor(0.035f, 0.035f, 0.035f), false);
 		}
 	}
-	// The hood sits flat on the bezel's top edge, from its back to 8 cm in front of the glass (no light gap).
-	HoldoverShapes::AddShape(this, Head, Cube, FVector(2.3f, 0.f, SH * 0.5f + 1.8f), FRotator::ZeroRotator, FVector(11.f, SW + 3.f, 0.6f), Plastic, false);
+	// A short hood sits flat on the bezel's top edge, from its back to 3 cm in front of the glass: no light gap,
+	// and from your eyes (looking down at the screen) its edge stays above the top line.
+	HoldoverShapes::AddShape(this, Head, Cube, FVector(-0.1f, 0.f, SH * 0.5f + 1.8f), FRotator::ZeroRotator, FVector(6.2f, SW + 3.f, 0.6f), Plastic, false);
 	// Cable down to the bench.
 	HoldoverShapes::AddShape(this, Root, Cyl, FVector(-9.f, 4.f, ScreenHeight * 0.45f), FRotator(0.f, 0.f, 6.f), FVector(0.7f, 0.7f, ScreenHeight * 0.9f), Plastic, false);
 
