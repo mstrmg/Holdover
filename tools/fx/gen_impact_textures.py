@@ -225,22 +225,29 @@ def paper_entry(k, rifle):
     hole = np.maximum(hole, smoothstep(0.25, 0.6, nicks))
     # Torn fibres at the edge: thin white hairs reaching into the hole.
     # Torn fibres at the edge: short pale hairs curling a little way into the hole (on black ink they show white).
-    fib = rays(th, r, 40, (R * 1.03, R * 1.08), (0.0025, 0.005), s + 3, start=R * 0.8, taper=0.8)
+    fib = rays(th, r, 70, (R * 1.03, R * 1.1), (0.0025, 0.005), s + 3, start=R * 0.75, taper=0.8)
     fib = fib * smoothstep(R * 0.8, R * 0.93, r) * (0.4 + 0.6 * fbm(u * 9, v * 9, 3, 6, seed=s + 9))
     # Bullet wipe: grey-black lubricant and powder rubbed off the bullet, a ring just outside the hole.
     wipe_w = (0.035 if rifle else 0.075) * (0.75 + 0.5 * angle_noise(th, 5, 3, s + 4))
     wipe = smoothstep(edge + wipe_w, edge, r) * (0.55 + 0.45 * fbm(u * 3, v * 3, 4, 6, seed=s + 5))
     wipe *= (0.55 if rifle else 0.85)
-    # Inside: the torn cardboard core of the backer, dark, with a light fibrous rim.
+    # Inside, from the edge in: the torn paper itself (the white stock under the ink, pushed inward as a grey ragged
+    # lip), then the torn wall of the cardboard backer (light brown fibre), then the dark tunnel. This lip is what makes
+    # a hole in the black bull readable: real holes in black show a grey-white ring of torn fibre, not a dark dot.
+    lip_in = edge * (0.84 + 0.08 * angle_noise(th, 24, 3, s + 10))
+    lip = smoothstep(lip_in - 0.006, lip_in + 0.006, r) * hole
+    lip *= 0.55 + 0.45 * fbm(u * 14, v * 14, 3, 6, seed=s + 11)
+    wall_in = edge * (0.6 + 0.1 * angle_noise(th, 12, 3, s + 13))
+    wall = smoothstep(wall_in - 0.01, wall_in + 0.02, r) * hole * (1 - lip)
     core = 0.015 + 0.025 * fbm(u * 6, v * 6, 4, 8, seed=s + 6)
-    card_rim = smoothstep(edge - 0.05, edge - 0.005, r) * hole
-    rgb = col((0.1, 0.1, 0.1), u.shape)
     inside = np.stack([core * 1.2, core, core * 0.75], -1)
-    inside = mix(inside, col((0.2, 0.15, 0.09), u.shape), card_rim * 0.25 * fbm(u * 12, v * 12, 3, 6, seed=s + 12))
+    card = col((0.36, 0.28, 0.18), u.shape) * (0.7 + 0.6 * fbm(u * 12, v * 12, 3, 6, seed=s + 12))[..., None]
+    inside = mix(inside, card, wall * 0.75)
+    inside = mix(inside, col((0.58, 0.56, 0.52), u.shape), lip * 0.85)
     rgb = mix(col((0.06, 0.06, 0.065), u.shape), inside, hole)
-    rgb = mix(rgb, col((0.62, 0.6, 0.56), u.shape), fib)
+    rgb = mix(rgb, col((0.66, 0.64, 0.6), u.shape), fib)
     alpha = np.maximum(hole, wipe)
-    alpha = np.maximum(alpha, fib * 0.75)
+    alpha = np.maximum(alpha, fib * 0.85)
     height = -hole * 0.02 - smoothstep(edge + 0.05, edge, r) * 0.006
     rough = 0.85 - wipe * 0.25
     return rgb, alpha, height, rough, np.zeros_like(u)
