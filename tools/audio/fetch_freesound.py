@@ -55,13 +55,17 @@ def details(sid):
         lic = ("CC %s %s" % (m.group(1).upper(), m.group(2))) if m else "unknown"
     dur = re.search(r'"duration"[^\d]*([\d.]+)', text) or re.search(r'data-duration="([\d.]+)"', text)
     user = re.search(r'/people/([^/"]+)/sounds/%s' % sid, text)
+    preview = audio.group(1) if audio else None
+    if preview and preview.rfind("https://") > 0:
+        # The page now gives "https://freesound.orghttps://cdn.freesound.org/...": keep the real URL.
+        preview = preview[preview.rfind("https://"):]
     return {
         "id": int(sid),
         "title": html.unescape(title.group(1)) if title else "",
         "author": urllib.parse.unquote(user.group(1)) if user else "",
         "license": lic,
         "page": page.group(1) if page else "https://freesound.org/s/%s/" % sid,
-        "preview": audio.group(1).replace("-lq.mp3", "-hq.mp3") if audio else None,
+        "preview": preview.replace("-lq.mp3", "-hq.mp3") if preview else None,
         "duration": float(dur.group(1)) if dur else None,
     }
 
