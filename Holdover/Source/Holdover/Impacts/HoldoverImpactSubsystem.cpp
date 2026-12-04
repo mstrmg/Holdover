@@ -1520,12 +1520,12 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 				FTransform T;
 				Trunks->GetInstanceTransform(i, T, true);
 				const FVector L = RangeT.InverseTransformPosition(T.GetLocation()) / 100.f;
-				const float Radius = T.GetScale3D().X * 50.f;
+				const float Radius = float(T.GetScale3D().X) * 50.f;
 				if (L.X < 8.f || L.X > 45.f || FMath::Abs(L.Y) < 3.5f || FMath::Abs(L.Y) > 18.f || Radius < 12.f)
 				{
 					continue;
 				}
-				const float D = FMath::Abs(L.Y) + L.X * 0.25f - Radius * 0.05f; // near, and a good thick trunk
+				const float D = float(FMath::Abs(L.Y) + L.X * 0.25) - Radius * 0.05f; // near, and a good thick trunk
 				if (D < BestD)
 				{
 					BestD = D;
@@ -1535,7 +1535,7 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 			}
 			if (BestI != INDEX_NONE)
 			{
-				const float HalfH = BestT.GetScale3D().Z * 50.f;
+				const float HalfH = float(BestT.GetScale3D().Z) * 50.f;
 				const FVector Base = BestT.GetLocation() - Up * (HalfH - 20.f);
 				const FVector Ctr = Base + Up * 130.f;
 				const FVector L = RangeT.InverseTransformPosition(Ctr);
@@ -1589,7 +1589,7 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 					{
 						continue;
 					}
-					Cands.Add({ C, T, FMath::Abs(L.Y) + L.X * 0.3f });
+					Cands.Add({ C, T, float(FMath::Abs(L.Y) + L.X * 0.3) });
 				}
 			}
 			Cands.Sort([](const FCand& A, const FCand& B) { return A.D < B.D; });
@@ -1708,9 +1708,9 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 		const FVector Dir = (S.Target - S.From).GetSafeNormal();
 		FHitResult H;
 		if (World->LineTraceSingleByChannel(H, S.From, S.Target - Dir * 3.f, ECC_HoldoverBullet, CQ)
-			&& !(S.TargetComp && H.GetComponent() == S.TargetComp.Get()))
+			&& !(S.TargetComp.IsValid() && H.GetComponent() == S.TargetComp.Get()))
 		{
-			const float Gap = FMath::Max(FVector::Dist(H.ImpactPoint, S.Target) - 40.f, 60.f);
+			const float Gap = FMath::Max(float(FVector::Dist(H.ImpactPoint, S.Target)) - 40.f, 60.f);
 			TestLog.Add(FString::Printf(TEXT("station %s: %s was in the way at %.0f cm from the mark, muzzle moved to %.0f cm"),
 				*S.Name, H.GetComponent() ? *H.GetComponent()->GetName() : TEXT("?"), FVector::Dist(H.ImpactPoint, S.Target), Gap));
 			S.From = S.Target - Dir * Gap;
