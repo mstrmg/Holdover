@@ -50,13 +50,23 @@ def page_info(sid):
         re.search(r'(https://cdn\.freesound\.org/previews/[^"\']+?-hq\.mp3)', t)
     title = re.search(r'<meta\s+property="og:title"\s+content="([^"]*)"', t)
     user = re.search(r"/people/([^/]+)/sounds/", final) or re.search(r'/people/([^/"]+)/"', t)
+    author = urllib.parse.unquote(user.group(1)) if user else "?"
+    name = html.unescape(title.group(1)) if title else "Freesound %d" % sid
+    suffix = " by " + author
+    if name.endswith(suffix):  # og:title already reads "<title> by <author>"
+        name = name[:-len(suffix)]
+    preview = None
+    if m:
+        # og:audio comes as "https://freesound.orghttps://cdn.freesound.org/...": keep the last URL in it.
+        url = html.unescape(m.group(1))
+        preview = url[url.rfind("https://"):]
     return dict(
         id=sid,
         page=final,
-        title=html.unescape(title.group(1)) if title else "Freesound %d" % sid,
-        author=urllib.parse.unquote(user.group(1)) if user else "?",
+        title=name,
+        author=author,
         licence="CC0 1.0" if cc0 and not other else (other.group(0) if other else "unknown"),
-        preview=m.group(1) if m else None,
+        preview=preview,
     )
 
 
@@ -84,7 +94,11 @@ def main():
             manifest.pop(sid, None)
             continue
         try:
-            data, _ = get(info["preview"])
+            # The high-quality preview (128 kbps) sits next to the low one the page names.
+            try:
+                data, _ = get(info["preview"].replace("-lq.mp3", "-hq.mp3"), tries=2)
+            except Exception:
+                data, _ = get(info["preview"])
         except Exception as e:
             print("FAILED download", sid, e)
             skipped.append((sid, "download failed"))

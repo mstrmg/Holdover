@@ -598,7 +598,7 @@ def bits_frame(k):
         a = m
     elif k in (4, 7):
         L = 0.9 if k == 4 else 0.5
-        w = 0.07 * (1 - np.abs(u / L)) ** 0.7
+        w = 0.07 * np.clip(1 - np.abs(u / L), 0, None) ** 0.7
         jag = 0.02 * (fbm(u * 3, v * 0, 3, 4, seed=s) - 0.5)
         a = ((np.abs(v - jag) < w) & (np.abs(u) < L)).astype(np.float64)
         tex = 0.75 + 0.45 * fbm(u * 1.5, v * 30, 3, 5, seed=s + 1)
