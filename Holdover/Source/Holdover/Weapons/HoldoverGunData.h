@@ -130,6 +130,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sockets")
 	FName SightFrontSocket = TEXT("SightFront");
 
+	/** Depth of the rear sight's notch (cm), when the SightRear socket sits at the notch bottom. The aim uses the
+	 *  top of the notch, so the top of the front post lines up level with the notch's top edges (the usual sight
+	 *  picture) instead of sinking out of view below them. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sockets", meta = (ClampMin = "0", ClampMax = "1"))
+	float SightRearNotchDepth = 0.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sockets")
 	FName MagWellSocket = TEXT("MagWell");
 
@@ -447,6 +453,15 @@ public:
 	/** Peak light of the flash on the hands (about half a metre away), as a fraction of sunlight. Falls off with distance. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Muzzle Flash", meta = (ClampMin = "0", ClampMax = "5"))
 	float FlashLightIntensity = 0.45f;
+
+	/** Soft glow round the muzzle, as wide as this many flash sizes (0 = none). Lets the flash show around the front
+	 *  of a gun whose slide or handguard hides the flame itself from the shooter's eye. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Muzzle Flash", meta = (ClampMin = "0", ClampMax = "6"))
+	float FlashHaloSize = 0.f;
+
+	/** How bright that glow is, compared with the flash's hot core. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Muzzle Flash", meta = (ClampMin = "0", ClampMax = "2"))
+	float FlashHaloBrightness = 0.25f;
 
 	/** Amount of smoke after each shot (1 = normal). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Muzzle Flash", meta = (ClampMin = "0", ClampMax = "4"))

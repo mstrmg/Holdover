@@ -1801,6 +1801,26 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 		+ SoftLimit(MoveSway * SwayScale, MoveSwayMaxCm));
 	BaseGunInCamera = LifeOffset(Swayed, GripLocal, A);
 
+	// Racking: the hand pulling the slide or bolt and the action itself must stay in sight. At low ready the rack's
+	// own drop into the workspace took them below the bottom of the view (only the muzzle showed), so lift the gun
+	// just enough to keep the ejection port no lower than RackKeepInViewDegrees below the middle of the view.
+	// Uses last frame's final gun (timeline moves included), eased so it never jumps.
+	{
+		const FTransform LastGun = Animator->GetGunInCamera();
+		const FVector Port = LastGun.TransformPosition(Gun->GetSocketLocal(D->EjectionPortSocket));
+		ActionViewDownDegrees = FMath::RadiansToDegrees(FMath::Atan2(-Port.Z, FMath::Max(Port.X, 1.f)));
+		const EHoldoverSlideMotion SlideMotion = Gun->GetSlideMotion();
+		const bool bWorking = Gun->IsRackHeld() || SlideMotion == EHoldoverSlideMotion::HandPulling || SlideMotion == EHoldoverSlideMotion::HandHeld;
+		float Target = 0.f;
+		if (bWorking && AimAlpha < 0.5f)
+		{
+			const float LowestZ = -FMath::Max(Port.X, 1.f) * FMath::Tan(FMath::DegreesToRadians(RackKeepInViewDegrees));
+			Target = FMath::Clamp(RackViewLift + (LowestZ - Port.Z), 0.f, 30.f);
+		}
+		RackViewLift = FMath::FInterpTo(RackViewLift, Target, DeltaSeconds, Target > RackViewLift ? RackKeepInViewSpeed : RackKeepInViewReturnSpeed);
+		BaseGunInCamera.AddToTranslation(FVector(0.f, 0.f, RackViewLift));
+	}
+
 	FHoldoverAnimFrame Frame;
 	Frame.BaseGunInCamera = BaseGunInCamera;
 	Frame.CameraWorld = Camera->GetComponentTransform();
@@ -2072,6 +2092,13 @@ void AHoldoverCharacter::OnRackPressed()
 		return;
 	}
 	const bool bPistol = Gun->GetData()->bIsPistol;
+	if (Gun->GetData()->bSafetyBlocksAction && Gun->GetFireMode() == EHoldoverFireMode::Safe && Animator->HasAction(TEXT("ChargeBlocked")))
+	{
+		// AK on safe: the selector lever closes the handle's slot. The hand tugs, the handle knocks against the lever
+		// and the bolt stays shut.
+		PlayAction(TEXT("ChargeBlocked"), false, NAME_None);
+		return;
+	}
 	FName Action;
 	if (Gun->IsSlideLocked())
 	{

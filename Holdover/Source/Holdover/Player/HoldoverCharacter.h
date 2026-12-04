@@ -109,6 +109,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Aim", meta = (ClampMin = "0", ClampMax = "1"))
 	float AimKeepGunDamping = 0.7f;
 
+	/** While the hand works the slide or bolt (R held or a rack under way), the gun is lifted if needed so the action
+	 *  stays at most this many degrees below the middle of the view, and the gun and both hands stay in sight. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "5", ClampMax = "40"))
+	float RackKeepInViewDegrees = 18.f;
+
+	/** How quickly the gun rises into view for a rack, and settles back afterwards (1/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "0.5", ClampMax = "30"))
+	float RackKeepInViewSpeed = 9.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "0.5", ClampMax = "30"))
+	float RackKeepInViewReturnSpeed = 4.f;
+
 	/** Starting, stopping and strafing shift the gun: cm/s of hand speed per cm/s of body speed change. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun Sway")
 	float MoveInertia = 0.05f;
@@ -470,4 +482,9 @@ private:
 	FVector PrevViewVelocity = FVector::ZeroVector;
 
 	FTransform BaseGunInCamera = FTransform::Identity;
+
+	/** Current lift (cm, view up) that keeps the slide or bolt in sight while it is racked. */
+	float RackViewLift = 0.f;
+	/** Angle (degrees, positive = below the middle of the view) of the slide or bolt last frame. */
+	float ActionViewDownDegrees = 0.f;
 };

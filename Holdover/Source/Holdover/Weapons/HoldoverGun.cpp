@@ -1290,11 +1290,17 @@ void AHoldoverGun::GetSightsLocal(FVector& OutRear, FVector& OutFront) const
 			const FTransform MeshRel = Mesh->GetRelativeTransform();
 			OutRear = MeshRel.TransformPosition(RefComponent[Rear].GetLocation());
 			OutFront = MeshRel.TransformPosition(RefComponent[Front].GetLocation());
+			// Aim across the top of the rear notch, so the front post's top sits level with it.
+			OutRear.Z += Data->SightRearNotchDepth;
 			return;
 		}
 	}
 	OutRear = GetSocketLocal(Data ? Data->SightRearSocket : FName(TEXT("SightRear")));
 	OutFront = GetSocketLocal(Data ? Data->SightFrontSocket : FName(TEXT("SightFront")));
+	if (Data)
+	{
+		OutRear.Z += Data->SightRearNotchDepth;
+	}
 	if (bSlideLocked || SlidePos > 0.f)
 	{
 		// Gray-box sights ride on the slide; undo the slide offset for a steady aim point.

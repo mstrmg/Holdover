@@ -302,7 +302,12 @@ void AHoldoverCharacter::BuildPlayTest(int32 Slot)
 		{
 			return FString(TEXT("the slide or bolt is not held back while R is held"));
 		}
-		return Gun->GetSlidePosition() >= D->EjectFraction ? FString() : FString::Printf(TEXT("held only %.2f of the way back"), Gun->GetSlidePosition());
+		if (Gun->GetSlidePosition() < D->EjectFraction)
+		{
+			return FString::Printf(TEXT("held only %.2f of the way back"), Gun->GetSlidePosition());
+		}
+		return ActionViewDownDegrees <= RackKeepInViewDegrees + 4.f ? FString()
+			: FString::Printf(TEXT("the slide or bolt is %.0f degrees below the middle of the view, out of sight"), ActionViewDownDegrees);
 	});
 	Add(TEXT("rack: let it go"), [this, Rack]() { Rack(); OnRackReleased(); }, 0.4f, true, true, [this]()
 	{

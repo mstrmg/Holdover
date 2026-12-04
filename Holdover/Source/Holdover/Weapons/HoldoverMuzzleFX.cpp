@@ -312,6 +312,15 @@ void UHoldoverMuzzleFX::BuildFlash(const UHoldoverGunData* Data, const FTransfor
 	const float CoreScale = (Data->MuzzleDevice == EHoldoverMuzzleDevice::Birdcage) ? 0.8f : 1.f;
 	Card(ECardMode::Facing, O + Fwd * (S * 0.2f), Fwd, FVector2D(S, S) * R(0.9f, 1.2f) * CoreScale, 1.15f, 10.f * B, RowCore, Hot);
 
+	if (Data->FlashHaloSize > 0.f && Data->FlashHaloBrightness > 0.f)
+	{
+		// A wide soft glow in the air round the muzzle. From behind the sights the slide or handguard covers the
+		// flame itself, but this spills out round the front of the gun, as the lit gas and dust do in real life.
+		const float Halo = S * Data->FlashHaloSize * R(0.85f, 1.15f);
+		Card(ECardMode::Facing, O + Fwd * (S * 0.35f), Fwd, FVector2D(Halo, Halo), 1.1f, 10.f * B * Data->FlashHaloBrightness,
+			RowCore, Tint, 1.4f, 1.6f);
+	}
+
 	if (bFaint)
 	{
 		// Just a small hot glow and a short lick of flame.
