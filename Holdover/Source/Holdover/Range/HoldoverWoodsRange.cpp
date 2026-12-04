@@ -91,6 +91,7 @@ AHoldoverWoodsRange::AHoldoverWoodsRange()
 {
 	Root->SetMobility(EComponentMobility::Static);
 	TargetDistances = { 5.f, 7.f, 10.f, 15.f, 25.f, 50.f, 75.f, 100.f, 150.f };
+	MonitorBrightness = 450.f; // about a 450-nit outdoor panel under the real-strength sun
 	PrimaryActorTick.bCanEverTick = true; // only for holdover.RangeShots
 	PrimaryActorTick.TickInterval = 0.1f;
 }

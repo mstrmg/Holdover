@@ -46,6 +46,8 @@ private:
 	void Finish();
 
 	TArray<FStep> Steps;
+	TArray<FString> PendingPictures; // taken one per frame: a second request in the same frame is dropped
+	bool bLoggedSpawn = false;
 	TArray<FString> Report;
 	int32 Next = 0;
 	float Clock = 0.f;

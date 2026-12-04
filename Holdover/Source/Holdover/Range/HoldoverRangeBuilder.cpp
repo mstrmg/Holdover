@@ -255,6 +255,12 @@ void AHoldoverRangeBuilder::SpawnSteel()
 			S->RackPlates = FMath::Max(1, P.Count);
 			break;
 		}
+		S->GroundHeightAt = [this](const FVector& World)
+		{
+			const FTransform& T = GetActorTransform();
+			const FVector L = T.InverseTransformPosition(World);
+			return T.TransformPosition(FVector(L.X, L.Y, TargetGroundZ(L.X, L.Y))).Z;
+		};
 		S->FinishSpawning(At);
 		Steel.Add(S);
 		if (Score)
@@ -282,9 +288,13 @@ void AHoldoverRangeBuilder::SpawnMonitor()
 		return;
 	}
 	const FTransform At = MonitorTransform() * GetActorTransform();
-	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	Monitor = World->SpawnActor<AHoldoverScoreMonitor>(AHoldoverScoreMonitor::StaticClass(), At, Params);
+	Monitor = World->SpawnActorDeferred<AHoldoverScoreMonitor>(AHoldoverScoreMonitor::StaticClass(), At, this, nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (Monitor)
+	{
+		Monitor->ScreenBrightness = MonitorBrightness;
+		Monitor->FinishSpawning(At);
+	}
 }
 
 bool AHoldoverRangeBuilder::LevelHasSun() const

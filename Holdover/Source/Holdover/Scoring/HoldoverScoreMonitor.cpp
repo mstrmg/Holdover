@@ -7,6 +7,8 @@
 #include "Components/WidgetComponent.h"
 #include "Core/HoldoverShapes.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Range/HoldoverPaperTarget.h"
@@ -131,10 +133,10 @@ int32 SHoldoverScoreScreen::OnPaint(const FPaintArgs& Args, const FGeometry& Geo
 		return Layer + 3;
 	}
 
-	const TArray<FHoldoverShotRecord>& Shots = Score->GetShots();
-	if (Shots.Num() > 0)
+	const TArray<FHoldoverShotRecord>& ShotList = Score->GetShots();
+	if (ShotList.Num() > 0)
 	{
-		Label(Out, Layer + 2, Geo, FVector2f(W - 48.f, 13.f), Shots.Last().Gun, 15, Dim, false, 1.f);
+		Label(Out, Layer + 2, Geo, FVector2f(W - 48.f, 13.f), ShotList.Last().Gun, 15, Dim, false, 1.f);
 	}
 
 	// Left: the paper target that was hit last, drawn to scale with its holes.
@@ -148,24 +150,25 @@ int32 SHoldoverScoreScreen::OnPaint(const FPaintArgs& Args, const FGeometry& Geo
 	const int32 Fired = Score->GetShotsFired();
 	const int32 Hits = Score->CountOutcome(EHoldoverShotOutcome::Paper) + Score->CountOutcome(EHoldoverShotOutcome::Steel);
 	const int32 Misses = Score->CountOutcome(EHoldoverShotOutcome::Miss);
-	auto Stat = [&](float X, const FString& Name, const FString& Value, const FLinearColor& C)
+	auto Stat = [&](float X, const FString& Name, const FString& Value, const FLinearColor& C, int32 Size)
 	{
 		Label(Out, Layer + 1, Geo, FVector2f(X, Y + 10.f), Name, 13, Dim);
-		Label(Out, Layer + 1, Geo, FVector2f(X, Y + 32.f), Value, 40, C, true);
+		Label(Out, Layer + 1, Geo, FVector2f(X, Y + 32.f + (40 - Size) * 0.5f), Value, Size, C, true);
 	};
-	Stat(X0 + 18.f, TEXT("SHOTS"), FString::FromInt(Fired), Text);
-	Stat(X0 + 158.f, TEXT("HITS"), FString::FromInt(Hits), Good);
-	Stat(X0 + 288.f, TEXT("MISSES"), FString::FromInt(Misses), Misses > 0 ? Bad : Dim);
+	Stat(X0 + 18.f, TEXT("SHOTS"), FString::FromInt(Fired), Text, 40);
+	Stat(X0 + 128.f, TEXT("HITS"), FString::FromInt(Hits), Good, 40);
+	Stat(X0 + 238.f, TEXT("MISSES"), FString::FromInt(Misses), Misses > 0 ? Bad : Dim, 40);
 	int32 PScore = 0, PX = 0, PHits = 0;
 	Score->GetPaperTotals(PScore, PX, PHits);
-	Stat(X0 + 428.f, TEXT("PAPER"), FString::Printf(TEXT("%d-%dX"), PScore, PX), Text);
+	// Paper totals get the widest slot (up to "999-99X") and a slightly smaller figure.
+	Stat(X0 + 360.f, TEXT("PAPER"), FString::Printf(TEXT("%d-%dX"), PScore, PX), Text, 34);
 	Y += 130.f;
 
 	// Last shot, big, and the string's timing.
 	Box(Out, Layer, Geo, FVector2f(X0, Y), FVector2f(CW, 96.f), Panel);
-	if (Shots.Num() > 0)
+	if (ShotList.Num() > 0)
 	{
-		const FHoldoverShotRecord& L = Shots.Last();
+		const FHoldoverShotRecord& L = ShotList.Last();
 		FString What, Where;
 		FLinearColor C = Text;
 		switch (L.Outcome)
@@ -404,11 +407,11 @@ int32 SHoldoverScoreScreen::PaintShots(FSlateWindowElementList& Out, int32 Layer
 	Label(Out, Layer + 1, Geo, Origin + FVector2f(90.f, 6.f), TEXT("SPLIT"), 13, Dim);
 	Label(Out, Layer + 1, Geo, Origin + FVector2f(170.f, 6.f), TEXT("TARGET"), 13, Dim);
 	Label(Out, Layer + 1, Geo, Origin + FVector2f(Width - 18.f, 6.f), TEXT("RESULT"), 13, Dim, false, 1.f);
-	const TArray<FHoldoverShotRecord>& Shots = Score.GetShots();
+	const TArray<FHoldoverShotRecord>& ShotList = Score.GetShots();
 	float Y = Origin.Y + 30.f;
-	for (int32 k = 0; k < Rows && k < Shots.Num(); ++k)
+	for (int32 k = 0; k < Rows && k < ShotList.Num(); ++k)
 	{
-		const FHoldoverShotRecord& R = Shots[Shots.Num() - 1 - k];
+		const FHoldoverShotRecord& R = ShotList[ShotList.Num() - 1 - k];
 		const FLinearColor RowCol = k == 0 ? Text : Text * 0.7f;
 		Label(Out, Layer + 1, Geo, FVector2f(Origin.X + 18.f, Y), FString::FromInt(R.Number), 15, RowCol, true);
 		Label(Out, Layer + 1, Geo, FVector2f(Origin.X + 90.f, Y), R.Split >= 0.f ? FString::Printf(TEXT("%.2f"), R.Split) : TEXT("--"), 15, RowCol);
@@ -491,11 +494,13 @@ void AHoldoverScoreMonitor::Build()
 	{
 		for (const float Z : { -1.f, 1.f })
 		{
-			HoldoverShapes::AddShape(this, Head, Cube, FVector(-1.4f, Y * (SW * 0.5f + 1.2f), Z * (SH * 0.5f + 1.2f)), FRotator::ZeroRotator,
+			// Centred outside the glass so they wrap the bezel corners without covering the picture.
+			HoldoverShapes::AddShape(this, Head, Cube, FVector(-1.4f, Y * (SW * 0.5f + 2.3f), Z * (SH * 0.5f + 2.3f)), FRotator::ZeroRotator,
 				FVector(4.2f, 4.f, 4.f), FLinearColor(0.035f, 0.035f, 0.035f), false);
 		}
 	}
-	HoldoverShapes::AddShape(this, Head, Cube, FVector(3.5f, 0.f, SH * 0.5f + 2.f), FRotator(-8.f, 0.f, 0.f), FVector(9.f, SW + 3.f, 0.6f), Plastic, false);
+	// The hood sits flat on the bezel's top edge, from its back to 8 cm in front of the glass (no light gap).
+	HoldoverShapes::AddShape(this, Head, Cube, FVector(2.3f, 0.f, SH * 0.5f + 1.8f), FRotator::ZeroRotator, FVector(11.f, SW + 3.f, 0.6f), Plastic, false);
 	// Cable down to the bench.
 	HoldoverShapes::AddShape(this, Root, Cyl, FVector(-9.f, 4.f, ScreenHeight * 0.45f), FRotator(0.f, 0.f, 6.f), FVector(0.7f, 0.7f, ScreenHeight * 0.9f), Plastic, false);
 
@@ -532,8 +537,38 @@ void AHoldoverScoreMonitor::Redraw()
 void AHoldoverScoreMonitor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bFacePlayer && !bFacedPlayer)
+	{
+		FacePlayer();
+	}
 	// Steel standing back up after a reset and plates still swinging change the screen without a new shot.
 	Redraw();
+}
+
+void AHoldoverScoreMonitor::FacePlayer()
+{
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		return;
+	}
+	// Wait until the player has landed on the ground after spawning.
+	if (Pawn->GetVelocity().SizeSquared() > 25.f && World->GetTimeSeconds() < 5.f)
+	{
+		return;
+	}
+	bFacedPlayer = true;
+	const FVector Eye = Pawn->GetPawnViewLocation();
+	const FVector To = Eye - GetActorLocation();
+	if (To.Size2D() < 20.f)
+	{
+		return;
+	}
+	SetActorRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
+	UE_LOG(LogTemp, Log, TEXT("[Holdover] Score monitor at %s turned to face the player's eyes at %s (%.0f cm away)"),
+		*GetActorLocation().ToString(), *Eye.ToString(), To.Size());
 }
 
 USceneComponent* AHoldoverScoreMonitor::GetScreenComponent() const

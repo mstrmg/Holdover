@@ -21,7 +21,7 @@
 namespace HoldoverSteel
 {
 	constexpr float SteelDensity = 7850.f; // kg/m^3
-	constexpr float G = 9.81f;
+	constexpr float Gravity = 9.81f;
 	constexpr float MaxStep = 1.f / 240.f;
 	constexpr float SpeedOfSound = 34300.f; // cm/s
 
@@ -211,6 +211,7 @@ void AHoldoverSteelTarget::BuildHanging()
 
 		// Two chains: links alternating flat and edge-on, from a shackle on the pipe to a hook in the plate.
 		const float TopZ = CentreZ + H * 0.5f;
+		float ChainSpan = 0.f; // cm, shackle to hook (the longer chain)
 		for (const float S : { -0.5f, 0.5f })
 		{
 			const float CY = S * Spread;
@@ -219,6 +220,7 @@ void AHoldoverSteelTarget::BuildHanging()
 			const float HookZ = bRound ? TopZ - (W * 0.5f - FMath::Sqrt(FMath::Max(0.f, FMath::Square(W * 0.5f) - CY * CY))) - 1.5f : TopZ - 1.5f;
 			Part(P.TwistPivot, Cube, FVector(0.f, CY, HookZ + 1.6f), FRotator::ZeroRotator, FVector(2.2f, 0.6f, 4.f), BareSteel, false, true);
 			const float From = -3.5f, To = HookZ + 3.6f;
+			ChainSpan = FMath::Max(ChainSpan, From - To);
 			const float Link = 3.0f;
 			const int32 Links = FMath::Max(2, FMath::CeilToInt((From - To) / (Link * 0.78f)));
 			for (int32 k = 0; k < Links; ++k)
@@ -240,8 +242,8 @@ void AHoldoverSteelTarget::BuildHanging()
 		P.Inertia = Mass * L * L + IOwn;
 		P.TwistInertia = bRound ? Mass * FMath::Square(W * 0.005f) / 4.f : Mass * FMath::Square(W * 0.01f) / 12.f;
 		// Two-chain (bifilar) hanging: twisting lifts the plate, which pulls it back. k = m g d^2 / (4 l).
-		const float ChainM = FMath::Max(0.05f, (To - From) * -0.01f);
-		P.TwistStiffness = Mass * G * FMath::Square(Spread * 0.01f) / (4.f * ChainM);
+		const float ChainM = FMath::Max(0.05f, ChainSpan * 0.01f);
+		P.TwistStiffness = Mass * Gravity * FMath::Square(Spread * 0.01f) / (4.f * ChainM);
 		P.RestAngle = 0.f;
 		P.MinAngle = -1.4f;
 		P.MaxAngle = 1.4f;
@@ -258,7 +260,7 @@ void AHoldoverSteelTarget::CalibrateHinged(FPiece& P, float CalibrationNs, const
 	const float AngImpulse = CalibrationNs * MomentumTransfer * Lever * 0.85f;
 	const float Energy = AngImpulse * AngImpulse / (2.f * P.Inertia);
 	const float Hc = FMath::Max(0.01f, P.CoM.Z * 0.01f);
-	const float CosA = FMath::Clamp(1.f - Energy / (P.MassKg * G * Hc), FMath::Cos(FMath::DegreesToRadians(25.f)), 0.99999f);
+	const float CosA = FMath::Clamp(1.f - Energy / (P.MassKg * Gravity * Hc), FMath::Cos(FMath::DegreesToRadians(25.f)), 0.99999f);
 	P.RestAngle = -FMath::Acos(CosA);
 	P.MinAngle = P.RestAngle;
 	P.bHinged = true;
@@ -272,11 +274,50 @@ void AHoldoverSteelTarget::BuildPopper(float Y)
 	const FRotator AlongY(0.f, 0.f, 90.f);
 	const float HingeZ = 7.f;
 
+	// On sloping ground, lift the level base so its highest corner just touches the ground; sleepers fill the rest.
+	float Lift = 0.f;
+	float GroundFront = 0.f, GroundBack = 0.f; // local ground heights under the two sleepers
+	const bool bFitGround = static_cast<bool>(GroundHeightAt);
+	if (bFitGround)
+	{
+		const FTransform& T = GetActorTransform();
+		auto LocalGround = [&](float X, float Y2)
+		{
+			const FVector W = T.TransformPosition(FVector(X, Y2, 0.f));
+			return GroundHeightAt(W) - T.GetLocation().Z;
+		};
+		float Highest = -1e6f;
+		for (const float X : { 12.f, -38.f, -88.f })
+		{
+			for (const float Dy : { -18.f, 18.f })
+			{
+				Highest = FMath::Max(Highest, LocalGround(X, Y + Dy));
+			}
+		}
+		Lift = Highest;
+		GroundFront = FMath::Min(LocalGround(2.f, Y - 25.f), LocalGround(2.f, Y + 25.f));
+		GroundBack = FMath::Min(LocalGround(-70.f, Y - 25.f), LocalGround(-70.f, Y + 25.f));
+	}
+
 	USceneComponent* Base = NewObject<USceneComponent>(this);
 	Base->SetupAttachment(Root);
-	Base->SetRelativeLocation(FVector(0.f, Y, 0.f));
+	Base->SetRelativeLocation(FVector(0.f, Y, Lift));
 	Base->RegisterComponent();
 	AddInstanceComponent(Base);
+
+	// Wooden sleepers under the front and back of the base plate where the ground falls away (bedded 6 cm in).
+	if (bFitGround)
+	{
+		for (const TPair<float, float>& S : { TPair<float, float>(2.f, GroundFront), TPair<float, float>(-70.f, GroundBack) })
+		{
+			const float Height = Lift - S.Value + 6.f;
+			if (Height > 8.f)
+			{
+				Part(Base, Cube, FVector(S.Key, 0.f, -Height * 0.5f), FRotator::ZeroRotator, FVector(14.f, 50.f, Height),
+					HoldoverShapes::Wood * 0.7f, true, false);
+			}
+		}
+	}
 
 	// Base: a steel plate on the ground reaching back to catch the popper, two hinge knuckles, and the front stop.
 	Part(Base, Cube, FVector(-38.f, 0.f, 0.6f), FRotator::ZeroRotator, FVector(100.f, 36.f, 1.2f), BareSteel, true, true);
@@ -287,7 +328,7 @@ void AHoldoverSteelTarget::BuildPopper(float Y)
 	Part(Base, Cube, FVector(-62.f, 0.f, 4.5f), FRotator::ZeroRotator, FVector(5.f, 34.f, 6.f), FLinearColor(0.02f, 0.02f, 0.02f), true, false);
 
 	FPiece& P = Pieces.AddDefaulted_GetRef();
-	P.PivotPos = FVector(0.f, Y, HingeZ);
+	P.PivotPos = FVector(0.f, Y, HingeZ + Lift);
 	P.Axis = -FVector::YAxisVector; // positive angle: the top goes downrange
 	P.Pivot = NewObject<USceneComponent>(this);
 	P.Pivot->SetMobility(EComponentMobility::Movable);
@@ -451,7 +492,7 @@ void AHoldoverSteelTarget::ApplyPose(FPiece& P)
 float AHoldoverSteelTarget::GravityTorque(const FPiece& P, float A) const
 {
 	const FVector R = FQuat(P.Axis, A).RotateVector(P.CoM) * 0.01f; // m
-	const FVector F(0.f, 0.f, -P.MassKg * G);
+	const FVector F(0.f, 0.f, -P.MassKg * Gravity);
 	return FVector::DotProduct(FVector::CrossProduct(R, F), P.Axis);
 }
 

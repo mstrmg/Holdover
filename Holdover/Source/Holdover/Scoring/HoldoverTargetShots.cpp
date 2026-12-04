@@ -67,6 +67,26 @@ void UHoldoverTargetShots::Tick(float DeltaTime)
 	{
 		return;
 	}
+	if (!bLoggedSpawn)
+	{
+		bLoggedSpawn = true;
+		APawn* Pawn = World->GetFirstPlayerController()->GetPawn();
+		FString Starts;
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			if (It->GetClass()->GetName() == TEXT("PlayerStart"))
+			{
+				Starts += It->GetActorLocation().ToString() + TEXT(" ");
+			}
+		}
+		Note(FString::Printf(TEXT("First frame: pawn at %s, player starts: %s"), *Pawn->GetActorLocation().ToString(), *Starts));
+	}
+	if (!PendingPictures.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
+	{
+		const FString File = FPaths::ProjectSavedDir() / TEXT("Screenshots/targets") / (PendingPictures[0] + TEXT(".png"));
+		FScreenshotRequest::RequestScreenshot(File, false, false);
+		PendingPictures.RemoveAt(0);
+	}
 	if (!bStarted)
 	{
 		// Give the range a moment to build and settle before starting.
@@ -87,7 +107,7 @@ void UHoldoverTargetShots::Tick(float DeltaTime)
 		Steps[Next].Do();
 		++Next;
 	}
-	if (!Steps.IsValidIndex(Next))
+	if (!Steps.IsValidIndex(Next) && PendingPictures.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
 	{
 		Finish();
 	}
@@ -131,8 +151,9 @@ void UHoldoverTargetShots::Start()
 		Monitor = *It;
 		break;
 	}
-	Note(FString::Printf(TEXT("Start: %d steel targets, paper %s, monitor %s, eye at %s"), SteelList.Num(),
-		Paper ? *Paper->Label : TEXT("none"), Monitor ? TEXT("yes") : TEXT("NO"), *EyePos.ToString()));
+	Note(FString::Printf(TEXT("Start: %d steel targets, paper %s, monitor %s, eye at %s, pawn at %s, monitor at %s"), SteelList.Num(),
+		Paper ? *Paper->Label : TEXT("none"), Monitor ? TEXT("yes") : TEXT("NO"), *EyePos.ToString(),
+		*PC->GetPawn()->GetActorLocation().ToString(), Monitor ? *Monitor->GetActorLocation().ToString() : TEXT("-")));
 
 	// Picture of the range from the eyes first, with the player still there.
 	Then(1.f, [this]() { Picture(TEXT("00_eyes_downrange")); });
@@ -196,7 +217,7 @@ void UHoldoverTargetShots::Start()
 		const FVector C = Paper->GetFaceCentre();
 		const FVector Fwd = Paper->GetActorForwardVector();
 		const FVector Right = Paper->GetActorRightVector();
-		Then(0.5f, [this, C, Fwd]() { View(C + Fwd * 130.f + FVector(0.f, 0.f, 5.f), C, 45.f); });
+		Then(0.5f, [this, C, Fwd]() { View(C + Fwd * 70.f + FVector(0.f, 0.f, 3.f), C, 45.f); });
 		const FVector2D Group[] = { { 0.f, 0.f }, { 3.f, 2.f }, { -4.f, 1.5f }, { 1.5f, -5.f }, { 6.f, 6.5f }, { -2.f, -1.f } };
 		for (const FVector2D& G : Group)
 		{
@@ -264,7 +285,7 @@ void UHoldoverTargetShots::Start()
 		Then(0.2f, [this, S]()
 		{
 			const FVector At = S->GetActorLocation() + FVector(0.f, 0.f, 70.f);
-			View(At + S->GetActorForwardVector() * 380.f + S->GetActorRightVector() * 120.f + FVector(0.f, 0.f, 50.f), At, 55.f);
+			View(At + S->GetActorForwardVector() * 320.f + S->GetActorRightVector() * 70.f + FVector(0.f, 0.f, 35.f), At, 65.f);
 		});
 		Then(2.f, [this, Name]() { Picture(Name); });
 	}
@@ -292,7 +313,7 @@ void UHoldoverTargetShots::AddSteelSteps(int32 Index, AHoldoverSteelTarget* S)
 	Then(0.3f, [this, S, Fwd, Right]()
 	{
 		const FVector At = S->GetActorLocation() + FVector(0.f, 0.f, S->Kind == EHoldoverSteelKind::HangingPlates ? 110.f : 70.f);
-		View(At + Fwd * 420.f + Right * 140.f + FVector(0.f, 0.f, 45.f), At, 55.f);
+		View(At + Fwd * 320.f + Right * 70.f + FVector(0.f, 0.f, 35.f), At, 65.f);
 		LogSteel(S, TEXT("before"));
 	});
 	Then(3.f, [this, Base]() { Picture(Base + TEXT("_a_ready")); });
@@ -359,8 +380,7 @@ void UHoldoverTargetShots::View(const FVector& From, const FVector& LookAt, floa
 
 void UHoldoverTargetShots::Picture(const FString& Name)
 {
-	const FString File = FPaths::ProjectSavedDir() / TEXT("Screenshots/targets") / (Name + TEXT(".png"));
-	FScreenshotRequest::RequestScreenshot(File, false, false);
+	PendingPictures.Add(Name);
 	Note(FString::Printf(TEXT("Picture %s"), *Name));
 }
 

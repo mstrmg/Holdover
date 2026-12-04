@@ -28,7 +28,7 @@ public:
 	USceneComponent* GetScreenComponent() const;
 
 	/** Screen brightness (1 = a normal indoor monitor; raise it if it looks dim in sunlight). */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor", meta = (ClampMin = "0.1", ClampMax = "20"))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor", meta = (ClampMin = "0.1", ClampMax = "2000"))
 	float ScreenBrightness = 1.f;
 
 	/** Width of the visible screen, cm (about a 14 inch panel). */
@@ -42,6 +42,10 @@ public:
 	/** Height of the screen's centre above the bench top, cm. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor")
 	float ScreenHeight = 21.f;
+
+	/** Turn on the bench to face where the player stands when the game starts (only around the vertical axis). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor")
+	bool bFacePlayer = true;
 
 	/** Lane name shown on the screen. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor")
@@ -58,6 +62,7 @@ protected:
 private:
 	void Build();
 	void Redraw();
+	void FacePlayer();
 
 	UPROPERTY(VisibleAnywhere, Category = "Monitor")
 	TObjectPtr<USceneComponent> Root;
@@ -67,4 +72,5 @@ private:
 
 	TSharedPtr<SWidget> ScreenWidget;
 	FDelegateHandle ChangedHandle;
+	bool bFacedPlayer = false;
 };

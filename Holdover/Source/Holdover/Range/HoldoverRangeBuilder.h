@@ -65,6 +65,13 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Range")
 	TArray<FHoldoverSteelPlacement> SteelLayout;
 
+	/**
+	 * Scoring monitor screen brightness. Its picture is light it gives off, so in a range lit by a real-strength sun
+	 * (the forest) it must be as bright as a sunlight-readable panel, hundreds of times the gray range's value.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Range", meta = (ClampMin = "0.1"))
+	float MonitorBrightness = 1.f;
+
 	/** Put the scoring monitor on the shooting bench. */
 	UPROPERTY(EditAnywhere, Category = "Range")
 	bool bScoreMonitor = true;

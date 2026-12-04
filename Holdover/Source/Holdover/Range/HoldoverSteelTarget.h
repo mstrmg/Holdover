@@ -71,6 +71,12 @@ public:
 	/** World position of the hinge or chain bar plate Index turns about. */
 	FVector GetPlatePivot(int32 Index) const;
 
+	/**
+	 * Optional: world height of the ground at a world position, set by the range before spawning. Poppers then sit
+	 * their base plate on sloping ground, on wooden sleepers where the ground drops away, instead of sinking into it.
+	 */
+	TFunction<float(const FVector&)> GroundHeightAt;
+
 	/** Short name for the scoring monitor, e.g. "Poppers 15 m". Set by the range. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Steel")
 	FString Label;
