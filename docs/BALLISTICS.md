@@ -124,4 +124,9 @@ Guns: M9 4.9 in 1:10 RH; 1911 5 in 1:16 **LH**; AK 16.3 in 1:9.45 RH; FAL 21 in 
 ## Checking it
 
 - Outside Unreal: `g++ -O2 -std=c++17 -IHoldover/Source/Holdover/Ballistics tools/ballistics/check_ballistics.cpp -o check && ./check`. It flies reference bullets with published trajectories (.308 175 gr, 5.56 55 gr) and the game's guns. The 5.56 55 gr speeds match Hornady's published table to within 2-3% (Hornady uses slightly thinner standard air).
-- In the game console (` key): `holdover.BallisticsTable`, `holdover.Wind 4 270 0.5` (m/s, from-direction, gustiness), `holdover.Air 35 30 1005` (C, %, hPa), `holdover.DebugWind 1` (wind arrows: red gusts, blue lulls), `holdover.DebugBullets 1` (paths: orange flying, yellow tumbling, purple after a ricochet), `holdover.DebugShots 1` (speed, energy and time at every contact).
+- In the game console (` key): `holdover.BallisticsTable`, `holdover.Wind 4 270 0.5` (m/s, from-direction, gustiness), `holdover.Air 35 30 1005` (C, %, hPa) (both hold a test weather that the weather system can't change until `holdover.Wind off` or `holdover.Air off`), `holdover.DebugWind 1` (wind arrows: red gusts, blue lulls), `holdover.DebugBullets 1` (paths: orange flying, yellow tumbling, purple after a ricochet), `holdover.DebugShots 1` (speed, energy and time at every contact).
+
+## Who sets the air
+
+The weather thread's system owns the weather: it calls `SetWeather` with temperature, humidity, pressure and wind, and sets the site's compass heading (from the sun) and latitude. The range only sets the ground height, the canopy shelter and canopy height, and leaves the heading alone unless `bSetCompassHeading` is ticked on the range. The console test commands put the weather on hold (`SetWeatherOverride`); the weather system's requests are remembered and come back with `off`.
+

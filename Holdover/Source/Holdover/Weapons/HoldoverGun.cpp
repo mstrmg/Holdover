@@ -629,17 +629,33 @@ void AHoldoverGun::LaunchBullet()
 	const FHoldoverBulletSpec& Load = GetChamberedLoad();
 	const FTransform GunTM = GetActorTransform();
 	const FVector Muzzle = GetSocketWorldTransform(Data->MuzzleSocket).GetLocation();
-	const FVector Fwd = GunTM.GetUnitAxis(EAxis::X);
-	const FVector Up = GunTM.GetUnitAxis(EAxis::Z);
-	const FVector Right = GunTM.GetUnitAxis(EAxis::Y);
 
-	// Sights are regulated with the gun's default load: the bore points slightly up so that load crosses the
-	// sight line at the zero distance. Another load through the same sights hits a little higher or lower.
-	// With an optic the line of sight is its axis, zeroed at the optic's own distance.
+	// Everything is measured from the sight line (rear sight to front sight, or the optic's axis when one is
+	// fitted), not the gun's own X axis: the sights are what the eye lines up, and on a real gun they are
+	// regulated to the bore. So the point of impact does not depend on how the sight sockets sit in each model.
 	FVector RearLocal, FrontLocal;
 	GetAimLineLocal(RearLocal, FrontLocal);
 	const FVector MuzzleLocal = GetSocketLocal(Data->MuzzleSocket);
-	const float SightHeight = FMath::Max(0.f, 0.5f * (RearLocal.Z + FrontLocal.Z) - MuzzleLocal.Z);
+	FVector SightFwdLocal = (FrontLocal - RearLocal).GetSafeNormal();
+	if (SightFwdLocal.IsNearlyZero())
+	{
+		SightFwdLocal = FVector::ForwardVector;
+	}
+	FVector SightUpLocal = (FVector::UpVector - SightFwdLocal * FVector::DotProduct(FVector::UpVector, SightFwdLocal)).GetSafeNormal();
+	if (SightUpLocal.IsNearlyZero())
+	{
+		SightUpLocal = FVector::UpVector;
+	}
+	const FVector SightRightLocal = FVector::CrossProduct(SightUpLocal, SightFwdLocal);
+	const FVector Fwd = GunTM.TransformVectorNoScale(SightFwdLocal);
+	const FVector Up = GunTM.TransformVectorNoScale(SightUpLocal);
+	const FVector Right = GunTM.TransformVectorNoScale(SightRightLocal);
+
+	// Sights are regulated with the gun's default load: the bore points slightly up from the sight line so
+	// that load crosses it at the zero distance. Another load through the same sights hits a little higher
+	// or lower. Sight height is the bore's distance below the sight line, measured square to it.
+	const float SightHeight = FMath::Max(0.f, -static_cast<float>(FVector::DotProduct(MuzzleLocal - RearLocal, SightUpLocal)));
+	// With an optic the zero distance is the optic's own.
 	FHoldoverBulletSpec ZeroSpec = Data->Bullet;
 	if (Attachments && Attachments->GetOpticZeroMeters() > 0.f)
 	{
