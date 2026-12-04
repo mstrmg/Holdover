@@ -47,6 +47,9 @@ Downloaded copies are kept in `art/textures/<AssetId>/` on Miles's PC (binary fi
 | Muzzle flash atlas (`T_MuzzleFlash`: cores, plumes, end-on bursts, fireballs) and smoke atlas (`T_MuzzleSmoke`) | `tools/fx/gen_fx_textures.py` (Python + numpy, procedural noise) | Written to `art/fx/textures/` on Miles's PC, imported to `/Game/FX` by `tools/unreal/import_fx.py`. 2K. |
 | Gun shots, echo tails and the action cycling inside a shot (handling, brass and drop sounds are recordings now, see below) | `tools/audio/gen_gun_audio.py` (Python + numpy synthesis) | Written to `art/audio/` on Miles's PC, imported to `/Game/Audio` by `tools/unreal/import_fx.py`. |
 | `M_MuzzleFlash`, `M_MuzzleSmoke`, `M_Brass` materials | `tools/unreal/import_fx.py` | Built by script; `M_Brass` is assigned to the `SM_Casing_*` meshes. |
+| Bullet impact atlases (`T_ImpactPaper`, `T_ImpactSteel`, `T_ImpactWood`, `T_ImpactGround` marks with normal and mask maps; `T_ImpactBits` flying pieces; `T_ImpactDust`) | `tools/fx/gen_impact_textures.py` (Python + numpy, procedural) | Written to `art/fx/impacts/` on Miles's PC, imported to `/Game/FX/Impacts` by `tools/unreal/import_impacts.py`. 2K. |
+| Bullet impact sounds (`SW_Impact_*`, `SW_Ricochet_*`) | `tools/audio/make_impact_audio.py` (Python + numpy synthesis, layered with the CC0 recordings below when present) | Written to `art/audio/Impacts/`, imported to `/Game/Audio/Impacts` by `tools/unreal/import_impacts.py`. |
+| `M_ImpactMark`, `MI_Mark_*`, `M_ImpactBits`, `M_ImpactDust`, `M_ImpactSpark` materials | `tools/unreal/import_impacts.py` | Built by script. |
 
 ## Freesound recordings (gun handling, brass and drops, downloaded 2026-11-29)
 
@@ -93,3 +96,24 @@ All from https://polyhaven.com, license CC0 1.0 (public domain), 2K glTF/JPG, fe
 | Models: old_military_crate, Barrel_02, hatchet | Ammo crates at the firing line, rubbish barrel, hatchet in a stump |
 | Textures: forest_leaves_02, forest_leaves_04, leaves_forest_ground, forest_ground_05, dirt_floor, leafy_grass, mossy_rock, gravel, moss_wood, bark_brown_02 | Ground layers (leaf litter, worn soil, lane grass, gravel) |
 
+## Freesound recordings (bullet impacts)
+
+Short real hits from these CC0 recordings are layered over the synthesised impact sounds by `tools/audio/make_impact_audio.py` (fetched by `tools/audio/fetch_impact_sounds.py`, which keeps CC0 only). Downloaded 2026-12-03; all CC0 (no credit needed; credited here anyway).
+
+| Sound | Source | License | Used for |
+|---|---|---|---|
+| bullet ricochet.wav by aust_paul (Freesound 30932) | https://freesound.org/people/aust_paul/sounds/30932/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| .22 ricochet.mp3 by cedarstudios (Freesound 148827) | https://freesound.org/people/cedarstudios/sounds/148827/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| ricochet.mp3 by cedarstudios (Freesound 148840) | https://freesound.org/people/cedarstudios/sounds/148840/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| Gravel Impacts and Falls.wav by lolamadeus (Freesound 179341) | https://freesound.org/people/lolamadeus/sounds/179341/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| Small Rock and Stone Hits 2.wav by lolamadeus (Freesound 179360) | https://freesound.org/people/lolamadeus/sounds/179360/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| Foley bullet hit metal.wav by martian (Freesound 182240) | https://freesound.org/people/martian/sounds/182240/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| Foley bullet hit metal pipe.wav by martian (Freesound 182262) | https://freesound.org/people/martian/sounds/182262/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| Metal Sheet Hit by Stereo Surgeon (Freesound 262516) | https://freesound.org/people/Stereo%20Surgeon/sounds/262516/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| Wood Impact by michorvath (Freesound 269717) | https://freesound.org/people/michorvath/sounds/269717/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| Single rock hitting wood.wav by worthahep88 (Freesound 319226) | https://freesound.org/people/worthahep88/sounds/319226/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| Wood impact 1.wav by deleted_user_2104797 (Freesound 325267) | https://freesound.org/people/deleted_user_2104797/sounds/325267/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| Wood impact 5.wav by deleted_user_2104797 (Freesound 325271) | https://freesound.org/people/deleted_user_2104797/sounds/325271/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| Stone hit by CamoMano (Freesound 431019) | https://freesound.org/people/CamoMano/sounds/431019/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| Leaves Crunching by PaulOcone (Freesound 460236) | https://freesound.org/people/PaulOcone/sounds/460236/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |
+| Bullet impact ground (subsonic) SFX by modusmogulus (Freesound 789388) | https://freesound.org/people/modusmogulus/sounds/789388/ | CC0 1.0 | Bullet impacts (layered by `tools/audio/make_impact_audio.py`) |

@@ -1,5 +1,7 @@
 #include "Core/HoldoverGameMode.h"
 
+#include "Impacts/HoldoverImpactSubsystem.h"
+
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
@@ -98,6 +100,7 @@ void AHoldoverGameMode::ResetRange()
 		{
 			Debris->ClearAll();
 		}
+		UHoldoverImpactSubsystem::ClearAll(this); // holes, marks, dust and flying pieces
 		for (TActorIterator<AHoldoverLoosePiece> It(World); It; ++It)
 		{
 			It->Destroy();
