@@ -334,6 +334,15 @@ void AHoldoverGun::BeginRack()
 		return;
 	}
 
+	if (bFeeding)
+	{
+		// Caught on its way home before the round went in: the round stays in the magazine.
+		bFeeding = false;
+		if (bHasMagazine)
+		{
+			++Magazine.Rounds;
+		}
+	}
 	bRackHeld = true;
 	bLockRequested = false;
 	bSlideLocked = false;

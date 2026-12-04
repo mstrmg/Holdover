@@ -546,7 +546,10 @@ void UHoldoverGunAnimator::StepSlideHand(float T)
 		// taken by a real pull off the stop: the release timelines start the slide at their own locked-back spot, which
 		// on the M9 sat a hair behind the gun's, so the slide release (T) turned into a rack that locked it open again.
 		const bool bOffTheStop = !G->IsSlideLocked() || Fraction > Data->LockedBackFraction + 0.015f;
-		if (bOffTheStop && (Fraction > LastSlideFraction + 0.005f || (Fraction > 0.01f && Fraction >= G->GetSlidePosition())))
+		// Nor is a slide the spring is already driving home (just released with T): the release timeline's hand still
+		// sits back there, and taking the slide mid-way stopped it feeding (play test: M9 release left the chamber empty).
+		const bool bSpringFree = G->GetSlideMotion() != EHoldoverSlideMotion::Returning;
+		if (bOffTheStop && bSpringFree && (Fraction > LastSlideFraction + 0.005f || (Fraction > 0.01f && Fraction >= G->GetSlidePosition())))
 		{
 			G->BeginRack();
 			bRackEngaged = G->IsRackHeld();
