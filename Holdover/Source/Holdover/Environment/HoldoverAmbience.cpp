@@ -31,7 +31,8 @@ namespace
 	}
 
 	float Rand(const FVector2D& R) { return FMath::FRandRange(R.X, R.Y); }
-	float Smooth(float A, float B, float X) { return FMath::SmoothStep(A, B, X); }
+	// 0 at A, 1 at B, smooth between; works for falling ranges too (A > B), which FMath::SmoothStep does not.
+	float AmbSmooth(float A, float B, float X) { return A <= B ? FMath::SmoothStep(A, B, X) : 1.f - FMath::SmoothStep(B, A, X); }
 }
 
 UHoldoverAmbience::UHoldoverAmbience()
@@ -148,7 +149,6 @@ void UHoldoverAmbience::MakeSettings()
 		Reverb->LateGain = 0.7f;
 		Reverb->LateDelay = 0.04f;
 		Reverb->AirAbsorptionGainHF = 0.98f;
-		Reverb->RoomRolloffFactor = 0.f;
 		UGameplayStatics::ActivateReverbEffect(this, Reverb, TEXT("HoldoverForest"), 0.f, 0.6f, 1.f);
 	}
 }
@@ -337,7 +337,7 @@ void UHoldoverAmbience::UpdateWind(const FHoldoverEnvState& S, float DeltaTime)
 	const float Bright = FMath::Lerp(2500.f, 16000.f, FMath::Clamp(V / 9.f, 0.f, 1.f));
 	const float Rain = S.Rain;
 	Drive(WindBed, WindVolume * (0.08f + Leaves) * (1.f - 0.35f * Rain), DeltaTime, Bright, 1.2f);
-	Drive(WindStrong, WindVolume * Smooth(4.5f, 11.f, V) * 0.9f, DeltaTime, 20000.f, 1.5f);
+	Drive(WindStrong, WindVolume * AmbSmooth(4.5f, 11.f, V) * 0.9f, DeltaTime, 20000.f, 1.5f);
 	Drive(ForestAir, DistantVolume * (0.25f + 0.1f * S.Night) * (1.f - 0.6f * Rain), DeltaTime);
 
 	// Rustling trees: crowns 18-40 m away in a ring, each following the gust where it stands. When the listener walks
@@ -386,7 +386,7 @@ void UHoldoverAmbience::UpdateWind(const FHoldoverEnvState& S, float DeltaTime)
 		NextCreak = FMath::FRandRange(15.f, 50.f);
 		if (S.CanopyWind > 4.f)
 		{
-			PlayOne(TEXT("Wind"), TEXT("Tree_Creak"), AroundListener(S, 12.f, 45.f, 4.f, 12.f), WindVolume * Smooth(4.f, 9.f, S.CanopyWind), 0.06f, NatureAtt);
+			PlayOne(TEXT("Wind"), TEXT("Tree_Creak"), AroundListener(S, 12.f, 45.f, 4.f, 12.f), WindVolume * AmbSmooth(4.f, 9.f, S.CanopyWind), 0.06f, NatureAtt);
 		}
 	}
 }
@@ -407,7 +407,7 @@ float UHoldoverAmbience::SpeciesActivity(const FHoldoverBirdSpecies& Sp, const F
 	// The midday lull, wind and rain keep birds quiet.
 	const float Midday = FMath::Clamp(1.f - FMath::Abs(S.Hours - 14.f) / 2.5f, 0.f, 1.f);
 	A *= 1.f - 0.35f * Midday;
-	A *= 1.f - Smooth(4.f, 10.f, S.WindMean) * 0.8f;
+	A *= 1.f - AmbSmooth(4.f, 10.f, S.WindMean) * 0.8f;
 	A *= S.Look.Birds * (1.f - 0.85f * S.Rain);
 	return FMath::Max(0.f, A);
 }
@@ -546,15 +546,15 @@ void UHoldoverAmbience::OnGunshot(const FVector& Where)
 void UHoldoverAmbience::UpdateInsects(const FHoldoverEnvState& S, float DeltaTime)
 {
 	// Cicadas sing in the heat (late morning to early evening), in long swells that rise and fall in waves.
-	const float Heat = Smooth(9.5f, 12.f, S.Hours) * (1.f - Smooth(18.5f, 20.f, S.Hours));
+	const float Heat = AmbSmooth(9.5f, 12.f, S.Hours) * (1.f - AmbSmooth(18.5f, 20.f, S.Hours));
 	CicadaSwell += DeltaTime;
 	const float Swell = 0.55f + 0.45f * FMath::Sin(CicadaSwell * 0.21f) * FMath::Sin(CicadaSwell * 0.067f + 1.3f);
 	const float Cool = 1.f - 0.6f * S.Look.CloudCover * S.Look.CloudDarkness;
 	Drive(Cicadas, InsectVolume * 0.8f * Heat * Swell * Cool * S.Look.Insects * (1.f - S.Rain), DeltaTime, 20000.f, 3.f);
 
 	// Crickets and katydids from dusk to dawn (they don't stop for gunfire, and keep going in light drizzle).
-	const float Dark = 1.f - Smooth(-8.f, 2.f, S.SunElevation);
-	Drive(NightInsects, InsectVolume * 0.85f * Dark * S.Look.Insects * (1.f - 0.8f * Smooth(0.3f, 0.8f, S.Rain)), DeltaTime, 20000.f, 4.f);
+	const float Dark = 1.f - AmbSmooth(-8.f, 2.f, S.SunElevation);
+	Drive(NightInsects, InsectVolume * 0.85f * Dark * S.Look.Insects * (1.f - 0.8f * AmbSmooth(0.3f, 0.8f, S.Rain)), DeltaTime, 20000.f, 4.f);
 }
 
 // ---------------------------------------------------------------------------
@@ -565,8 +565,8 @@ void UHoldoverAmbience::UpdateRain(const FHoldoverEnvState& S, float DeltaTime)
 	const float R = S.Rain;
 	// Under the roof the rain on the leaves outside is a little muffled and the roof drums overhead.
 	const float Out = S.bUnderRoof ? 9000.f : 20000.f;
-	Drive(RainLight, RainVolume * Smooth(0.f, 0.35f, R) * (1.f - 0.5f * Smooth(0.6f, 1.f, R)), DeltaTime, Out, 3.f);
-	Drive(RainHeavy, RainVolume * Smooth(0.35f, 1.f, R), DeltaTime, Out, 3.f);
+	Drive(RainLight, RainVolume * AmbSmooth(0.f, 0.35f, R) * (1.f - 0.5f * AmbSmooth(0.6f, 1.f, R)), DeltaTime, Out, 3.f);
+	Drive(RainHeavy, RainVolume * AmbSmooth(0.35f, 1.f, R), DeltaTime, Out, 3.f);
 	if (RainRoof.Comp)
 	{
 		if (S.Roof.IsValid)
@@ -576,7 +576,7 @@ void UHoldoverAmbience::UpdateRain(const FHoldoverEnvState& S, float DeltaTime)
 			RainRoof.Comp->SetWorldLocation(P);
 		}
 		// Drips keep tapping the boards for a while after the rain.
-		const float Drum = S.Roof.IsValid ? FMath::Max(R, 0.08f * Smooth(0.3f, 0.9f, S.Wetness)) : 0.f;
+		const float Drum = S.Roof.IsValid ? FMath::Max(R, 0.08f * AmbSmooth(0.3f, 0.9f, S.Wetness)) : 0.f;
 		Drive(RainRoof, RainVolume * 1.1f * Drum, DeltaTime, 20000.f, 3.f);
 	}
 
@@ -639,7 +639,7 @@ void UHoldoverAmbience::UpdateDistant(const FHoldoverEnvState& S, float DeltaTim
 	const float H = S.Hours;
 	const float Rush = 0.45f + 0.35f * FMath::Exp(-FMath::Square((H - 7.8f) / 1.3f)) + 0.35f * FMath::Exp(-FMath::Square((H - 17.3f) / 1.5f));
 	const float Busy = H < 5.f || H > 23.f ? 0.2f : Rush;
-	Drive(Traffic, DistantVolume * 0.35f * Busy * (1.f - 0.7f * S.Rain) * (1.f - 0.5f * Smooth(3.f, 8.f, S.WindMean)), DeltaTime, 1800.f, 5.f);
+	Drive(Traffic, DistantVolume * 0.35f * Busy * (1.f - 0.7f * S.Rain) * (1.f - 0.5f * AmbSmooth(3.f, 8.f, S.WindMean)), DeltaTime, 1800.f, 5.f);
 
 	NextDistant -= DeltaTime;
 	if (NextDistant > 0.f)

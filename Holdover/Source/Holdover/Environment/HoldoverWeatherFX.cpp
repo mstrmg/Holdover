@@ -13,7 +13,8 @@ namespace
 	const TCHAR* SphereMesh = TEXT("/Engine/BasicShapes/Sphere.Sphere");
 	const TCHAR* CylinderMesh = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
 	const TCHAR* PlaneMesh = TEXT("/Engine/BasicShapes/Plane.Plane");
-	float Smooth(float A, float B, float X) { return FMath::SmoothStep(A, B, X); }
+	// 0 at A, 1 at B, smooth between; works for falling ranges too (A > B), which FMath::SmoothStep does not.
+	float FxSmooth(float A, float B, float X) { return A <= B ? FMath::SmoothStep(A, B, X) : 1.f - FMath::SmoothStep(B, A, X); }
 
 	template <typename T>
 	T* LoadByPath(const TCHAR* Path)
@@ -213,7 +214,7 @@ void UHoldoverWeatherFX::UpdateRain(const FHoldoverEnvState& S, float DeltaTime)
 	}
 
 	// Roof drips: as much as it rains, then a fading trickle while the roof is still wet.
-	const float Target = FMath::Max(S.Rain, 0.25f * Smooth(0.35f, 1.f, S.Wetness) * (1.f - S.Rain));
+	const float Target = FMath::Max(S.Rain, 0.25f * FxSmooth(0.35f, 1.f, S.Wetness) * (1.f - S.Rain));
 	DripAmount = FMath::FInterpTo(DripAmount, Target, DeltaTime, 0.3f);
 	for (UStaticMeshComponent* D : Drips)
 	{
@@ -317,9 +318,9 @@ void UHoldoverWeatherFX::UpdateFireflies(const FHoldoverEnvState& S, float Delta
 		return;
 	}
 	// Fireflies (Photinus) come out after sunset on warm, still, dry summer evenings and fade out before midnight.
-	const float AfterSunset = Smooth(-1.f, -6.f, S.SunElevation) * (S.Hours > 12.f ? 1.f : 0.f);
-	const float Late = 1.f - Smooth(22.5f, 23.9f, S.Hours);
-	const float Weather = (1.f - Smooth(0.f, 0.15f, S.Rain)) * (1.f - Smooth(2.5f, 5.f, S.WindMean));
+	const float AfterSunset = FxSmooth(-1.f, -6.f, S.SunElevation) * (S.Hours > 12.f ? 1.f : 0.f);
+	const float Late = 1.f - FxSmooth(22.5f, 23.9f, S.Hours);
+	const float Weather = (1.f - FxSmooth(0.f, 0.15f, S.Rain)) * (1.f - FxSmooth(2.5f, 5.f, S.WindMean));
 	const float Active = AfterSunset * Late * Weather;
 	const int32 Showing = FMath::RoundToInt(Flies.Num() * Active);
 

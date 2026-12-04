@@ -16,7 +16,7 @@ Everything works without its assets: with none of them you still get the moving 
 
 | Key | What it does |
 |---|---|
-| F7 | Next time of day: dawn (5:30), morning (the range's own tuned look), midday, afternoon, evening, dusk, night |
+| F7 | Next time of day: dawn (5:30), morning (9:30, or the range's own tuned look if its sun is a morning sun), midday, afternoon, evening, dusk, night |
 | Shift + F7 | Let the clock run (60 x real time: an hour a minute); press again to stop it |
 | F8 | Next weather: clear, partly cloudy, overcast, fog, rain, thunderstorm |
 
@@ -27,7 +27,7 @@ For the settings menu (PR #68): `AHoldoverEnvironment::Get(World)` then `SetTime
 
 ## What happens through a day
 
-- The sun follows the real sun of 15 July in New Jersey (40.3 N), clock one hour ahead of sun time (summer time). Sunrise about 5:40, sunset about 20:25. At the start time (about 10:00) the light is exactly the woods range's tuned look.
+- The sun follows the real sun of 15 July in New Jersey (40.3 N), clock one hour ahead of sun time (summer time). Sunrise about 5:40, sunset about 20:25. The game starts at the time whose sun matches the range's own tuned light. The woods range's tuned sun stands almost overhead, higher than the real July sun ever gets there, so it starts at midday (13:00) with exactly that look.
 - Light: the sun's strength and colour follow its height and the air it shines through (deep orange at the horizon); the sky light follows; the fog thickens and cools toward dawn and lifts by mid-morning; at dusk the haze goes blue-grey.
 - Night: a full moon (it rises as the sun sets), stars and the Milky Way where the sky is clear, the faint orange glow of towns under clouds. Your eyes adapt further down than in the day, colours fade and go slightly blue, the way they do in moonlight.
 - Temperature and humidity follow the day (cool damp dawn, hot afternoon) and feed the bullet's air through the ballistics thread's atmosphere.
@@ -67,7 +67,7 @@ In order (Unreal Editor closed):
 
 ## Checking it
 
-`holdover.EnvShots 2` (or start the game with `-ExecCmds="holdover.EnvShots 2"`) goes through 11 times and weathers, takes three pictures of each (down the lane, the sky, into the forest) in `Saved/Screenshots/env/`, records a short stretch of the sound of each (with three test shots in the dawn one, to hear the birds go quiet), and quits.
+`holdover.EnvShots 2` (or start the game with `-ExecCmds="holdover.EnvShots 2"`) goes through 11 times and weathers, takes three pictures of each (down the lane, the sky over the lane, into the forest) in `Saved/Screenshots/env/`, records a short stretch of the sound of each (with three test shots in the dawn one, to hear the birds go quiet), and quits.
 
 ## Tuning
 

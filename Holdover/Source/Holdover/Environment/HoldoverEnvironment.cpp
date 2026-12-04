@@ -50,7 +50,8 @@ namespace
 	const TCHAR* ParamsPath = TEXT("/Game/Environment/MPC_HoldoverEnv.MPC_HoldoverEnv");
 	const TCHAR* CloudShadowPath = TEXT("/Game/Environment/M_CloudShadow.M_CloudShadow");
 
-	float Smooth(float A, float B, float X) { return FMath::SmoothStep(A, B, X); }
+	// 0 at A, 1 at B, smooth between; works for falling ranges too (A > B), which FMath::SmoothStep does not.
+	float EnvSmooth(float A, float B, float X) { return A <= B ? FMath::SmoothStep(A, B, X) : 1.f - FMath::SmoothStep(B, A, X); }
 
 	AHoldoverEnvironment* FindEnv(UWorld* World)
 	{
@@ -315,7 +316,13 @@ void AHoldoverEnvironment::CaptureBaseline()
 	}
 	for (float& P : TimePresets)
 	{
-		if (P < 0.f) { P = SolveStartHours(StartElev); }
+		if (P < 0.f)
+		{
+			// The range's own look as "morning", unless its sun stands higher than this day's sun ever gets
+			// (the woods' tuned sun is almost overhead): then that time is midday, and morning is a real morning.
+			const float Own = SolveStartHours(StartElev);
+			P = Own < 11.5f + ClockAheadOfSun ? Own : 9.5f;
+		}
 	}
 	Hours = HoursFrom = HoursTo = StartH;
 	UE_LOG(LogHoldoverEnv, Log, TEXT("[Holdover] Environment: range sun %.1f deg high at yaw %.1f -> %s, downrange faces %.0f deg (compass). Weather %s."),
@@ -601,9 +608,9 @@ void AHoldoverEnvironment::UpdateClock(float DeltaSeconds)
 	SunAt(H + 12.f, MoonE, MoonA); // a full moon stands opposite the sun
 	State.SunElevation = SunE;
 	State.MoonElevation = MoonE;
-	State.Daylight = Smooth(-4.f, 10.f, SunE);
-	State.Twilight = Smooth(-10.f, -3.f, SunE) * (1.f - Smooth(4.f, 12.f, SunE));
-	State.Night = 1.f - Smooth(-12.f, -5.f, SunE);
+	State.Daylight = EnvSmooth(-4.f, 10.f, SunE);
+	State.Twilight = EnvSmooth(-10.f, -3.f, SunE) * (1.f - EnvSmooth(4.f, 12.f, SunE));
+	State.Night = 1.f - EnvSmooth(-12.f, -5.f, SunE);
 
 	if (Sun)
 	{
@@ -822,8 +829,11 @@ void AHoldoverEnvironment::UpdateLighting()
 
 	if (UDirectionalLightComponent* L = Sun ? Cast<UDirectionalLightComponent>(Sun->GetLightComponent()) : nullptr)
 	{
-		L->SetIntensity(BaseSunLux * Lk.SunThrough);
-		L->SetCastShadows(SunE > -0.5f && Lk.SunThrough > 0.02f);
+		// Under thick cloud the sun's disc is gone, not just dimmer: fade it out fully so rain and overcast
+		// cast no sharp shadows (the eyes adapt to the dim day, so a few percent of sun would still show).
+		const float Disc = EnvSmooth(0.f, 0.3f, Lk.SunThrough);
+		L->SetIntensity(BaseSunLux * Lk.SunThrough * Disc);
+		L->SetCastShadows(SunE > -0.5f && Lk.SunThrough * Disc > 0.02f);
 		L->SetVolumetricScatteringIntensity(BaseShafts * FMath::Lerp(0.35f, 1.f, Lk.SunThrough));
 		L->SetVisibility(SunE > -14.f);
 		if (CloudShadowMaterial && L->LightFunctionMaterial != CloudShadowMaterial)
@@ -834,7 +844,7 @@ void AHoldoverEnvironment::UpdateLighting()
 	}
 	if (UDirectionalLightComponent* L = Moon ? Cast<UDirectionalLightComponent>(Moon->GetLightComponent()) : nullptr)
 	{
-		const float MoonUp = Smooth(-1.f, 6.f, State.MoonElevation) * Smooth(-3.f, -8.f, SunE);
+		const float MoonUp = EnvSmooth(-1.f, 6.f, State.MoonElevation) * EnvSmooth(-3.f, -8.f, SunE);
 		const float Lux = MoonLux * MoonUp * FMath::Lerp(1.f, 0.08f, Lk.CloudCover * Lk.CloudCover);
 		L->SetVisibility(Lux > 0.0005f);
 		L->SetIntensity(Lux);
@@ -848,7 +858,7 @@ void AHoldoverEnvironment::UpdateLighting()
 	{
 		UExponentialHeightFogComponent* F = Fog->GetComponent();
 		// The fog's own glow is not lit by anything, so it must follow the daylight by hand or it glows grey at night.
-		const float Ambient = FMath::Max(0.004f, FMath::Pow(Smooth(-12.f, 8.f, SunE), 2.2f)) * Lk.SkyLight;
+		const float Ambient = FMath::Max(0.004f, FMath::Pow(EnvSmooth(-12.f, 8.f, SunE), 2.2f)) * Lk.SkyLight;
 		const FLinearColor Grey(0.33f, 0.35f, 0.36f);
 		const float Wet = FMath::Clamp(Lk.CloudCover * 0.8f + State.Rain * 0.2f, 0.f, 1.f);
 		FLinearColor C = FLinearColor::LerpUsingHSV(BaseFogColor, Grey, Wet) * Ambient;
@@ -857,16 +867,19 @@ void AHoldoverEnvironment::UpdateLighting()
 		F->SetFogDensity(BaseFogDensity * Dense);
 		F->SetFogHeightFalloff(BaseFogFalloff * Lk.FogLow);
 		F->SetFogInscatteringColor(C);
-		F->SetDirectionalInscatteringColor(BaseFogDirColor * Lk.SunThrough * Smooth(-2.f, 10.f, SunE));
+		F->SetDirectionalInscatteringColor(BaseFogDirColor * Lk.SunThrough * EnvSmooth(-2.f, 10.f, SunE));
 		F->SetVolumetricFogExtinctionScale(BaseVolFogExtinction);
 	}
 	if (Post)
 	{
 		FPostProcessSettings& S = Post->Settings;
-		const float Day = Smooth(-11.f, 6.f, SunE);
+		const float Day = EnvSmooth(-11.f, 6.f, SunE);
+		// How far the eyes may open follows the light itself: with a low sun the woods are much darker than the
+		// range's tuned midday look, and eyes adapt to that (dawn, evening, dusk) long before it is night.
+		const float HighSun = EnvSmooth(-11.f, 22.f, SunE);
 		const float Night = State.Night;
 		S.bOverride_AutoExposureMinBrightness = true;
-		S.AutoExposureMinBrightness = FMath::Lerp(NightEyeMinEV, BaseEyeMin - 1.5f * (1.f - Lk.SunThrough), Day);
+		S.AutoExposureMinBrightness = FMath::Lerp(NightEyeMinEV, BaseEyeMin - 1.5f * (1.f - Lk.SunThrough), HighSun);
 		S.bOverride_AutoExposureMaxBrightness = true;
 		S.AutoExposureMaxBrightness = FMath::Lerp(NightEyeMaxEV, BaseEyeMax, Day);
 		S.bOverride_AutoExposureBias = true;
@@ -901,7 +914,7 @@ void AHoldoverEnvironment::UpdateAir(bool bForce)
 	// Wind drops off at night and in the early morning, and picks up through the day.
 	float SunE, A;
 	SunAt(H, SunE, A);
-	const float WindDay = FMath::Lerp(0.45f, 1.15f, Smooth(-6.f, 35.f, SunE));
+	const float WindDay = FMath::Lerp(0.45f, 1.15f, EnvSmooth(-6.f, 35.f, SunE));
 	const float Speed = Lk.WindSpeed * (Weather == EHoldoverWeatherKind::Storm ? 1.f : WindDay);
 
 #if HOLDOVER_HAS_ATMOSPHERE
@@ -944,7 +957,7 @@ void AHoldoverEnvironment::UpdateMaterials(float DeltaSeconds)
 	// Rain and wet ground.
 	P->SetScalarParameterValue(TEXT("Rain"), State.Rain);
 	P->SetScalarParameterValue(TEXT("Wetness"), State.Wetness);
-	P->SetScalarParameterValue(TEXT("Puddles"), Smooth(0.45f, 1.f, State.Wetness));
+	P->SetScalarParameterValue(TEXT("Puddles"), EnvSmooth(0.45f, 1.f, State.Wetness));
 
 	// Sky: clouds, cloud shadows, stars, lightning.
 	P->SetScalarParameterValue(TEXT("CloudCover"), Lk.CloudCover);
@@ -954,12 +967,12 @@ void AHoldoverEnvironment::UpdateMaterials(float DeltaSeconds)
 	P->SetScalarParameterValue(TEXT("Lightning"), State.Lightning);
 
 	// Cloud light (luminance, cd/m2): lit by the sun from above and the sky around; warm near sunrise and sunset.
-	const float SunUp = FMath::Pow(Smooth(-3.f, 20.f, SunE), 1.3f);
-	const FLinearColor SunTint = FLinearColor::LerpUsingHSV(FLinearColor(1.f, 0.97f, 0.92f), FLinearColor(1.f, 0.55f, 0.32f), 1.f - Smooth(2.f, 18.f, SunE));
+	const float SunUp = FMath::Pow(EnvSmooth(-3.f, 20.f, SunE), 1.3f);
+	const FLinearColor SunTint = FLinearColor::LerpUsingHSV(FLinearColor(1.f, 0.97f, 0.92f), FLinearColor(1.f, 0.55f, 0.32f), 1.f - EnvSmooth(2.f, 18.f, SunE));
 	const float Lit = BaseSunLux * SunUp * 0.11f * CloudBrightness / UE_PI;
 	const float Glow = 0.025f; // towns under the clouds at night (the orange-grey glow of New Jersey)
 	FLinearColor CloudLit = SunTint * Lit * FMath::Lerp(1.f, 0.35f, Lk.CloudDarkness) + FLinearColor(1.f, 0.78f, 0.6f) * Glow * State.Night;
-	const float MoonLit = MoonLux * Smooth(-1.f, 6.f, State.MoonElevation) * 0.2f / UE_PI;
+	const float MoonLit = MoonLux * EnvSmooth(-1.f, 6.f, State.MoonElevation) * 0.2f / UE_PI;
 	CloudLit += FLinearColor(0.8f, 0.85f, 1.f) * MoonLit;
 	CloudLit += FLinearColor(0.85f, 0.88f, 1.f) * State.Lightning * 3000.f;
 	const FLinearColor CloudShade = CloudLit * FMath::Lerp(0.55f, 0.14f, Lk.CloudDarkness);
@@ -1222,7 +1235,7 @@ namespace
 
 	const FEnvSpot EnvSpots[] = {
 		{ TEXT("a_lane"), FVector(-150.f, 0.f, 165.f), 0.f, -1.f },
-		{ TEXT("b_sky"), FVector(-150.f, 0.f, 165.f), 8.f, 32.f },
+		{ TEXT("b_sky"), FVector(900.f, 0.f, 165.f), 0.f, 38.f }, // out from under the shelter roof, up over the lane
 		{ TEXT("c_forest"), FVector(2500.f, -700.f, 165.f), -75.f, 2.f },
 	};
 }
