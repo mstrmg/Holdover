@@ -55,7 +55,7 @@ Legend: [x] done and tested in the game, [~] code written but not yet built or t
 
 ## Phase E: targets and drills (M4)
 
-37. [ ] Steel plates that ring and swing; poppers that fall and reset.
+37. [x] Steel plates that swing on chains, calibrated poppers and a plate rack that fall and stand back up on reset (`Range/HoldoverSteelTarget`); scoring of every shot, X count, group size, splits and misses (`Scoring/HoldoverScoreSubsystem`) shown on a scoring monitor on the bench (`Scoring/HoldoverScoreMonitor`). The ping and marks on steel come from the impact effects.
 38. [ ] No-shoot targets, hit zones (A, C, D).
 39. [ ] Shot timer with start beep and splits; local personal bests saved to disk.
 40. [ ] 6 to 8 drills (Bill drill, El Presidente style, Mozambique, dot torture, 25 m slow fire, reload drill, plate rack, malfunction drill).
