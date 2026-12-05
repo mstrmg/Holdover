@@ -119,6 +119,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "10", ClampMax = "70"))
 	float RackKeepMinDistance = 40.f;
 
+	/** The same two limits for rifles. A shouldered rifle lifted to pistol height filled the middle of the view with the
+	 *  receiver and the arm over it (play test round 4, AR), so rifles stay lower and go further out. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "5", ClampMax = "40"))
+	float RackKeepInViewDegreesRifle = 16.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "10", ClampMax = "80"))
+	float RackKeepMinDistanceRifle = 52.f;
+
 	/** How quickly the gun rises into view for a rack, and settles back afterwards (1/s). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "0.5", ClampMax = "30"))
 	float RackKeepInViewSpeed = 9.f;

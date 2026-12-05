@@ -20,6 +20,7 @@
 #include "Weapons/HoldoverGunData.h"
 #include "Weapons/HoldoverLoosePiece.h"
 #include "Weapons/HoldoverMuzzleFX.h"
+#include "UnrealClient.h"
 
 AHoldoverGun::AHoldoverGun()
 {
@@ -585,6 +586,12 @@ void AHoldoverGun::Fire()
 		// Socket bones may be turned any way in the model; the bore is always the gun's own X axis.
 		const FTransform MuzzleTM(GetActorQuat(), GetSocketWorldTransform(Data->MuzzleSocket).GetLocation());
 		MuzzleFX->Fire(Data, MuzzleTM, GetSocketWorldTransform(Data->EjectionPortSocket).GetLocation());
+	}
+	FString& Picture = HoldoverDebug::PendingFirePicture();
+	if (!Picture.IsEmpty())
+	{
+		FScreenshotRequest::RequestScreenshot(Picture, false, false);
+		Picture.Reset();
 	}
 
 	// Recoil drives the slide or bolt back.

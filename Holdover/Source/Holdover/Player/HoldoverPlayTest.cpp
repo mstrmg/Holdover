@@ -307,7 +307,7 @@ void AHoldoverCharacter::BuildPlayTest(int32 Slot)
 		{
 			return FString::Printf(TEXT("held only %.2f of the way back"), Gun->GetSlidePosition());
 		}
-		return ActionViewDownDegrees <= RackKeepInViewDegrees + 4.f ? FString()
+		return ActionViewDownDegrees <= (D->bIsPistol ? RackKeepInViewDegrees : RackKeepInViewDegreesRifle) + 4.f ? FString()
 			: FString::Printf(TEXT("the slide or bolt is %.0f degrees below the middle of the view, out of sight"), ActionViewDownDegrees);
 	});
 	Add(TEXT("rack: let it go"), [this, Rack]() { Rack(); OnRackReleased(); }, 0.4f, true, true, [this]()
@@ -332,15 +332,22 @@ void AHoldoverCharacter::BuildPlayTest(int32 Slot)
 		Add(FString::Printf(TEXT("shot %d"), i + 1), [this, Shoot, i]()
 		{
 			Shoot();
-			OnTriggerPressed();
 			if (i == 0)
 			{
-				// The flash lasts 16-50 ms, gone by the step's own picture: catch the very next frame as well.
-				FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Screenshots/playtest") /
-					FString::Printf(TEXT("%s_%02d_shot_1_flash_frame.png"), *PlayTest->Gun, PlayTest->Step), false, false);
+				// The flash lasts 16-50 ms: the gun takes this picture in the very frame the shot goes off (a double-action
+				// pull fires well after the press, so a picture at the press missed it). A full flash, not a faint one.
+				HoldoverDebug::CVarFlashVariant->Set(1, ECVF_SetByConsole);
+				HoldoverDebug::PendingFirePicture() = FPaths::ProjectSavedDir() / TEXT("Screenshots/playtest") /
+					FString::Printf(TEXT("%s_%02d_shot_1_flash_frame.png"), *PlayTest->Gun, PlayTest->Step);
 			}
+			OnTriggerPressed();
 		}, 0.05f, false, i == 0);
-		Add(FString::Printf(TEXT("shot %d: trigger reset"), i + 1), [this]() { OnTriggerReleased(); }, 0.5f, true, i == 0);
+		Add(FString::Printf(TEXT("shot %d: trigger reset"), i + 1), [this]()
+		{
+			HoldoverDebug::CVarFlashVariant->Set(-1, ECVF_SetByConsole);
+			HoldoverDebug::PendingFirePicture().Reset();
+			OnTriggerReleased();
+		}, 0.5f, true, i == 0);
 	}
 	if (D->bHasFullAuto)
 	{
@@ -424,9 +431,36 @@ void AHoldoverCharacter::BuildPlayTest(int32 Slot)
 		if (Mag && Controller)
 		{
 			const FVector At = Mag->GetMesh() ? Mag->GetMesh()->Bounds.Origin : Mag->GetActorLocation();
+			// A mag between the feet is under the eyes' lowest look and behind the legs: step back from it, as a player would.
+			const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
+			const float Ahead = FVector::DotProduct(FVector(At - GetActorLocation()), Fwd);
+			if (Ahead < 45.f)
+			{
+				SetActorLocation(GetActorLocation() - Fwd * (45.f - Ahead));
+			}
 			Controller->SetControlRotation((At - Camera->GetComponentLocation()).Rotation());
 		}
-	}, 0.8f, true, true, [this]()
+	}, 0.8f, true, true);
+	Add(TEXT("look right at it"), [this]()
+	{
+		// The eyes move with the head as it tips down, so the first aim lands a few degrees off: aim again from there.
+		AHoldoverLoosePiece* Mag = nullptr;
+		float Near = TNumericLimits<float>::Max();
+		for (TActorIterator<AHoldoverLoosePiece> It(GetWorld()); It; ++It)
+		{
+			const float D = FVector::Dist(It->GetActorLocation(), GetActorLocation());
+			if (It->Kind == EHoldoverPieceKind::Magazine && !It->IsActorBeingDestroyed() && D < Near)
+			{
+				Near = D;
+				Mag = *It;
+			}
+		}
+		if (Mag && Controller)
+		{
+			const FVector At = Mag->GetMesh() ? Mag->GetMesh()->Bounds.Origin : Mag->GetActorLocation();
+			Controller->SetControlRotation((At - Camera->GetComponentLocation()).Rotation());
+		}
+	}, 0.5f, true, false, [this]()
 	{
 		if (FindPickup())
 		{

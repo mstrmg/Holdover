@@ -1816,10 +1816,12 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 		float PushTarget = 0.f;
 		if (bWorking && AimAlpha < 0.5f)
 		{
-			PushTarget = FMath::Clamp(RackViewPush + (RackKeepMinDistance - Port.X), 0.f, 25.f);
+			const float MinDistance = D->bIsPistol ? RackKeepMinDistance : RackKeepMinDistanceRifle;
+			const float MaxDown = D->bIsPistol ? RackKeepInViewDegrees : RackKeepInViewDegreesRifle;
+			PushTarget = FMath::Clamp(RackViewPush + (MinDistance - Port.X), 0.f, 35.f);
 			// Judge the height where the port will be once pushed out.
 			const float AheadX = Port.X + (PushTarget - RackViewPush);
-			const float LowestZ = -FMath::Max(AheadX, 1.f) * FMath::Tan(FMath::DegreesToRadians(RackKeepInViewDegrees));
+			const float LowestZ = -FMath::Max(AheadX, 1.f) * FMath::Tan(FMath::DegreesToRadians(MaxDown));
 			Target = FMath::Clamp(RackViewLift + (LowestZ - Port.Z), 0.f, 30.f);
 		}
 		RackViewLift = FMath::FInterpTo(RackViewLift, Target, DeltaSeconds, Target > RackViewLift ? RackKeepInViewSpeed : RackKeepInViewReturnSpeed);
