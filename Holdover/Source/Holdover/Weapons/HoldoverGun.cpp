@@ -1,5 +1,7 @@
 #include "Weapons/HoldoverGun.h"
 
+#include "Scoring/HoldoverScoreSubsystem.h"
+
 #include "Audio/HoldoverAudio.h"
 #include "Ballistics/HoldoverBallisticsSubsystem.h"
 #include "Components/PoseableMeshComponent.h"
@@ -595,6 +597,11 @@ void AHoldoverGun::Fire()
 		Attachments->NotifyShot();
 	}
 	OnFired.Broadcast(this);
+
+	if (UHoldoverScoreSubsystem* Score = GetWorld()->GetSubsystem<UHoldoverScoreSubsystem>())
+	{
+		Score->NotifyShotFired(Data && !Data->DisplayName.IsEmpty() ? Data->DisplayName.ToString() : (Data ? Data->GunId.ToString() : FString()));
+	}
 }
 
 const FHoldoverBulletSpec& AHoldoverGun::GetChamberedLoad() const
