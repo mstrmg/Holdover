@@ -11,7 +11,8 @@ comes through, ferns and low plants over the floor, and damp haze in the depth.
 |---|---|
 | Firing line | A timber shelter with a mossy board roof over the gravel pad, posts at the ends, three benches (yours to your right), stools, sandbag rest, ammo can, brass bin, two old ammo crates, a rubbish barrel, a range-rules board on the back-left post |
 | Lane | About 17 m wide, ragged edges that swing in and out by several metres on both sides; mown grass with drifts of uncut grass, weeds and leaf litter; trees, saplings and ferns grow into it anywhere except a line of fire |
-| Targets | 5, 7, 10, 15, 25, 50, 75, 100 and 150 m, 1.6 m apart sideways, each with a trodden trail from the walkway |
+| Targets | Paper at 5, 7, 10, 15, 25, 50, 75, 100 and 150 m, 1.6 m apart sideways, each with a trodden trail from the walkway |
+| Steel | Plate rack 10 m (5.35 m right), three poppers 15 m (3.4 m right), three hanging plates 25 m (5 m left), 12 inch plate 100 m (3 m left), 18 inch gong 150 m (3 m right); `DefaultSteelLayout`. Scoring monitor on the bench |
 | Walkway | A worn path down the left side to the targets |
 | Landform | The range lies in a valley: the ground climbs 8 m to the backstop and a wooded hill rises 9 m behind it; the forest floor climbs away on both sides with hills and hollows; low mounds in the lane stay off the lines of fire |
 | Backstop | 5 m earth bank at about 190 m, eroded, fading into the hillside, plants on its back |

@@ -24,6 +24,9 @@ public class Holdover : ModuleRules
 			"MeshDescription",         // the woods range bakes its ground into mesh tiles in the editor
 			"StaticMeshDescription",
 			"AudioMixer",              // the environment check records what you hear (holdover.EnvShots)
+			"UMG",                     // the scoring monitor's screen (a world-space widget)
+			"Slate",
+			"SlateCore",
 		});
 	}
 }

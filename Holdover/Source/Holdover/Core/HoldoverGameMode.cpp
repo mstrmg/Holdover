@@ -76,10 +76,16 @@ void AHoldoverGameMode::EnsureEnvironment()
 
 AActor* AHoldoverGameMode::ChoosePlayerStart_Implementation(AController* Player)
 {
-	// A level with its own Player Start uses it.
+	// A level with its own Player Start uses it. The engine's empty Entry map (where the game builds its ranges)
+	// carries a stray Player Start of its own at (55, 79): that one is ignored, or you would start half a metre past
+	// the firing line with the bench behind you.
 	UWorld* World = GetWorld();
 	for (TActorIterator<APlayerStart> It(World); It; ++It)
 	{
+		if (It->GetOutermost()->GetName().Contains(TEXT("/Engine/")))
+		{
+			continue;
+		}
 		return *It;
 	}
 
