@@ -1,6 +1,7 @@
 #include "Core/HoldoverGameMode.h"
 
 #include "Engine/World.h"
+#include "Environment/HoldoverEnvironment.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
@@ -60,6 +61,19 @@ AHoldoverRangeBuilder* AHoldoverGameMode::EnsureRange()
 	return Range;
 }
 
+void AHoldoverGameMode::EnsureEnvironment()
+{
+	// Time of day, weather and the sounds of the woods (one per world; a level can place its own).
+	UWorld* World = GetWorld();
+	if (!World || AHoldoverEnvironment::Get(World))
+	{
+		return;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	World->SpawnActor<AHoldoverEnvironment>(AHoldoverEnvironment::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
+}
+
 AActor* AHoldoverGameMode::ChoosePlayerStart_Implementation(AController* Player)
 {
 	// A level with its own Player Start uses it. The engine's empty Entry map (where the game builds its ranges)
@@ -89,6 +103,7 @@ AActor* AHoldoverGameMode::ChoosePlayerStart_Implementation(AController* Player)
 void AHoldoverGameMode::StartPlay()
 {
 	EnsureRange();
+	EnsureEnvironment();
 	Super::StartPlay();
 }
 

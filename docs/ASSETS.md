@@ -48,6 +48,9 @@ Downloaded copies are kept in `art/textures/<AssetId>/` on Miles's PC (binary fi
 | Steel target motion sounds: chains, plates on their stops, popper and rack plate falls | `tools/audio/gen_steel_audio.py` (Python + numpy modal synthesis) | Written to `art/audio/Range/` on Miles's PC, imported to `/Game/Audio/Range` by `tools/unreal/import_range_audio.py`. |
 | Gun shots, echo tails and the action cycling inside a shot (handling, brass and drop sounds are recordings now, see below) | `tools/audio/gen_gun_audio.py` (Python + numpy synthesis) | Written to `art/audio/` on Miles's PC, imported to `/Game/Audio` by `tools/unreal/import_fx.py`. |
 | `M_MuzzleFlash`, `M_MuzzleSmoke`, `M_Brass` materials | `tools/unreal/import_fx.py` | Built by script; `M_Brass` is assigned to the `SM_Casing_*` meshes. |
+| Sky and weather textures: cloud noise, rain streaks, roof drips, fallen-leaf atlas, star field with the Milky Way | `tools/fx/gen_env_textures.py` (Python + numpy, procedural) | Written to `art/environment/textures/` on Miles's PC, imported to `/Game/Environment/Textures` by `tools/unreal/make_environment_assets.py`. 2K max. |
+| Wind, gusts, tree rustle, creaking trunks, rain on leaves and on the roof, drips, thunder, highway, light plane, distant shots, insects, small animal in the leaves, bird wings | `tools/audio/make_ambience_audio.py` (Python + numpy synthesis) | Written to `art/audio/ambience/` on Miles's PC, imported to `/Game/Audio/Ambience` by `tools/unreal/make_environment_assets.py`. Any of them can be replaced by a recording listed in `tools/audio/ambience_recordings.json`. |
+| `MPC_HoldoverEnv`, `M_SkyDome`, `M_CloudShadow`, `M_Rain` (+ `MI_RainNear`, `MI_RainFar`, `MI_RoofDrips`), `M_FallingLeaf`, `M_Firefly` | `tools/unreal/make_environment_assets.py` | Built by script. |
 
 ## Freesound recordings (gun handling, brass and drops, downloaded 2026-11-29)
 
@@ -81,6 +84,36 @@ Real recordings replace the synthesized handling sounds (racking, bolts, magazin
 | 22lr revolver handling clicking foley by serøutōnin--deprivəd (Freesound 677159) | https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/677159/ | CC0 1.0 | Handling, brass and drops (cut by `tools/audio/make_foley_audio.py`) |
 | A pistol being moved around and handled w/ foley by serøutōnin--deprivəd (Freesound 725400) | https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/725400/ | CC0 1.0 | Handling, brass and drops (cut by `tools/audio/make_foley_audio.py`) |
 | A rifle being moved around and handled w/ magazine removals by serøutōnin--deprivəd (Freesound 725403) | https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/725403/ | CC0 1.0 | Handling, brass and drops (cut by `tools/audio/make_foley_audio.py`) |
+
+## Freesound recordings (birds and a distant dog, downloaded 2026-12-03)
+
+Real field recordings for the birds of the woods and the dog far off (Environment/HoldoverAmbience). Listed in `tools/audio/ambience_recordings.json`, downloaded by `tools/audio/fetch_freesound.py get` to `art/audio_src/freesound/` on Miles's PC, decoded by `tools/audio/decode_mp3_blender.py` and cut into single songs and calls by `tools/audio/make_ambience_audio.py`. All CC0 (no credit needed; credited here anyway).
+
+| Sound | Source | License | Used for |
+|---|---|---|---|
+| WoodThrushMay1820137AM.wav by kvgarlic (Freesound 188812) | https://freesound.org/people/kvgarlic/sounds/188812/ | CC0 1.0 | `Birds/SW_Bird_WoodThrush` |
+| Red Eyed Vireo May 2 2026 by kvgarlic (Freesound 852815) | https://freesound.org/people/kvgarlic/sounds/852815/ | CC0 1.0 | `Birds/SW_Bird_Vireo` |
+| Northern Cardinal machine gun song longer 6am 180522.mp3 by TRP (Freesound 572738) | https://freesound.org/people/TRP/sounds/572738/ | CC0 1.0 | `Birds/SW_Bird_Cardinal` |
+| CardinalSingingLateFebruary2012.wav by kvgarlic (Freesound 147594) | https://freesound.org/people/kvgarlic/sounds/147594/ | CC0 1.0 | `Birds/SW_Bird_Cardinal` |
+| Carolina Wren, loop by hargissssound (Freesound 636744) | https://freesound.org/people/hargissssound/sounds/636744/ | CC0 1.0 | `Birds/SW_Bird_Wren` |
+| CarolinaWrenAgitatedCallJanuary2014.mp3 by kvgarlic (Freesound 213341) | https://freesound.org/people/kvgarlic/sounds/213341/ | CC0 1.0 | `Birds/SW_Bird_Wren_Alarm` |
+| Black Capped Chickadee main calls 6am cottage 180724.mp3 by TRP (Freesound 572718) | https://freesound.org/people/TRP/sounds/572718/ | CC0 1.0 | `Birds/SW_Bird_Chickadee` |
+| 210411 Black-capped Chickadee, main and high ptiched calls, urban residential, para, TORONTO 2pm.wav by TRP (Freesound 616954) | https://freesound.org/people/TRP/sounds/616954/ | CC0 1.0 | `Birds/SW_Bird_Chickadee_Alarm` |
+| TowheeSingingEarlySpringLakeMboroMarch30th2013.wav by kvgarlic (Freesound 182543) | https://freesound.org/people/kvgarlic/sounds/182543/ | CC0 1.0 | `Birds/SW_Bird_Towhee` |
+| SpringTowheeSingingMarch312012.wav by kvgarlic (Freesound 150113) | https://freesound.org/people/kvgarlic/sounds/150113/ | CC0 1.0 | `Birds/SW_Bird_Towhee` |
+| Little Grand LittleSummer Eastern Wood Peewee F3LOM Usi pros JULY 21  2022 (2).WAV by kvgarlic (Freesound 645669) | https://freesound.org/people/kvgarlic/sounds/645669/ | CC0 1.0 | `Birds/SW_Bird_Pewee` |
+| mourning_dove _2017-06-06.wav by nathankwright (Freesound 456930) | https://freesound.org/people/nathankwright/sounds/456930/ | CC0 1.0 | `Birds/SW_Bird_Dove` |
+| Bluejay in the woods, in Missouri, USA by felix.blume (Freesound 211017) | https://freesound.org/people/felix.blume/sounds/211017/ | CC0 1.0 | `Birds/SW_Bird_BlueJay` |
+| American Crow, calls, close and distant, urban residential, 2011.wav by TRP (Freesound 577094) | https://freesound.org/people/TRP/sounds/577094/ | CC0 1.0 | `Birds/SW_Bird_Crow` |
+| Winter crow March 11 2025 by kvgarlic (Freesound 792274) | https://freesound.org/people/kvgarlic/sounds/792274/ | CC0 1.0 | `Birds/SW_Bird_Crow` |
+| Gallant.Alabama.BarredOwl.wav by JPBILLINGSLEYJR (Freesound 467414) | https://freesound.org/people/JPBILLINGSLEYJR/sounds/467414/ | CC0 1.0 | `Birds/SW_Bird_Owl` |
+| Barred Owl Calling by danielmcadams (Freesound 486390) | https://freesound.org/people/danielmcadams/sounds/486390/ | CC0 1.0 | `Birds/SW_Bird_Owl` |
+| Whippoorwill with cricket by waterboy920 (Freesound 779203) | https://freesound.org/people/waterboy920/sounds/779203/ | CC0 1.0 | `Birds/SW_Bird_Whippoorwill` |
+| WhipporwhillMay2010.wav by kvgarlic (Freesound 176965) | https://freesound.org/people/kvgarlic/sounds/176965/ | CC0 1.0 | `Birds/SW_Bird_Whippoorwill` |
+| Woodpecker drumming in morning March 6 2026 by kvgarlic (Freesound 847353) | https://freesound.org/people/kvgarlic/sounds/847353/ | CC0 1.0 | `Birds/SW_Bird_Woodpecker` |
+| Woodpecker drumming in a pine forest by zachrau (Freesound 867542) | https://freesound.org/people/zachrau/sounds/867542/ | CC0 1.0 | `Birds/SW_Bird_Woodpecker` |
+| distant_dog.wav by Heigh-hoo (Freesound 54545) | https://freesound.org/people/Heigh-hoo/sounds/54545/ | CC0 1.0 | `Distant/SW_Dog` |
+| Ext-amb_late-fall-night_Distant-Dog-going-bizerk-fallcrickets.aif by nmscher (Freesound 85574) | https://freesound.org/people/nmscher/sounds/85574/ | CC0 1.0 | `Distant/SW_Dog` |
 
 ## Poly Haven (woods range, downloaded 2026-11-27 with Miles's OK)
 

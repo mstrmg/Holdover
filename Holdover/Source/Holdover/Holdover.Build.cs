@@ -23,6 +23,7 @@ public class Holdover : ModuleRules
 			"AssetRegistry",           // finds the trees and plants placed in the forest folders
 			"MeshDescription",         // the woods range bakes its ground into mesh tiles in the editor
 			"StaticMeshDescription",
+			"AudioMixer",              // the environment check records what you hear (holdover.EnvShots)
 			"UMG",                     // the scoring monitor's screen (a world-space widget)
 			"Slate",
 			"SlateCore",
