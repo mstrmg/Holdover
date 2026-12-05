@@ -16,7 +16,8 @@ launch with the map option `?Range=Desert`. The woods range stays the default.
 | Firing line | A 23 m wide concrete slab under a steel-framed shade roof of rusty corrugated iron, timber baffle board along its front, timber screens between five bays (yours to your right), concrete road barriers at both ends, a red range flag, a range-rules board, jerrycans, ammo boxes, crates, a generator, plastic chairs and a camping table behind the line |
 | Behind the line | A gravel parking spot where the farm track arrives, a stack of old tyres, a rusty barrel, a picnic table, two quiver trees |
 | Lane | About 44 m wide, graded smooth long ago, edges ragged and wandering; sparse low bushes, grass tufts, stones and succulents grow in it everywhere except on a line of fire |
-| Targets | 7, 10, 15, 25, 50, 100, 150, 200 and 300 m, 1.6 m apart sideways, each with a trodden path from the track |
+| Targets | Paper at 7, 10, 15, 25, 50, 100, 150, 200 and 300 m, near ones to the left and far ones to the right (6.4 m left to 11 m right), each at its own angle from the eye so none hides behind a nearer one, each with a trodden path from the track |
+| Steel | Plate rack right at 10 m, three poppers right at 20 m, three hanging plates left at 50 m, a 12 inch plate left at 100 m, an 18 inch gong right at 200 m and a 24 inch gong left at 300 m; no line of sight to paper or steel passes within 25 cm of anything nearer, and nothing grows in those lines. The scoring monitor stands on your bench like on the woods range |
 | Distance boards | 25, 50, 100, 150, 200, 250 and 300 m on the left |
 | Farm track | A two-track with red wheel ruts and grass on the hump, from the gate behind-left past the parking spot, down the left of the lane to the backstop |
 | Dry wash | A sandy stream bed about a metre deep winding across the range at about 127 m, thicker bushes and washed-up dead wood along it |

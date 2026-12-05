@@ -102,6 +102,29 @@ namespace Desert
 
 	const int32 SignDistances[] = { 25, 50, 100, 150, 200, 250, 300 };
 
+	// Paper sideways places (m) for the default distances 7-300 m. Near paper to the left, far paper to the right,
+	// each one at a different angle from the eye so no paper hides behind a nearer one (evenly spaced, the 300 m
+	// target sat exactly behind the 150 m one).
+	const float PaperSides[] = { -6.4f, -4.8f, -3.2f, -1.6f, 0.f, 1.6f, 3.6f, 6.f, 11.f };
+
+	// Steel (distance m, side m, half width m for keeping its line of sight clear). Checked so that no line from the
+	// eye to paper or steel passes within 25 cm of anything nearer: a plate rack right at 10 m, three poppers right
+	// at 20 m, three hanging plates left at 50 m, a 12 inch plate at 100 m, an 18 inch gong at 200 m and a 24 inch
+	// gong at 300 m.
+	struct FSteel { EHoldoverSteelKind Kind; float D, Side, Half; int32 Count; TArray<float> Sizes; const TCHAR* Name; };
+	const TArray<FSteel>& SteelLayout()
+	{
+		static const TArray<FSteel> L = {
+			{ EHoldoverSteelKind::PlateRack, 10.f, 3.f, 0.8f, 6, {}, TEXT("Plate rack") },
+			{ EHoldoverSteelKind::Popper, 20.f, 9.f, 1.1f, 3, {}, TEXT("Poppers") },
+			{ EHoldoverSteelKind::HangingPlates, 50.f, -7.5f, 0.7f, 3, { 20.3f, 25.4f, 30.5f }, TEXT("Plates") },
+			{ EHoldoverSteelKind::HangingPlates, 100.f, -10.f, 0.4f, 1, { 30.5f }, TEXT("Plate") },
+			{ EHoldoverSteelKind::HangingPlates, 200.f, 10.f, 0.5f, 1, { 45.7f }, TEXT("Gong") },
+			{ EHoldoverSteelKind::HangingPlates, 300.f, -12.f, 0.6f, 1, { 61.f }, TEXT("Gong") },
+		};
+		return L;
+	}
+
 	/** Stands a mesh at P, turned by Yaw, leaning LeanDeg toward LeanYaw. */
 	FTransform Stand(const FVector& P, float Yaw, float LeanDeg, float LeanYaw, const FVector& Scale)
 	{
@@ -245,9 +268,40 @@ float AHoldoverDesertRange::TrackDistance(float X, float Y, float* OutRut) const
 	return Best;
 }
 
+float AHoldoverDesertRange::TargetSideM(int32 Index) const
+{
+	if (TargetDistances.Num() == UE_ARRAY_COUNT(Desert::PaperSides))
+	{
+		return Desert::PaperSides[FMath::Clamp(Index, 0, TargetDistances.Num() - 1)];
+	}
+	return Super::TargetSideM(Index);
+}
+
 float AHoldoverDesertRange::TargetY(int32 Index) const
 {
-	return (Index - (TargetDistances.Num() - 1) * 0.5f) * TargetSpacing / 100.f;
+	return TargetSideM(Index);
+}
+
+void AHoldoverDesertRange::DefaultSteelLayout(TArray<FHoldoverSteelPlacement>& Out) const
+{
+	for (const Desert::FSteel& S : Desert::SteelLayout())
+	{
+		FHoldoverSteelPlacement& P = Out.AddDefaulted_GetRef();
+		P.Kind = S.Kind;
+		P.DistanceM = S.D;
+		P.SideM = S.Side;
+		P.Count = S.Count;
+		P.Sizes = S.Sizes;
+		P.Name = S.Name;
+	}
+}
+
+FTransform AHoldoverDesertRange::MonitorTransform() const
+{
+	// Your bench stands on the 12 cm concrete slab under the shade roof.
+	FTransform T = Super::MonitorTransform();
+	T.AddToTranslation(FVector(0.f, 0.f, 12.f));
+	return T;
 }
 
 float AHoldoverDesertRange::FireDistance(float X, float Y) const
@@ -259,6 +313,15 @@ float AHoldoverDesertRange::FireDistance(float X, float Y) const
 		const float End = D + 3.f;
 		const float XC = FMath::Min(X, End);
 		const float Side = FMath::Abs(Y - TargetY(i) * (XC - Desert::EyeX) / (D - Desert::EyeX));
+		Best = FMath::Min(Best, FMath::Sqrt(Side * Side + FMath::Square(FMath::Max(X - End, 0.f))));
+	}
+	// Lines of sight to the steel, as wide as the steel (racks and popper rows are wide).
+	for (const Desert::FSteel& S : Desert::SteelLayout())
+	{
+		const float End = S.D + 3.f;
+		const float XC = FMath::Min(X, End);
+		const float K = (XC - Desert::EyeX) / (S.D - Desert::EyeX);
+		const float Side = FMath::Max(FMath::Abs(Y - S.Side * K) - S.Half * K, 0.f);
 		Best = FMath::Min(Best, FMath::Sqrt(Side * Side + FMath::Square(FMath::Max(X - End, 0.f))));
 	}
 	return Best;

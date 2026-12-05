@@ -117,6 +117,9 @@ protected:
 	/** Height of the ground (cm, actor space) under a target at X, Y (cm). The gray range is flat. */
 	virtual float TargetGroundZ(float X, float Y) const { return 0.f; }
 
+	/** Sideways place of paper target Index, metres (positive = right). Default: evenly spread by Target Spacing. */
+	virtual float TargetSideM(int32 Index) const;
+
 	/** Steel this range places when Steel Layout is empty (positions picked to keep every line of sight clear). */
 	virtual void DefaultSteelLayout(TArray<FHoldoverSteelPlacement>& Out) const;
 

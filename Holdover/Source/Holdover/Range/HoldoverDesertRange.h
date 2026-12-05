@@ -217,6 +217,9 @@ protected:
 	virtual void BuildGeometry() override;
 	virtual void SpawnLightingIfMissing() override;
 	virtual float TargetGroundZ(float X, float Y) const override { return GroundHeight(X, Y); }
+	virtual float TargetSideM(int32 Index) const override;
+	virtual void DefaultSteelLayout(TArray<FHoldoverSteelPlacement>& Out) const override;
+	virtual FTransform MonitorTransform() const override;
 
 private:
 	// ---- Layout (metres)

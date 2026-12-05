@@ -96,3 +96,4 @@ Miles asked for a second range, "detailed like I keep describing"; the pick of p
 56. Targets at 7, 10, 15, 25, 50, 100, 150, 200 and 300 m (the woods range stops at 150), backstop at about 322 m.
 57. Late-afternoon sun from behind-left, warm, with a few clouds; firing line under a corrugated iron shade roof on a concrete slab.
 58. The woods range stays the default range; the desert is picked in the settings file (or later in the menu).
+59. Desert paper is not evenly spaced sideways: near targets left, far ones right (up to 11 m right at 300 m), because with even spacing the 300 m target hid exactly behind the 150 m one. Desert steel: plate rack 10 m right, three poppers 20 m right, three hanging plates 50 m left, 12 inch plate 100 m left, 18 inch gong 200 m right, 24 inch gong 300 m left.
