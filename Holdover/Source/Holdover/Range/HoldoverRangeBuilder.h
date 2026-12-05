@@ -104,6 +104,25 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Range")
 	float SunAzimuth = 35.f;
 
+	/** How much the trees around the lane calm the wind at head height, 0..1 (open field 0). */
+	UPROPERTY(EditAnywhere, Category = "Range|Wind")
+	float CanopyShelter = 0.f;
+
+	/** Height of the surrounding tree tops, metres; the wind blows free above them. */
+	UPROPERTY(EditAnywhere, Category = "Range|Wind")
+	float CanopyHeightM = 22.f;
+
+	/**
+	 * Off by default: the weather system sets the compass heading from the sun. Turn on to force it from
+	 * this range instead (wind directions and the Coriolis effect use it).
+	 */
+	UPROPERTY(EditAnywhere, Category = "Range|Wind")
+	bool bSetCompassHeading = false;
+
+	/** Compass heading you shoot towards on this range, degrees (used only with bSetCompassHeading). */
+	UPROPERTY(EditAnywhere, Category = "Range|Wind", meta = (EditCondition = "bSetCompassHeading"))
+	float DownrangeHeadingDeg = 0.f;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -113,6 +132,9 @@ protected:
 
 	/** Adds sun, sky and fog unless the level already has a sun. */
 	virtual void SpawnLightingIfMissing();
+
+	/** Tells the air (wind, shelter, ground height) about this range. */
+	void ConfigureAtmosphere();
 
 	/** Height of the ground (cm, actor space) under a target at X, Y (cm). The gray range is flat. */
 	virtual float TargetGroundZ(float X, float Y) const { return 0.f; }

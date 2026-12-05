@@ -4,6 +4,7 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "InputCoreTypes.h"
+#include "Settings/HoldoverUserSettings.h"
 
 UInputAction* UHoldoverInputSet::MakeAction(const TCHAR* Name, bool bAxis2D)
 {
@@ -36,37 +37,75 @@ void UHoldoverInputSet::Build()
 	SelectM16 = MakeAction(TEXT("IA_SelectM16"), false);
 	ResetRange = MakeAction(TEXT("IA_ResetRange"), false);
 	Reload = MakeAction(TEXT("IA_Reload"), false);
+	Menu = MakeAction(TEXT("IA_Menu"), false);
 
-	ManualContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Manual"));
-	AssistedContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Assisted"));
-
-	MapCommon(ManualContext);
-	MapCommon(AssistedContext);
+	RebuildContexts();
 }
 
-void UHoldoverInputSet::MapCommon(UInputMappingContext* C)
+void UHoldoverInputSet::RebuildContexts()
 {
-	// WASD: the move action's X is right, Y is forward.
+	// New objects each time: a context already handed to the input subsystem is never edited in place.
+	const UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get();
+	ManualContext = NewObject<UInputMappingContext>(this, MakeUniqueObjectName(this, UInputMappingContext::StaticClass(), TEXT("IMC_Manual")));
+	AssistedContext = NewObject<UInputMappingContext>(this, MakeUniqueObjectName(this, UInputMappingContext::StaticClass(), TEXT("IMC_Assisted")));
+	MapCommon(ManualContext, Settings, false);
+	MapCommon(AssistedContext, Settings, true);
+}
+
+UInputMappingContext* UHoldoverInputSet::GetActiveContext() const
+{
+	const UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get();
+	return (Settings && Settings->bAssistedMode) ? AssistedContext : ManualContext;
+}
+
+void UHoldoverInputSet::MapBinding(UInputMappingContext* C, const UHoldoverUserSettings* Settings, FName Binding, UInputAction* Action)
+{
+	for (int32 Slot = 0; Slot < 2; ++Slot)
 	{
-		FEnhancedActionKeyMapping& W = C->MapKey(Move, EKeys::W);
-		UInputModifierSwizzleAxis* Swizzle = NewObject<UInputModifierSwizzleAxis>(this);
-		Swizzle->Order = EInputAxisSwizzle::YXZ;
-		W.Modifiers.Add(Swizzle);
+		const FKey Key = Settings ? Settings->GetKey(Binding, Slot) : EKeys::Invalid;
+		if (Key.IsValid())
+		{
+			C->MapKey(Action, Key);
+		}
 	}
+}
+
+void UHoldoverInputSet::MapCommon(UInputMappingContext* C, const UHoldoverUserSettings* Settings, bool bAssisted)
+{
+	// Walking: the move action's X is right, Y is forward. Each direction can have two keys.
+	for (int32 Slot = 0; Slot < 2; ++Slot)
 	{
-		FEnhancedActionKeyMapping& S = C->MapKey(Move, EKeys::S);
-		UInputModifierSwizzleAxis* Swizzle = NewObject<UInputModifierSwizzleAxis>(this);
-		Swizzle->Order = EInputAxisSwizzle::YXZ;
-		S.Modifiers.Add(Swizzle);
-		S.Modifiers.Add(NewObject<UInputModifierNegate>(this));
-	}
-	C->MapKey(Move, EKeys::D);
-	{
-		FEnhancedActionKeyMapping& A = C->MapKey(Move, EKeys::A);
-		A.Modifiers.Add(NewObject<UInputModifierNegate>(this));
+		const FKey Forward = Settings->GetKey(TEXT("MoveForward"), Slot);
+		const FKey Back = Settings->GetKey(TEXT("MoveBack"), Slot);
+		const FKey Left = Settings->GetKey(TEXT("MoveLeft"), Slot);
+		const FKey Right = Settings->GetKey(TEXT("MoveRight"), Slot);
+		if (Forward.IsValid())
+		{
+			FEnhancedActionKeyMapping& W = C->MapKey(Move, Forward);
+			UInputModifierSwizzleAxis* Swizzle = NewObject<UInputModifierSwizzleAxis>(this);
+			Swizzle->Order = EInputAxisSwizzle::YXZ;
+			W.Modifiers.Add(Swizzle);
+		}
+		if (Back.IsValid())
+		{
+			FEnhancedActionKeyMapping& S = C->MapKey(Move, Back);
+			UInputModifierSwizzleAxis* Swizzle = NewObject<UInputModifierSwizzleAxis>(this);
+			Swizzle->Order = EInputAxisSwizzle::YXZ;
+			S.Modifiers.Add(Swizzle);
+			S.Modifiers.Add(NewObject<UInputModifierNegate>(this));
+		}
+		if (Right.IsValid())
+		{
+			C->MapKey(Move, Right);
+		}
+		if (Left.IsValid())
+		{
+			FEnhancedActionKeyMapping& A = C->MapKey(Move, Left);
+			A.Modifiers.Add(NewObject<UInputModifierNegate>(this));
+		}
 	}
 
-	// Mouse: X turns, Y looks up and down (mouse forward = look up).
+	// Mouse: X turns, Y looks up and down (mouse forward = look up). Invert and speed are applied by the character.
 	{
 		FEnhancedActionKeyMapping& M = C->MapKey(Look, EKeys::Mouse2D);
 		UInputModifierNegate* NegY = NewObject<UInputModifierNegate>(this);
@@ -76,23 +115,25 @@ void UHoldoverInputSet::MapCommon(UInputMappingContext* C)
 		M.Modifiers.Add(NegY);
 	}
 
-	C->MapKey(Jog, EKeys::LeftShift);
-	C->MapKey(Trigger, EKeys::LeftMouseButton);
-	C->MapKey(Aim, EKeys::RightMouseButton);
-	C->MapKey(Rack, EKeys::R);
-	C->MapKey(SlideStop, EKeys::T);
-	C->MapKey(MagDrop, EKeys::Q);
-	C->MapKey(MagStow, EKeys::G);
-	C->MapKey(MagInsert, EKeys::E);
-	C->MapKey(MagCheck, EKeys::C);
-	C->MapKey(PressCheck, EKeys::X);
-	C->MapKey(Safety, EKeys::V);
-	C->MapKey(Interact, EKeys::F);
-	C->MapKey(SelectPistol, EKeys::One);
-	C->MapKey(SelectRifle, EKeys::Two);
-	C->MapKey(Select1911, EKeys::Three);
-	C->MapKey(SelectFAL, EKeys::Four);
-	C->MapKey(SelectAR, EKeys::Five);
-	C->MapKey(SelectM16, EKeys::Six);
-	C->MapKey(ResetRange, EKeys::BackSpace);
+	MapBinding(C, Settings, TEXT("Jog"), Jog);
+	MapBinding(C, Settings, TEXT("Trigger"), Trigger);
+	MapBinding(C, Settings, TEXT("Aim"), Aim);
+	MapBinding(C, Settings, TEXT("Rack"), Rack);
+	MapBinding(C, Settings, TEXT("SlideStop"), SlideStop);
+	MapBinding(C, Settings, TEXT("MagDrop"), MagDrop);
+	MapBinding(C, Settings, TEXT("MagStow"), MagStow);
+	// Assisted mode: the "magazine in" key does the whole reload.
+	MapBinding(C, Settings, TEXT("MagInsert"), bAssisted ? Reload.Get() : MagInsert.Get());
+	MapBinding(C, Settings, TEXT("MagCheck"), MagCheck);
+	MapBinding(C, Settings, TEXT("PressCheck"), PressCheck);
+	MapBinding(C, Settings, TEXT("Safety"), Safety);
+	MapBinding(C, Settings, TEXT("Interact"), Interact);
+	MapBinding(C, Settings, TEXT("Gun1"), SelectPistol);
+	MapBinding(C, Settings, TEXT("Gun2"), SelectRifle);
+	MapBinding(C, Settings, TEXT("Gun3"), Select1911);
+	MapBinding(C, Settings, TEXT("Gun4"), SelectFAL);
+	MapBinding(C, Settings, TEXT("Gun5"), SelectAR);
+	MapBinding(C, Settings, TEXT("Gun6"), SelectM16);
+	MapBinding(C, Settings, TEXT("ResetRange"), ResetRange);
+	MapBinding(C, Settings, TEXT("Menu"), Menu);
 }

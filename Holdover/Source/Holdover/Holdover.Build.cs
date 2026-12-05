@@ -24,7 +24,7 @@ public class Holdover : ModuleRules
 			"MeshDescription",         // the woods range bakes its ground into mesh tiles in the editor
 			"StaticMeshDescription",
 			"UMG",                     // the scoring monitor's screen (a world-space widget)
-			"Slate",
+			"Slate",                   // the pause and settings menus are Slate widgets made in code
 			"SlateCore",
 		});
 	}

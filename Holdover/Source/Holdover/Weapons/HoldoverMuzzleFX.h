@@ -19,6 +19,24 @@ enum class EHoldoverFlashVariant : uint8
 	Fireball   // a normal flash plus a big ball of gas igniting further out
 };
 
+/** Changes to one shot's flash and smoke (a suppressor). Given with SetShotMods just before Fire; used for that shot only. */
+struct FHoldoverMuzzleMods
+{
+	/** The flash and smoke start this far in front of the muzzle (the end of the can), cm. */
+	float ForwardCm = 0.f;
+	/** Brightness and size of the flash cards and its light. */
+	float FlashScale = 1.f;
+	float SizeScale = 1.f;
+	float LightScale = 1.f;
+	bool bForceFaint = false;
+	bool bNoFireball = false;
+	/** Smoke from the muzzle: amount and how fast it leaves (a can lets it out slowly). */
+	float SmokeScale = 1.f;
+	float SmokeSpeedScale = 1.f;
+	/** Gas and smoke out of the ejection port. */
+	float PortSmokeScale = 1.f;
+};
+
 /**
  * Muzzle flash, smoke and the flash's light, all driven from code (no particle assets, so every number can be
  * read and tuned here). Each shot builds a fresh flash from a few textured cards: a hot core, a flame plume along the
@@ -41,6 +59,12 @@ public:
 	 * smoke wisp that leaks out of the action.
 	 */
 	void Fire(const UHoldoverGunData* Data, const FTransform& MuzzleWorld, const FVector& PortWorld);
+
+	/** Changes for the next shot only (suppressor). */
+	void SetShotMods(const FHoldoverMuzzleMods& Mods) { ShotMods = Mods; }
+
+	/** A slow wisp of smoke or steam rising from a point (a hot suppressor). Amount 0..1. */
+	void Wisp(const FVector& WorldPos, float Amount);
 
 	/** The variant of the last shot (for tests). */
 	EHoldoverFlashVariant GetLastVariant() const { return LastVariant; }
@@ -158,4 +182,6 @@ private:
 	FVector LightPos = FVector::ZeroVector; // gun space
 
 	EHoldoverFlashVariant LastVariant = EHoldoverFlashVariant::Normal;
+
+	FHoldoverMuzzleMods ShotMods;
 };

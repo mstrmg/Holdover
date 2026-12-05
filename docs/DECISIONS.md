@@ -87,3 +87,37 @@ Asked for on 2026-11-19 ("Go" on starting the map). Layout and look are in [maps
     - The monitor (a 17 inch panel) sits on the bench corner nearest you, about 1.2 m from your eyes, and turns to face where you stand when the game starts. In the forest its screen is as bright as a sunlight-readable outdoor panel (about 450 nits), on the gray range like an indoor screen.
     - Poppers on sloping ground sit level on wooden sleepers instead of following the slope (a tilted base would change how hard they are to knock down).
     - Bug fix with it: the engine's empty map that the ranges are built in has a stray start point of its own, which put you half a metre past the firing line with the bench behind you. You now start where decision 21 says, standing behind the firing line with your bench in front and to the right.
+
+## Settings menu (2026-12-03)
+
+Miles asked for the settings menu (assisted mode, key rebinding, graphics presets for 1080p, volume), "detailed". The choices below are mine; each is easy to change.
+
+55. Opening the menu: Esc always, plus Tab as a second key (rebindable), because Esc stops the game when playing inside the Unreal editor. The game pauses behind the menu and stays visible, darkened on the left and almost clear on the right, so graphics changes show on the range straight away. On the Graphics page a "Hold to look" button hides the menu while held.
+56. The menu opens on "Your keys": every current key in two columns, since there is no HUD to remind you. Left column: Resume, Settings, Reset the range, Quit to desktop (asks first). Esc on a page goes back to the key list; Esc on the key list resumes.
+57. Assisted mode (off by default): the "magazine in" key (E) does the whole reload: an empty magazine is dropped, a magazine with rounds is kept in the pouch (or dropped, a setting), a fresh one goes in, and the slide or bolt is dropped if it was locked open (a setting, on by default). Racking a fresh gun, clearing jams, safety and checks stay manual, as planned. With an empty pouch the key does nothing.
+58. Graphics presets, all for 1920 x 1080: Ultra (every level at the top, native 1080p: what the forest was tuned with, and the default, so nothing changes until you pick another), High (one step down, full textures, native), Medium (Lumen kept, rest medium, 83% render scale upscaled by TSR), Low (everything lowest, Lumen off, 67%). A "Detect" button runs Unreal's hardware test. Display changes (window mode, resolution) go back by themselves after 15 seconds unless you press Keep.
+59. Extra settings I added because they are standard and cost nothing by default: mouse speed while aiming (100% = unchanged), invert mouse, brightness (screen gamma, 2.2 = unchanged), motion blur (on = unchanged), a frame rate readout in the top right corner (off by default; it is the only thing ever drawn over the game, and only if you turn it on), and the volume while the game is in the background (muted, like before).
+60. Volume groups: Master, Gunshots (shot, action, echo), Gun handling (racking, mags, safety, dry fire), Impacts and brass (bullet hits, brass and mags landing), Forest (ambience). Letting go of a slider plays a sample from your current gun.
+61. Look: dark warm-charcoal panels, off-white text, a muted range-flag amber for whatever is selected; Roboto, the engine's font. Every setting explains itself in a column on the right when the mouse is over it, with its default and, for graphics, a rough cost on the graphics card, processor and memory.
+
+## Ballistics (2026-12-03)
+Miles asked for realistic, detailed ballistics per caliber (drop and wind). Choices made inside that, for review (details in docs/BALLISTICS.md):
+- Sights stay zeroed for each gun's default load on a standard day: hot weather or a different load moves the point of impact slightly, as on a real gun.
+- Default woods weather: 24 C, 65% humidity, wind 3 m/s in the open from your left, about half that in the lane under the trees, with gusts that travel downrange.
+- Four range wind flags (red-orange streamers on 3.2 m poles) next to the 25, 50, 100 and 150 m signs so the wind can be read. Delete the flag loop in AHoldoverWoodsRange::PlaceRangeProps to remove them.
+- Rocks and boulders now count as rock for bullets (glances), logs, stumps and roots as wood (penetrable); before, everything solid in the woods counted as dirt.
+- Ricochets and wood penetration are on for every bullet. A ricochet tumbles the bullet and slows it; it can still hit something downrange.
+- The 1911 has left-hand rifling (as the original): its bullets drift slightly left.
+
+
+## Gun attachments (2026-12-03)
+Miles asked for gun customization (optics, a suppressor with sound and flash changes, ammo choice), "detailed". Choices made inside that, for review (details in docs/weapons/ATTACHMENTS.md):
+- Three optics: a pistol red dot (pistols only), a 30 mm tube red dot and a 4x prism (rifles and the carbine). No magnified optic on pistols, no long-range scope yet.
+- Red dots are drawn by the game exactly where the optic points, so head position never moves the dot. The 4x prism shows a real magnified picture with scope shadow when the eye is off; when aiming, the gun moves up to 8 cm toward or away from the eye so the eye sits at the prism's eye relief.
+- Where an optic sits: red dots in the middle of the rail, the prism as far back as its eye relief needs. On the M16 the rail bolts to the carry handle (a high sight line, as on the real rifle). On the AK a side mount with a rail over the dust cover. On the pistols a plate over the rear sight, so the dot moves with the slide when it cycles.
+- On the AR carbine the flip-up rear sight folds down when an optic is fitted.
+- Zero distances: pistol dot 25 m, tube dot 50 m, prism 100 m, each for the chosen load.
+- Suppressors: one per cartridge. The first shot after 25 seconds of rest is louder with a bigger flash (first round pop). The supersonic crack still sounds for every load faster than sound. Point of impact moves 1 to 2 MOA with a can on, different for each gun. Rifles spit gas back at the face; actions run faster and throw brass farther. Cans heat up, steam, shimmer and glow past 450 C.
+- Recoil scales with the load's momentum (bullet plus powder gas) against the gun's default load, and a can softens it 12 to 20%.
+- Changing the ammo refills the magazines with the new load and empties the chamber (as if unloaded and loaded again); changing an optic or can does not touch the ammo.
+- The Gunsmith is a page of the pause menu (Esc or Tab), not a workbench in the world; choices are saved per gun.
