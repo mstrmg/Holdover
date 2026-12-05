@@ -454,14 +454,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Muzzle Flash", meta = (ClampMin = "0", ClampMax = "5"))
 	float FlashLightIntensity = 0.45f;
 
-	/** Soft glow round the muzzle, as wide as this many flash sizes (0 = none). Lets the flash show around the front
+	/** Soft glow round the muzzle, as wide as this many flash sizes (0 = none; the glow's bright middle is about a
+	 *  third of that). Lets the flash show around the front
 	 *  of a gun whose slide or handguard hides the flame itself from the shooter's eye. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Muzzle Flash", meta = (ClampMin = "0", ClampMax = "6"))
 	float FlashHaloSize = 0.f;
 
 	/** How bright that glow is, compared with the flash's hot core. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Muzzle Flash", meta = (ClampMin = "0", ClampMax = "2"))
-	float FlashHaloBrightness = 0.25f;
+	float FlashHaloBrightness = 0.6f;
 
 	/** Amount of smoke after each shot (1 = normal). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Muzzle Flash", meta = (ClampMin = "0", ClampMax = "4"))

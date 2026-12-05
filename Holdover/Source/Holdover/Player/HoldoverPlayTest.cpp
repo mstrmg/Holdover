@@ -279,11 +279,12 @@ void AHoldoverCharacter::BuildPlayTest(int32 Slot)
 	Add(TEXT("lower the gun"), [Aim]() { Aim(false); }, 1.0f);
 	if (bStartsSafe)
 	{
-		Add(TEXT("rack on safe (lever blocks the handle)"), [this]() { OnRackPressed(); }, 0.8f, false, true, [this]()
+		// Picture at the moment the handle knocks against the lever.
+		Add(TEXT("rack on safe (lever blocks the handle)"), [this]() { OnRackPressed(); }, 0.37f, false, true, [this]()
 		{
 			return Gun->GetSlidePosition() < 0.05f ? FString() : FString::Printf(TEXT("the bolt moved on safe (%.2f)"), Gun->GetSlidePosition());
 		});
-		Add(TEXT("let go of the handle"), [this]() { OnRackReleased(); }, 0.3f);
+		Add(TEXT("let go of the handle"), [this]() { OnRackReleased(); }, 0.3f, true);
 		Add(TEXT("selector to auto"), [this, EP]() { EP->Mode = EHoldoverFireMode::Auto; OnSafety(); }, 0.3f, true, true);
 		Add(TEXT("selector to semi"), [this, EP]() { EP->Mode = EHoldoverFireMode::Semi; OnSafety(); }, 0.3f);
 	}
@@ -427,7 +428,43 @@ void AHoldoverCharacter::BuildPlayTest(int32 Slot)
 		}
 	}, 0.8f, true, true, [this]()
 	{
-		return FindPickup() ? FString() : FString(TEXT("no mag within reach of the eyes' line"));
+		if (FindPickup())
+		{
+			return FString();
+		}
+		// Say where the nearest mag is and what hides it, so a failure can be read from the report alone.
+		AHoldoverLoosePiece* Mag = nullptr;
+		float Near = TNumericLimits<float>::Max();
+		for (TActorIterator<AHoldoverLoosePiece> It(GetWorld()); It; ++It)
+		{
+			const float D = FVector::Dist(It->GetActorLocation(), GetActorLocation());
+			if (It->Kind == EHoldoverPieceKind::Magazine && !It->IsActorBeingDestroyed() && D < Near)
+			{
+				Near = D;
+				Mag = *It;
+			}
+		}
+		if (!Mag)
+		{
+			return FString(TEXT("no mag on the ground"));
+		}
+		const FVector Eye = Camera->GetComponentLocation();
+		const FVector At = Mag->GetMesh() ? Mag->GetMesh()->Bounds.Origin : Mag->GetActorLocation();
+		FString Hidden = TEXT("nothing");
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(HoldoverPlayTestReach), false, this);
+		if (Gun)
+		{
+			Params.AddIgnoredActor(Gun);
+		}
+		if (GetWorld()->LineTraceSingleByChannel(Hit, Eye, At, ECC_Visibility, Params) && Hit.GetActor() != Mag)
+		{
+			Hidden = FString::Printf(TEXT("%s (%s) %.0f cm before it"), *GetNameSafe(Hit.GetActor()), *GetNameSafe(Hit.GetComponent()), FVector::Dist(Hit.ImpactPoint, At));
+		}
+		const FVector Local = GetActorTransform().InverseTransformPosition(At);
+		return FString::Printf(TEXT("no mag within reach of the eyes' line (nearest mag %.0f cm from the eyes at body %s, %.1f deg off the look line, in the way: %s)"),
+			FVector::Dist(Eye, At), *Local.ToCompactString(),
+			FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct((At - Eye).GetSafeNormal(), Camera->GetForwardVector()))), *Hidden);
 	});
 	Add(TEXT("pick it up (F)"), [this, EP]() { --EP->Loose; EP->Pouch.Add(0); OnInteract(); }, 0.3f);
 	Add(TEXT("look up"), [SetPitch]() { SetPitch(0.f); }, 0.4f);
@@ -619,9 +656,11 @@ void AHoldoverCharacter::UpdatePlayTest(float DeltaSeconds)
 				PlayTest->Slots.Add(S);
 			}
 		}
-		PlayTest->StandAt = GetActorLocation();
 		PlayTest->LookAt = GetControlRotation();
 		PlayTest->LookAt.Pitch = 0.f;
+		// Stand a little left of the firing position: the shooting bench is on the right, and dropped rifle mags
+		// bounced under it, out of sight and reach (play test round 3).
+		PlayTest->StandAt = GetActorLocation() - FRotator(0.f, PlayTest->LookAt.Yaw, 0.f).RotateVector(FVector(0.f, 70.f, 0.f));
 		PlayTest->Start = TestTime;
 		UE_LOG(LogHoldover, Log, TEXT("[PlayTest] start: %d guns"), PlayTest->Slots.Num());
 	}

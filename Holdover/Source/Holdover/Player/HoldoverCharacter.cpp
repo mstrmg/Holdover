@@ -1803,7 +1803,8 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 
 	// Racking: the hand pulling the slide or bolt and the action itself must stay in sight. At low ready the rack's
 	// own drop into the workspace took them below the bottom of the view (only the muzzle showed), so lift the gun
-	// just enough to keep the ejection port no lower than RackKeepInViewDegrees below the middle of the view.
+	// just enough to keep the ejection port no lower than RackKeepInViewDegrees below the middle of the view, and
+	// push it out to RackKeepMinDistance (play test round 3: 18 degrees still left the slide hidden under the hand).
 	// Uses last frame's final gun (timeline moves included), eased so it never jumps.
 	{
 		const FTransform LastGun = Animator->GetGunInCamera();
@@ -1812,13 +1813,18 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 		const EHoldoverSlideMotion SlideMotion = Gun->GetSlideMotion();
 		const bool bWorking = Gun->IsRackHeld() || SlideMotion == EHoldoverSlideMotion::HandPulling || SlideMotion == EHoldoverSlideMotion::HandHeld;
 		float Target = 0.f;
+		float PushTarget = 0.f;
 		if (bWorking && AimAlpha < 0.5f)
 		{
-			const float LowestZ = -FMath::Max(Port.X, 1.f) * FMath::Tan(FMath::DegreesToRadians(RackKeepInViewDegrees));
+			PushTarget = FMath::Clamp(RackViewPush + (RackKeepMinDistance - Port.X), 0.f, 25.f);
+			// Judge the height where the port will be once pushed out.
+			const float AheadX = Port.X + (PushTarget - RackViewPush);
+			const float LowestZ = -FMath::Max(AheadX, 1.f) * FMath::Tan(FMath::DegreesToRadians(RackKeepInViewDegrees));
 			Target = FMath::Clamp(RackViewLift + (LowestZ - Port.Z), 0.f, 30.f);
 		}
 		RackViewLift = FMath::FInterpTo(RackViewLift, Target, DeltaSeconds, Target > RackViewLift ? RackKeepInViewSpeed : RackKeepInViewReturnSpeed);
-		BaseGunInCamera.AddToTranslation(FVector(0.f, 0.f, RackViewLift));
+		RackViewPush = FMath::FInterpTo(RackViewPush, PushTarget, DeltaSeconds, PushTarget > RackViewPush ? RackKeepInViewSpeed : RackKeepInViewReturnSpeed);
+		BaseGunInCamera.AddToTranslation(FVector(RackViewPush, 0.f, RackViewLift));
 	}
 
 	FHoldoverAnimFrame Frame;

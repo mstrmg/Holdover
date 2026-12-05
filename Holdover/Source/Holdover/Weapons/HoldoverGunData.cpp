@@ -148,7 +148,7 @@ void UHoldoverGunData::ApplyPresetM9(UHoldoverGunData* D)
 
 	SetFlash(D, EHoldoverMuzzleDevice::Bare, /*Size*/ 8.f, /*Length*/ 12.f, /*Brightness*/ 1.f, /*Fireball*/ 0.3f, /*Faint*/ 0.25f,
 		/*Light*/ 0.45f, /*Smoke*/ 1.f);
-	D->FlashHaloSize = 2.4f; // the slide hides the flame from behind the sights; the glow shows round it
+	D->FlashHaloSize = 5.f; // the slide hides the flame from behind the sights; the glow shows round it
 	D->BrassSoundSet = TEXT("Pistol");
 	D->ShotSounds.Reset();
 	D->TailSounds.Reset();
@@ -384,7 +384,7 @@ void UHoldoverGunData::ApplyPresetFAL(UHoldoverGunData* D)
 
 	SetFlash(D, EHoldoverMuzzleDevice::SlottedHider, /*Size*/ 11.f, /*Length*/ 20.f, /*Brightness*/ 1.f, /*Fireball*/ 0.25f, /*Faint*/ 0.25f,
 		/*Light*/ 0.7f, /*Smoke*/ 1.3f);
-	D->FlashHaloSize = 2.f;
+	D->FlashHaloSize = 4.f;
 	D->BrassSoundSet = TEXT("Rifle");
 }
 
@@ -456,7 +456,7 @@ void UHoldoverGunData::ApplyPresetAR(UHoldoverGunData* D)
 
 	SetFlash(D, EHoldoverMuzzleDevice::Birdcage, /*Size*/ 7.5f, /*Length*/ 11.f, /*Brightness*/ 0.9f, /*Fireball*/ 0.12f, /*Faint*/ 0.35f,
 		/*Light*/ 0.5f, /*Smoke*/ 0.8f);
-	D->FlashHaloSize = 2.6f;
+	D->FlashHaloSize = 5.f;
 	D->BrassSoundSet = TEXT("Rifle");
 }
 

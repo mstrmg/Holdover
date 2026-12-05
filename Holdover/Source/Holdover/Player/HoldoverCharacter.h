@@ -112,7 +112,12 @@ public:
 	/** While the hand works the slide or bolt (R held or a rack under way), the gun is lifted if needed so the action
 	 *  stays at most this many degrees below the middle of the view, and the gun and both hands stay in sight. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "5", ClampMax = "40"))
-	float RackKeepInViewDegrees = 18.f;
+	float RackKeepInViewDegrees = 10.f;
+
+	/** While racking, the gun is also pushed out if needed so the slide or bolt stays at least this far (cm) in front
+	 *  of the eye, and the hand working it does not fill the view (the AR's handle sits right under the eye). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "10", ClampMax = "70"))
+	float RackKeepMinDistance = 40.f;
 
 	/** How quickly the gun rises into view for a rack, and settles back afterwards (1/s). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "0.5", ClampMax = "30"))
@@ -485,6 +490,8 @@ private:
 
 	/** Current lift (cm, view up) that keeps the slide or bolt in sight while it is racked. */
 	float RackViewLift = 0.f;
+	/** Current push (cm, view forward) for the same reason. */
+	float RackViewPush = 0.f;
 	/** Angle (degrees, positive = below the middle of the view) of the slide or bolt last frame. */
 	float ActionViewDownDegrees = 0.f;
 };
