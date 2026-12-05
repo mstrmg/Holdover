@@ -68,3 +68,9 @@ namespace HoldoverDebug
 		TEXT("1 = take 1920x1080 screenshots of the range from eye height at set spots into Saved/Screenshots/range, then quit. 2 = same, but stay."),
 		ECVF_Default);
 }
+
+FString& HoldoverDebug::PendingFirePicture()
+{
+	static FString File;
+	return File;
+}
