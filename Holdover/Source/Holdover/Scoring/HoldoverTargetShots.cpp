@@ -1,5 +1,6 @@
 #include "Scoring/HoldoverTargetShots.h"
 
+#include "Ballistics/HoldoverAmmo.h"
 #include "Ballistics/HoldoverBallisticsSubsystem.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -401,7 +402,7 @@ void UHoldoverTargetShots::Fire(const FVector& Target, const FVector& From)
 	{
 		Score->NotifyShotFired(TEXT("TEST 9MM"));
 	}
-	FHoldoverBulletSpec Spec; // 9 mm 124 grain at 360 m/s
+	FHoldoverBulletSpec Spec = HoldoverAmmo::GetLoad(TEXT("9x19_124_FMJ")); // 9 mm 124 grain at 360 m/s
 	Spec.AccuracyMOA = 0.f;
 	APawn* Pawn = World->GetFirstPlayerController() ? World->GetFirstPlayerController()->GetPawn() : nullptr;
 	TArray<AActor*> Ignore;
@@ -410,7 +411,7 @@ void UHoldoverTargetShots::Fire(const FVector& Target, const FVector& From)
 		Ignore.Add(Pawn);
 	}
 	const FVector Dir = (Target - From).GetSafeNormal();
-	Ballistics->FireBullet(Spec, From, Dir * Spec.MuzzleVelocity * 100.f, Pawn, Ignore);
+	Ballistics->FireBullet(Spec, FHoldoverLaunch(), From, Dir * Spec.MuzzleVelocity * 100.f, Pawn, Ignore);
 }
 
 void UHoldoverTargetShots::Note(const FString& Line)
