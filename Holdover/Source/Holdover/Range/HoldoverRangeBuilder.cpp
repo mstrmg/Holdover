@@ -14,6 +14,9 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Range/HoldoverPaperTarget.h"
+#include "Range/HoldoverSteelTarget.h"
+#include "Scoring/HoldoverScoreMonitor.h"
+#include "Scoring/HoldoverScoreSubsystem.h"
 
 AHoldoverRangeBuilder::AHoldoverRangeBuilder()
 {
@@ -37,6 +40,8 @@ void AHoldoverRangeBuilder::BeginPlay()
 	}
 	BuildGeometry();
 	SpawnTargets();
+	SpawnSteel();
+	SpawnMonitor();
 }
 
 void AHoldoverRangeBuilder::EndPlay(const EEndPlayReason::Type Reason)
@@ -54,6 +59,17 @@ void AHoldoverRangeBuilder::EndPlay(const EEndPlayReason::Type Reason)
 		{
 			T->Destroy();
 		}
+	}
+	for (AHoldoverSteelTarget* S : Steel)
+	{
+		if (IsValid(S))
+		{
+			S->Destroy();
+		}
+	}
+	if (IsValid(Monitor))
+	{
+		Monitor->Destroy();
 	}
 	Super::EndPlay(Reason);
 }
@@ -133,11 +149,18 @@ void AHoldoverRangeBuilder::SpawnTargets()
 		// Target's +X faces the shooter.
 		const FRotator Rot = (GetActorRotation().Quaternion() * FRotator(0.f, 180.f, 0.f).Quaternion()).Rotator();
 
-		FActorSpawnParameters Params;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		if (AHoldoverPaperTarget* T = World->SpawnActor<AHoldoverPaperTarget>(AHoldoverPaperTarget::StaticClass(), Loc, Rot, Params))
+		const FTransform At(Rot, Loc);
+		if (AHoldoverPaperTarget* T = World->SpawnActorDeferred<AHoldoverPaperTarget>(AHoldoverPaperTarget::StaticClass(), At, this, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 		{
+			T->DistanceM = TargetDistances[i];
+			T->Label = FString::Printf(TEXT("Paper %.0f m"), TargetDistances[i]);
+			T->FinishSpawning(At);
 			Targets.Add(T);
+			if (UHoldoverScoreSubsystem* Score = World->GetSubsystem<UHoldoverScoreSubsystem>())
+			{
+				Score->RegisterPaper(T);
+			}
 		}
 	}
 }
@@ -150,6 +173,127 @@ void AHoldoverRangeBuilder::ResetTargets()
 		{
 			T->ResetPaper();
 		}
+	}
+	for (AHoldoverSteelTarget* S : Steel)
+	{
+		if (IsValid(S))
+		{
+			S->ResetSteel();
+		}
+	}
+	if (UHoldoverScoreSubsystem* Score = GetWorld() ? GetWorld()->GetSubsystem<UHoldoverScoreSubsystem>() : nullptr)
+	{
+		Score->ResetAll();
+	}
+}
+
+void AHoldoverRangeBuilder::DefaultSteelLayout(TArray<FHoldoverSteelPlacement>& Out) const
+{
+	// Gray range: paper at 5-50 m spread from 4 m left to 4 m right. Steel sits where no line of sight to paper
+	// passes: a plate rack right at 12 m, two poppers left at 18 m, three hanging plates right at 30 m and a
+	// big plate far left at 50 m.
+	auto Add = [&Out](EHoldoverSteelKind Kind, float D, float Side, int32 Count, TArray<float> Sizes, const TCHAR* Name)
+	{
+		FHoldoverSteelPlacement& P = Out.AddDefaulted_GetRef();
+		P.Kind = Kind;
+		P.DistanceM = D;
+		P.SideM = Side;
+		P.Count = Count;
+		P.Sizes = MoveTemp(Sizes);
+		P.Name = Name;
+	};
+	Add(EHoldoverSteelKind::PlateRack, 12.f, 5.8f, 6, {}, TEXT("Plate rack"));
+	Add(EHoldoverSteelKind::Popper, 18.f, -4.0f, 2, {}, TEXT("Poppers"));
+	Add(EHoldoverSteelKind::HangingPlates, 30.f, 8.f, 3, { 20.3f, 25.4f, 30.5f }, TEXT("Plates"));
+	Add(EHoldoverSteelKind::HangingPlates, 50.f, -8.f, 1, { 45.7f }, TEXT("Gong"));
+}
+
+void AHoldoverRangeBuilder::SpawnSteel()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	TArray<FHoldoverSteelPlacement> Layout = SteelLayout;
+	if (Layout.Num() == 0)
+	{
+		DefaultSteelLayout(Layout);
+	}
+	// Steel faces the shooter like the paper (+X toward the firing line).
+	const FRotator Rot = (GetActorRotation().Quaternion() * FRotator(0.f, 180.f, 0.f).Quaternion()).Rotator();
+	UHoldoverScoreSubsystem* Score = World->GetSubsystem<UHoldoverScoreSubsystem>();
+	for (const FHoldoverSteelPlacement& P : Layout)
+	{
+		const float X = P.DistanceM * 100.f, Y = P.SideM * 100.f;
+		const FTransform At(Rot, GetActorTransform().TransformPosition(FVector(X, Y, TargetGroundZ(X, Y))));
+		AHoldoverSteelTarget* S = World->SpawnActorDeferred<AHoldoverSteelTarget>(AHoldoverSteelTarget::StaticClass(), At, this, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (!S)
+		{
+			continue;
+		}
+		S->Kind = P.Kind;
+		S->DistanceM = P.DistanceM;
+		S->Label = FString::Printf(TEXT("%s %.0f m"), *P.Name, P.DistanceM);
+		switch (P.Kind)
+		{
+		case EHoldoverSteelKind::HangingPlates:
+			if (P.Sizes.Num() > 0)
+			{
+				S->PlateSizes = P.Sizes;
+			}
+			if (P.BarHeight > 0.f)
+			{
+				S->BarHeight = P.BarHeight;
+			}
+			break;
+		case EHoldoverSteelKind::Popper:
+			S->PopperCount = FMath::Max(1, P.Count);
+			break;
+		case EHoldoverSteelKind::PlateRack:
+			S->RackPlates = FMath::Max(1, P.Count);
+			break;
+		}
+		S->GroundHeightAt = [this](const FVector& World)
+		{
+			const FTransform& T = GetActorTransform();
+			const FVector L = T.InverseTransformPosition(World);
+			return T.TransformPosition(FVector(L.X, L.Y, TargetGroundZ(L.X, L.Y))).Z;
+		};
+		S->FinishSpawning(At);
+		Steel.Add(S);
+		if (Score)
+		{
+			Score->RegisterSteel(S);
+		}
+	}
+}
+
+FTransform AHoldoverRangeBuilder::MonitorTransform() const
+{
+	// On the shooting bench to the shooter's right (bench top 90.5 cm, X -65..5, Y 40..180), at its corner nearest
+	// you (you stand at X -150, Y 0). It turns to face your eyes once you are in the game.
+	const FVector At(-50.f, 58.f, TargetGroundZ(-50.f, 58.f) + 90.5f);
+	const FVector Eye(-138.f, 0.f, 0.f);
+	const float Yaw = FMath::RadiansToDegrees(FMath::Atan2(Eye.Y - At.Y, Eye.X - At.X));
+	return FTransform(FRotator(0.f, Yaw, 0.f), At);
+}
+
+void AHoldoverRangeBuilder::SpawnMonitor()
+{
+	UWorld* World = GetWorld();
+	if (!World || !bScoreMonitor)
+	{
+		return;
+	}
+	const FTransform At = MonitorTransform() * GetActorTransform();
+	Monitor = World->SpawnActorDeferred<AHoldoverScoreMonitor>(AHoldoverScoreMonitor::StaticClass(), At, this, nullptr,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (Monitor)
+	{
+		Monitor->ScreenBrightness = MonitorBrightness;
+		Monitor->FinishSpawning(At);
 	}
 }
 
