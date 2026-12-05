@@ -112,6 +112,28 @@ void UHoldoverMuzzleFX::EnsurePool()
 	MakeCards(FlashCards, NumFlashCards, FlashMaterial, false);
 	MakeCards(SmokeCards, NumSmokeCards, SmokeMaterial, true);
 
+	// Draw every card once, invisibly (zero brightness, tiny, at the gun), so the engine has them ready to render
+	// before the first shot. Left hidden until then, the first flash of a session was not drawn at all.
+	for (TArray<FCard>* Pool : { &FlashCards, &SmokeCards })
+	{
+		for (FCard& C : *Pool)
+		{
+			if (C.MID)
+			{
+				C.MID->SetScalarParameterValue(TEXT("Intensity"), 0.f);
+				C.MID->SetVectorParameterValue(C.bSmoke ? TEXT("Color") : TEXT("Tint"), FLinearColor::Black);
+				C.MID->SetScalarParameterValue(TEXT("Opacity"), 0.f);
+			}
+			if (C.Comp)
+			{
+				C.Comp->SetWorldLocation(Root->GetComponentLocation());
+				C.Comp->SetWorldScale3D(FVector(0.001f));
+				C.Comp->SetVisibility(true);
+			}
+		}
+	}
+	WarmupLeft = 1.f;
+
 	Light = NewObject<UPointLightComponent>(Owner);
 	Light->SetupAttachment(Root);
 	Light->SetUsingAbsoluteLocation(true);
@@ -530,6 +552,24 @@ void UHoldoverMuzzleFX::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		CameraLoc = Cam->GetCameraLocation();
 	}
 	const bool bFreeze = HoldoverDebug::FlashFreeze();
+
+	if (WarmupLeft > 0.f)
+	{
+		WarmupLeft -= DeltaTime;
+		if (WarmupLeft <= 0.f)
+		{
+			for (TArray<FCard>* Pool : { &FlashCards, &SmokeCards })
+			{
+				for (FCard& C : *Pool)
+				{
+					if (!C.bActive && C.Comp)
+					{
+						C.Comp->SetVisibility(false);
+					}
+				}
+			}
+		}
+	}
 
 	for (FCard& C : FlashCards)
 	{
