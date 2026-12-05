@@ -249,6 +249,28 @@ void UHoldoverMuzzleFX::Fire(const UHoldoverGunData* Data, const FTransform& Muz
 	Muzzle.SetScale3D(FVector::OneVector);
 	BuildFlash(Data, Muzzle, Variant);
 	BuildSmoke(Data, Muzzle, PortWorld, Variant);
+
+	// Show the flash in this very frame. A shot fired from an animation (the M9's double-action first pull) can come
+	// after this component's own tick, and the flash then first showed a frame late, already burnt down to nothing
+	// (play test: the M9's first shot never showed a flash).
+	FVector CameraLoc = MuzzleWorld.GetLocation() - MuzzleWorld.GetUnitAxis(EAxis::X) * 60.f;
+	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		CameraLoc = Cam->GetCameraLocation();
+	}
+	for (FCard& C : FlashCards)
+	{
+		if (C.bActive && C.Age <= 0.f)
+		{
+			UpdateCard(C, CameraLoc, 0.f, HoldoverDebug::FlashFreeze());
+		}
+	}
+	if (Light && LightPeak > 0.f)
+	{
+		Light->SetWorldLocation(GetOwner() ? GetOwner()->GetActorTransform().TransformPosition(LightPos) : LightPos);
+		Light->SetIntensity(LightPeak);
+		Light->SetVisibility(true);
+	}
 }
 
 void UHoldoverMuzzleFX::BuildFlash(const UHoldoverGunData* Data, const FTransform& M, EHoldoverFlashVariant Variant)

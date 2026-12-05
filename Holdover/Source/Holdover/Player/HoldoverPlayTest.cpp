@@ -460,7 +460,7 @@ void AHoldoverCharacter::BuildPlayTest(int32 Slot)
 			const FVector At = Mag->GetMesh() ? Mag->GetMesh()->Bounds.Origin : Mag->GetActorLocation();
 			Controller->SetControlRotation((At - Camera->GetComponentLocation()).Rotation());
 		}
-	}, 0.5f, true, false, [this]()
+	}, 0.5f, true, true, [this]()
 	{
 		if (FindPickup())
 		{
