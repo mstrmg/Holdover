@@ -87,3 +87,13 @@ Asked for on 2026-11-19 ("Go" on starting the map). Layout and look are in [maps
     - The monitor (a 17 inch panel) sits on the bench corner nearest you, about 1.2 m from your eyes, and turns to face where you stand when the game starts. In the forest its screen is as bright as a sunlight-readable outdoor panel (about 450 nits), on the gray range like an indoor screen.
     - Poppers on sloping ground sit level on wooden sleepers instead of following the slope (a tilted base would change how hard they are to knock down).
     - Bug fix with it: the engine's empty map that the ranges are built in has a stray start point of its own, which put you half a metre past the firing line with the bench behind you. You now start where decision 21 says, standing behind the firing line with your bench in front and to the right.
+
+## The desert range (2026-12-02)
+
+Miles asked for a second range, "detailed like I keep describing"; the pick of place and everything below were mine. Details: [maps/DESERT_RANGE.md](maps/DESERT_RANGE.md).
+
+55. Desert rather than a grassy long-range field, because it looks nothing like the forest, and a long range fits open desert. The look is the South African Karoo / Namaqualand semi-desert, because Poly Haven has a whole free scanned set from there (boulders, quiver trees, bushes, succulents, flowers), so every piece matches. An American-style desert (cactus, red mesas) would need Fab Megascans clicked in by hand and wouldn't match as well.
+56. Targets at 7, 10, 15, 25, 50, 100, 150, 200 and 300 m (the woods range stops at 150), backstop at about 322 m.
+57. Late-afternoon sun from behind-left, warm, with a few clouds; firing line under a corrugated iron shade roof on a concrete slab.
+58. The woods range stays the default range; the desert is picked in the settings file (or later in the menu).
+59. Desert paper is not evenly spaced sideways: near targets left, far ones right (up to 11 m right at 300 m), because with even spacing the 300 m target hid exactly behind the 150 m one. Desert steel: plate rack 10 m right, three poppers 20 m right, three hanging plates 50 m left, 12 inch plate 100 m left, 18 inch gong 200 m right, 24 inch gong 300 m left.

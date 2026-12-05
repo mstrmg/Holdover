@@ -144,7 +144,7 @@ void AHoldoverRangeBuilder::SpawnTargets()
 	{
 		const float X = TargetDistances[i] * 100.f;
 		// Spread targets across the lane so near ones do not hide far ones.
-		const float Y = (i - (Count - 1) * 0.5f) * TargetSpacing;
+		const float Y = TargetSideM(i) * 100.f;
 		const FVector Loc = GetActorTransform().TransformPosition(FVector(X, Y, TargetGroundZ(X, Y)));
 		// Target's +X faces the shooter.
 		const FRotator Rot = (GetActorRotation().Quaternion() * FRotator(0.f, 180.f, 0.f).Quaternion()).Rotator();
@@ -185,6 +185,11 @@ void AHoldoverRangeBuilder::ResetTargets()
 	{
 		Score->ResetAll();
 	}
+}
+
+float AHoldoverRangeBuilder::TargetSideM(int32 Index) const
+{
+	return (Index - (TargetDistances.Num() - 1) * 0.5f) * TargetSpacing / 100.f;
 }
 
 void AHoldoverRangeBuilder::DefaultSteelLayout(TArray<FHoldoverSteelPlacement>& Out) const

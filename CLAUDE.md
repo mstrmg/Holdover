@@ -56,6 +56,7 @@ Explain everything to Miles in plain language. When he must do something on his 
 - `docs/ROADMAP.md`: the ordered coding backlog with status.
 - `docs/DECISIONS.md`: gameplay choices made without Miles's yes, for him to review.
 - `docs/maps/WOODS_RANGE.md`: the forest map (the woods range): layout, how it is built, tuning, and the PC pipeline for its art.
+- `docs/maps/DESERT_RANGE.md`: the second range, a long-distance desert range: layout, how it is built, tuning, pipeline.
 
 ## Plan
 
