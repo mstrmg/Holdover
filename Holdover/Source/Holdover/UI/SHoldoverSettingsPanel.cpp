@@ -700,7 +700,7 @@ TSharedRef<SWidget> SHoldoverSettingsPanel::MakeGraphicsPage()
 	Add(S::SectionHeader(LOCTEXT("SecPreset", "Preset")));
 	Add(ChoiceRow(LOCTEXT("Preset", "Graphics preset"),
 		MakeInfo(LOCTEXT("Preset", "Graphics preset"),
-			LOCTEXT("PresetBody", "Sets every quality line below at once. All presets aim at 1920 x 1080.\n\nUltra: the look the forest was built with: full Lumen light, sharp shadows, the full forest, native 1080p.\nHigh: one step down on light, shadows and plants; still native 1080p. Best first try if Ultra dips below 60.\nMedium: keeps Lumen light but thins the forest and draws at 83%, upscaled by TSR.\nLow: no Lumen (flat light under the trees), short draw distance, 67% upscaled.\n\nChange any single line and the preset shows Custom."),
+			LOCTEXT("PresetBody", "Sets every quality line below at once. All presets aim at 1920 x 1080.\n\nUltra: the look the forest was built with: full Lumen light, sharp shadows, the full forest, render scale Auto.\nHigh: one step down on light, shadows and plants; render scale Auto. Best first try if Ultra dips below 60.\nMedium: keeps Lumen light but thins the forest and draws at 67%, upscaled by TSR.\nLow: no Lumen (flat light under the trees), short draw distance, 50% upscaled.\n\nChange any single line and the preset shows Custom."),
 			LOCTEXT("PresetDefault", "Ultra"), 3, 3, 2),
 		{ LevelNames()[0], LevelNames()[1], LevelNames()[2], LevelNames()[3], LOCTEXT("Custom", "Custom") },
 		[WeakSt]() { return WeakSt.IsValid() ? int32(WeakSt->MatchPreset()) : 3; },
