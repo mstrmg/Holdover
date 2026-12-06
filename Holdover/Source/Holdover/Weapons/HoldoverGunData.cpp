@@ -149,6 +149,7 @@ void UHoldoverGunData::ApplyPresetM9(UHoldoverGunData* D)
 
 	SetFlash(D, EHoldoverMuzzleDevice::Bare, /*Size*/ 8.f, /*Length*/ 12.f, /*Brightness*/ 1.f, /*Fireball*/ 0.3f, /*Faint*/ 0.25f,
 		/*Light*/ 0.45f, /*Smoke*/ 1.f);
+	D->FlashHaloSize = 5.f; // the slide hides the flame from behind the sights; the glow shows round it
 	D->BrassSoundSet = TEXT("Pistol");
 	D->ShotSounds.Reset();
 	D->TailSounds.Reset();
@@ -225,6 +226,7 @@ void UHoldoverGunData::ApplyPresetAK(UHoldoverGunData* D)
 	D->ReadyOffset = FVector(32.f, 10.f, -11.f);
 	D->ReadyRotation = FRotator(-5.f, -3.f, 0.f);
 	D->AimEyeRelief = 52.f;
+	D->SightRearNotchDepth = 0.15f; // the leaf's notch is about 1.5 mm deep below its top edge
 	D->InspectOffset = FVector(30.f, 6.f, -16.f);
 	D->InspectRotation = FRotator(5.f, -15.f, -40.f);
 	D->AimTime = 0.5f;
@@ -287,6 +289,8 @@ void UHoldoverGunData::ApplyPreset1911(UHoldoverGunData* D)
 	D->MagazineOutDirection = FVector(-0.309f, 0.f, -0.951f); // grip raked 18 degrees
 	D->MagazineOutTravel = 12.f;
 	D->FollowerOffsetPerRound = FVector(-0.139f, 0.f, -0.428f);
+
+	D->SightRearNotchDepth = 0.14f; // the rear sight's notch is about 1.4 mm deep
 
 	// 5 inch barrel with the 1911's traditional 1:16 LEFT-hand twist: its bullets drift left, not right.
 	D->Bullet = HoldoverAmmo::GetLoad(TEXT("45ACP_230_FMJ"));
@@ -383,6 +387,7 @@ void UHoldoverGunData::ApplyPresetFAL(UHoldoverGunData* D)
 
 	SetFlash(D, EHoldoverMuzzleDevice::SlottedHider, /*Size*/ 11.f, /*Length*/ 20.f, /*Brightness*/ 1.f, /*Fireball*/ 0.25f, /*Faint*/ 0.25f,
 		/*Light*/ 0.7f, /*Smoke*/ 1.3f);
+	D->FlashHaloSize = 4.f;
 	D->BrassSoundSet = TEXT("Rifle");
 }
 
@@ -455,6 +460,7 @@ void UHoldoverGunData::ApplyPresetAR(UHoldoverGunData* D)
 
 	SetFlash(D, EHoldoverMuzzleDevice::Birdcage, /*Size*/ 7.5f, /*Length*/ 11.f, /*Brightness*/ 0.9f, /*Fireball*/ 0.12f, /*Faint*/ 0.35f,
 		/*Light*/ 0.5f, /*Smoke*/ 0.8f);
+	D->FlashHaloSize = 5.f;
 	D->BrassSoundSet = TEXT("Rifle");
 }
 

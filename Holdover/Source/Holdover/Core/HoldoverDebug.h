@@ -44,4 +44,8 @@ namespace HoldoverDebug
 	inline int32 FlashVariant() { return CVarFlashVariant.GetValueOnGameThread(); }
 	inline bool FlashFreeze() { return CVarFlashFreeze.GetValueOnGameThread() != 0; }
 	inline int32 SelectGun() { return CVarSelectGun.GetValueOnGameThread(); }
+
+	/** Play test: file name for a screenshot of the frame in which the gun next fires (empty = none). The gun takes
+	 *  it the moment the shot goes off, so the picture always holds the flash, whatever the trigger's travel. */
+	FString& PendingFirePicture();
 }

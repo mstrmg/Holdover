@@ -18,7 +18,7 @@ The keys are built in code (`Player/HoldoverInputSet.cpp`). A rebinding menu com
 | E | Take a magazine from the pouch and insert it |
 | C (hold) | Magazine check: look at the round count |
 | X (hold) | Press check: look into the chamber |
-| V | Safety (pistol: safety/decocker on and off; rifle: steps the selector Safe, Auto, Semi) |
+| V | Safety (pistol: safety/decocker on and off; rifle: steps the selector Safe, Auto, Semi; on the AK, Safe blocks the charging handle, so R only tugs it against the lever) |
 | F | Pick up what you're looking at (a dropped magazine, a live round) |
 | 1 | M9-style pistol |
 | 2 | AK-style rifle |

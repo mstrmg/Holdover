@@ -135,7 +135,7 @@ GUNS = {
         mag_pouch=[140, 120, 40], holster=[40, -190, 40],
     ),
     "Rifle_AK": dict(
-        kind="rifle", style="ak", hold_open=False,
+        kind="rifle", style="ak", hold_open=False, safety_blocks_action=True,
         carrier="BoltCarrier", carrier_travel=75.0, bolt="Bolt", bolt_chan="rotX", bolt_unlock=35.0, unlock_dist=8.0,
         charging_handle=None, handle_pos=[-48, -27, 21.5], handle_moves_with_carrier=True,
         trigger="Trigger", trigger_chan="rotY", trigger_pull=12.0,
@@ -631,6 +631,8 @@ FAL_OFF = _T.get("fal_off", [0, 44, -12])   # palm 4.4 cm out from the handle: c
 FAL_PALM = _T.get("fal_palm", [0, -1, 0]); FAL_POSE = _T.get("fal_pose", "PinchRack")
 AR_OUT = _T.get("ar_out", [120, -90])     # AR charge: rifle out 12 cm and down 9 cm
 UNDER_F = _T.get("under_f", [0.9, -0.45, 0])
+BLOCKED_PLAY = 2.0     # AK on safe: how far (mm) the handle gives before it knocks against the selector lever
+BLOCKED_JOLT = 4.0     # and how far (mm) the tug pulls the whole rifle back toward the hand
 SIDE_F = _T.get("side_f", [0.9, 0, 0.45]); SIDE_Z = _T.get("side_z", 30)
 AR_HF = _T.get("ar_hf", [0.2, -0.95, 0.1]); AR_PALM = _T.get("ar_palm", [-0.25, 0, -1]); AR_OFF = _T.get("ar_off", [-6, 10, 14])
 
@@ -669,9 +671,11 @@ def rifle_actions(g):
 
     # charge: pull the charging handle fully back and let it go
     hp = g["handle_pos"]
-    def charge(lock_open=False, from_locked=False):
+    def charge(lock_open=False, from_locked=False, blocked=False):
+        # blocked (AK on safe): the selector lever closes the handle's slot, so the hand comes over, tugs, the handle
+        # knocks against the lever after a couple of millimetres and the hand goes back; the bolt never opens
         a = Action(1.0 if not lock_open else 1.15)
-        grab, pulled = 0.30, 0.48
+        grab, pulled = (0.30, 0.36) if blocked else (0.30, 0.48)
         start = -(tr - 4) if from_locked else 0
         if g["style"] == "ak":
             # overhand rake: the support hand comes over the top of the receiver, palm down on the dust cover just
@@ -712,16 +716,24 @@ def rifle_actions(g):
         side_out = hand(0.10, "gun", [0, g["support_radius"] + 45, SIDE_Z], SIDE_F, [0, -1, 0], socket=g["support_socket"])
         if off is not None and not g.get("legacy"):
             hk += [side_out]
+        pull_to = -BLOCKED_PLAY if blocked else -tr
         hk += [hand(0.26 if off is None else 0.22, "gun", add(p0, approach), hf, hpalm, interp="easeOut"),
-              hand(grab, "gun", p0, hf, hpalm), hand(pulled, "gun", add(p0, [-tr - (0 if g["handle_moves_with_carrier"] else 0), 0, 0]), hf, hpalm, interp="easeOut")]
-        if g["handle_moves_with_carrier"]:
+              hand(grab, "gun", p0, hf, hpalm), hand(pulled, "gun", add(p0, [pull_to, 0, 0]), hf, hpalm, interp="easeOut")]
+        if blocked:
+            pass
+        elif g["handle_moves_with_carrier"]:
             a.bone(car, "tX", [K(grab, start, "easeIn"), K(pulled, -tr, "lin")] + ([K(pulled + 0.04, -tr)] if lock_open else [K(pulled + 0.035, 0)]))
         else:
             a.bone(g["charging_handle"], "tX", [K(grab, 0, "easeIn"), K(pulled, -tr, "lin"),
                                                  K(pulled + (0.10 if g["style"] == "ar" else 0.035), 0)])
             a.bone(car, "tX", [K(grab, start, "easeIn"), K(pulled, -tr, "lin")] +
                    ([K(pulled + 0.03, -(tr - 4))] if lock_open else [K(pulled + 0.035, 0)]))
-        if g["style"] == "ar":   # AR handle is ridden home by the hand
+        if blocked:     # a moment against the lever, then the hand lets go and lifts off the handle
+            hk += [hand(pulled + 0.06, "gun", add(p0, [pull_to, 0, 0]), hf, hpalm), hand(pulled + 0.14, "gun", add(p0, [-10, 0, 60]), hf, hpalm)]
+            if off is None:
+                hk += [hand(0.58, "gun", [-60, 125, 110], hf, hpalm), hand(0.66, "gun", beside, up_f, up_p),
+                       hand(0.73, "gun", under_left, under_f, under_p), hand(0.80, "gun", below, under_f, under_p)]
+        elif g["style"] == "ar":   # AR handle is ridden home by the hand
             hk += [hand(pulled + 0.10, "gun", p0, hf, hpalm)]
         else:
             release = [-tr, 0, 60] if off is None else [-tr - 20, 25 if side == "L" else -35, 20]
@@ -764,10 +776,14 @@ def rifle_actions(g):
             # push the rifle out in front and in toward the middle of the view, a little lower, so the receiver and
             # the hand raking it stay in sight below the eyes (on the cheek the arm crossed the eyes; dropped lower,
             # the gun left the view and only the arm showed)
-            a.gun("tX", [K(0, 0), K(0.25, 100), K(0.75, 100), K(0.95, 0)])
+            tug = [K(grab + 0.02, 100), K(pulled, 100 - BLOCKED_JOLT, "easeOut"), K(pulled + 0.12, 100)] if blocked else []
+            a.gun("tX", [K(0, 0), K(0.25, 100)] + tug + [K(0.75, 100), K(0.95, 0)])
             a.gun("tY", [K(0, 0), K(0.25, 50), K(0.75, 50), K(0.95, 0)])
             a.gun("tZ", [K(0, 0), K(0.25, -20), K(0.75, -20), K(0.95, 0)])
             a.gun("rotY", [K(0, 0), K(0.25, 5), K(0.75, 5), K(0.95, 0)])
+        if blocked:
+            a.ev(pulled - 0.01, "Sound:SafetyClick")   # the handle knocks against the selector lever
+            return a.out()
         f_unl = grab + (pulled - grab) * g["unlock_dist"] / tr
         if not from_locked:
             bolt_unlock(a, grab, f_unl, None if lock_open else pulled + 0.035, None if lock_open else pulled + 0.03)
@@ -783,6 +799,8 @@ def rifle_actions(g):
                 a.d["holdAt"] = pulled
         return a.out()
     A["ChargeHandle"] = charge()
+    if g.get("safety_blocks_action"):
+        A["ChargeBlocked"] = charge(blocked=True)
     if g["hold_open"]:
         A["LockOpen"] = charge(lock_open=True)
         A["ChargeFromLock"] = charge(from_locked=True)
