@@ -25,8 +25,10 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
+#include "Misc/App.h"
 #include "Misc/Paths.h"
 #include "Range/HoldoverRangeBuilder.h"
+#include "Scoring/HoldoverScoreMonitor.h"
 #include "UnrealClient.h"
 #include "Weapons/HoldoverGun.h"
 
@@ -850,6 +852,17 @@ void AHoldoverEnvironment::UpdateLighting()
 		L->SetIntensity(Lux);
 		L->SetCastShadows(Lk.CloudCover < 0.85f);
 	}
+	// The sky light sees only the sky atmosphere, and the atmosphere is lit by the sun light: dimming the sun for
+	// cloud would turn the whole sky (and every shaded place) black. Under real cloud the light is not lost, it is
+	// spread over the sky, so the atmosphere is brightened by as much as the sun was dimmed, and greyed by the cloud.
+	// At night it is also lifted a little, like the sun's light for dark-adapted eyes (the moon lights the sky).
+	if (USkyAtmosphereComponent* A = Sky ? Sky->GetComponent() : nullptr)
+	{
+		const float SunScale = FMath::Max(Lk.SunThrough * EnvSmooth(0.f, 0.3f, Lk.SunThrough), 0.002f);
+		const float Comp = FMath::Clamp(1.f / SunScale, 1.f, 500.f) * FMath::Lerp(1.f, NightSkyBoost, State.Night);
+		const FLinearColor Grey = FMath::Lerp(FLinearColor::White, FLinearColor(1.2f, 1.05f, 0.8f), Lk.CloudCover * Lk.CloudCover);
+		A->SetSkyLuminanceFactor(Grey * Comp);
+	}
 	if (SkyLight && SkyLight->GetLightComponent())
 	{
 		SkyLight->GetLightComponent()->SetIntensity(BaseSkyLight * Lk.SkyLight * (1.f + 2.f * State.Lightning));
@@ -884,10 +897,23 @@ void AHoldoverEnvironment::UpdateLighting()
 		S.AutoExposureMaxBrightness = FMath::Lerp(NightEyeMaxEV, BaseEyeMax, Day);
 		S.bOverride_AutoExposureBias = true;
 		S.AutoExposureBias = BaseExposureBias + Lk.Exposure + NightExposureBoost * Night;
+		// At dawn and dusk the light is the blue-violet of the sky: eyes adjust to it (it does not look purple),
+		// so the white balance warms to meet it and colour fades a little, before night's blue takes over.
+		const float Twi = State.Twilight * (1.f - Night);
 		S.bOverride_WhiteTemp = true;
-		S.WhiteTemp = FMath::Lerp(BaseWhiteTemp, NightWhiteBalance, Night);
+		S.WhiteTemp = FMath::Lerp(BaseWhiteTemp + TwilightWhiteBalanceShift * Twi, NightWhiteBalance, Night);
 		S.bOverride_ColorSaturation = true;
-		S.ColorSaturation = FVector4(1.f, 1.f, 1.f, BaseSaturation * Lk.Saturation * FMath::Lerp(1.f, NightSaturation, Night));
+		S.ColorSaturation = FVector4(1.f, 1.f, 1.f, BaseSaturation * Lk.Saturation * FMath::Lerp(1.f, NightSaturation, Night) * FMath::Lerp(1.f, TwilightSaturation, Twi));
+
+		// The bench's scoring screen dims with the light, like an outdoor panel's light sensor.
+		const float Dimmer = FMath::Clamp(FMath::Exp2((S.AutoExposureMinBrightness - BaseEyeMin) * 0.85f), 0.002f, 1.f);
+		ScreenClock += State.DeltaSeconds;
+		if (FMath::Abs(Dimmer - LastScreenDimmer) > 0.02f * LastScreenDimmer || ScreenClock > 2.f)
+		{
+			LastScreenDimmer = Dimmer;
+			ScreenClock = 0.f;
+			for (TActorIterator<AHoldoverScoreMonitor> It(GetWorld()); It; ++It) { It->SetAmbientScale(Dimmer); }
+		}
 	}
 }
 
@@ -1235,7 +1261,7 @@ namespace
 
 	const FEnvSpot EnvSpots[] = {
 		{ TEXT("a_lane"), FVector(-150.f, 0.f, 165.f), 0.f, -1.f },
-		{ TEXT("b_sky"), FVector(900.f, 0.f, 165.f), 0.f, 38.f }, // out from under the shelter roof, up over the lane
+		{ TEXT("b_sky"), FVector(1500.f, 0.f, 165.f), 0.f, 52.f }, // out in the lane, up over it, clear of the shelter and the near trees
 		{ TEXT("c_forest"), FVector(2500.f, -700.f, 165.f), -75.f, 2.f },
 	};
 }
@@ -1333,6 +1359,7 @@ void AHoldoverEnvironment::UpdateEnvShots(float DeltaSeconds)
 			Place(0);
 			if (Mode >= 2 && S.Record > 0.f)
 			{
+				FApp::SetUnfocusedVolumeMultiplier(1.f); // the engine mutes a game window that is not in front
 				UAudioMixerBlueprintLibrary::StartRecordingOutput(this, S.Record);
 				bRecording = true;
 				if (Scene == 0 && Ambience)

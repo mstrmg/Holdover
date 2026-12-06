@@ -84,24 +84,7 @@ void UHoldoverWeatherFX::Start(AHoldoverEnvironment* InEnv)
 	if (RainNear) { RainNear->SetWorldScale3D(FVector(7.f, 7.f, 24.f)); RainNear->SetVisibility(false); }
 	if (RainFar) { RainFar->SetWorldScale3D(FVector(22.f, 22.f, 32.f)); RainFar->SetVisibility(false); }
 
-	// Water running off the shelter roof: a curtain of drips along its front and back edges.
-	const FHoldoverEnvState& S = Env->GetState();
-	if (S.Roof.IsValid)
-	{
-		const float Ground = GroundZ(FVector(S.Roof.GetCenter().X, S.Roof.GetCenter().Y, S.Roof.Min.Z));
-		for (const float X : { S.Roof.Max.X - 2.f, S.Roof.Min.X + 2.f })
-		{
-			const float Top = (X > S.Roof.GetCenter().X ? S.Roof.Max.Z - 20.f : S.Roof.Min.Z + 40.f);
-			if (UStaticMeshComponent* D = MakeMesh(PlaneMesh, TEXT("/Game/Environment/MI_RoofDrips.MI_RoofDrips"), true, &DripMats))
-			{
-				const float H = FMath::Max(100.f, Top - Ground);
-				D->SetWorldLocationAndRotation(FVector(X, S.Roof.GetCenter().Y, Ground + H * 0.5f), FRotator(90.f, 0.f, 0.f));
-				D->SetWorldScale3D(FVector(H / 100.f, S.Roof.GetSize().Y / 100.f, 1.f));
-				D->SetVisibility(false);
-				Drips.Add(D);
-			}
-		}
-	}
+	BuildDrips(Env->GetState());
 
 	// Falling leaves and fireflies: small instanced cards, moved by hand each frame.
 	auto MakeInstances = [&](const TCHAR* Mesh, const TCHAR* Material) -> UInstancedStaticMeshComponent*
@@ -166,6 +149,33 @@ float UHoldoverWeatherFX::GroundZ(const FVector& At) const
 	return At.Z - 165.f;
 }
 
+void UHoldoverWeatherFX::BuildDrips(const FHoldoverEnvState& S)
+{
+	// Water running off the shelter roof: a curtain of drips along its front and back edges. The roof is only
+	// known once the environment has looked round the range (after Start), so this is tried again each frame.
+	if (bDripsBuilt || !S.Roof.IsValid)
+	{
+		return;
+	}
+	bDripsBuilt = true;
+	{
+		const float Ground = GroundZ(FVector(S.Roof.GetCenter().X, S.Roof.GetCenter().Y, S.Roof.Min.Z));
+		for (const float X : { S.Roof.Max.X - 2.f, S.Roof.Min.X + 2.f })
+		{
+			const float Top = (X > S.Roof.GetCenter().X ? S.Roof.Max.Z - 20.f : S.Roof.Min.Z + 40.f);
+			if (UStaticMeshComponent* D = MakeMesh(PlaneMesh, TEXT("/Game/Environment/MI_RoofDrips.MI_RoofDrips"), true, &DripMats))
+			{
+				const float H = FMath::Max(100.f, Top - Ground);
+				D->SetWorldLocationAndRotation(FVector(X, S.Roof.GetCenter().Y, Ground + H * 0.5f), FRotator(90.f, 0.f, 0.f));
+				D->SetWorldScale3D(FVector(H / 100.f, S.Roof.GetSize().Y / 100.f, 1.f));
+				D->SetVisibility(false);
+				Drips.Add(D);
+			}
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("[Holdover] Weather FX: roof drips %d along the shelter's edges."), Drips.Num());
+}
+
 void UHoldoverWeatherFX::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -175,6 +185,7 @@ void UHoldoverWeatherFX::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	}
 	Clock += DeltaTime;
 	const FHoldoverEnvState& S = Env->GetState();
+	BuildDrips(S);
 	UpdateSky(S);
 	UpdateRain(S, DeltaTime);
 	UpdateLeaves(S, DeltaTime);

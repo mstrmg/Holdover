@@ -62,17 +62,17 @@ In order (Unreal Editor closed):
 1. Textures: `python -I tools/fx/gen_env_textures.py` (Blender's Python works) writes `art/environment/textures/`.
 2. Recordings: `python tools/audio/fetch_freesound.py get` downloads the CC0 recordings listed in `tools/audio/ambience_recordings.json` to `art/audio_src/freesound/`, then `blender -b --factory-startup --python tools/audio/decode_mp3_blender.py` decodes them.
 3. Sounds: `python -I tools/audio/make_ambience_audio.py` builds the wind, rain, thunder, distance and insect sounds and cuts the recordings into `art/audio/ambience/<Set>/`.
-4. `UnrealEditor-Cmd.exe Holdover.uproject -run=pythonscript -script=".../tools/unreal/make_environment_assets.py" -unattended -nop4 -nosplash -NullRHI` makes the parameter collection, the materials and imports the textures and sounds.
+4. (Give `-script` a path with forward slashes: with backslashes Unreal reads `\t` in `\tools` as a tab.) `UnrealEditor-Cmd.exe Holdover.uproject -run=pythonscript -script=".../tools/unreal/make_environment_assets.py" -unattended -nop4 -nosplash -NullRHI` makes the parameter collection, the materials and imports the textures and sounds.
 5. `... -script=".../tools/unreal/make_woods_materials.py" ...` again, so the ground and timber get wet and the small plants sway.
 
 ## Checking it
 
-`holdover.EnvShots 2` (or start the game with `-ExecCmds="holdover.EnvShots 2"`) goes through 11 times and weathers, takes three pictures of each (down the lane, the sky over the lane, into the forest) in `Saved/Screenshots/env/`, records a short stretch of the sound of each (with three test shots in the dawn one, to hear the birds go quiet), and quits.
+`holdover.EnvShots 2` (or start the game with `-ExecCmds="holdover.EnvShots 2"`) goes through 11 times and weathers, takes three pictures of each (down the lane, the sky over the lane, into the forest) in `Saved/Screenshots/env/`, records a short stretch of the sound of each (with three test shots in the dawn one, to hear the birds go quiet), and quits. The recordings are made even when the game window is behind another (the engine normally mutes it then).
 
 ## Tuning
 
 All in `Config/DefaultGame.ini`, `[/Script/Holdover.HoldoverEnvironment]`, `[/Script/Holdover.HoldoverAmbience]` and `[/Script/Holdover.HoldoverWeatherFX]`:
-start time and weather, time speed, latitude and day, moon brightness, how far your eyes adapt at night, night colour, cloud brightness, wetting and drying times, tree and plant sway, the six weather looks, the volume of each sound group, forest echo, number of birds and rustling trees, how often distant events happen, the bird species table (when each sings, how often, how far, how shy), falling leaves, fireflies, rain brightness.
+start time and weather, time speed, latitude and day, moon brightness, how far your eyes adapt at night, night colour, night sky boost, dawn and dusk white balance and colour, cloud brightness, wetting and drying times, tree and plant sway, the six weather looks, the volume of each sound group, forest echo, number of birds and rustling trees, how often distant events happen, the bird species table (when each sings, how often, how far, how shy), falling leaves, fireflies, rain brightness.
 In the materials: `M_SkyDome` (cloud height, size, star brightness), `M_CloudShadow` (shadow strength), `MI_Rain*` (streak density and speed), `M_WoodsFoliage` (sway frequency and distance), `M_WoodsGround` (how dark wet ground gets).
 
 ## Not known yet (checked on the first PC run)

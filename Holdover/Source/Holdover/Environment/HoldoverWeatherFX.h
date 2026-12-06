@@ -82,12 +82,14 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> RainNear;
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> RainFar;
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Drips;
+	bool bDripsBuilt = false;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> LeafMesh;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> FlyMesh;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> RainMats;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> DripMats;
 
 	UStaticMeshComponent* MakeMesh(const TCHAR* Mesh, const TCHAR* Material, bool bDynamic, TArray<TObjectPtr<UMaterialInstanceDynamic>>* OutMids);
+	void BuildDrips(const FHoldoverEnvState& S);
 	void UpdateSky(const FHoldoverEnvState& S);
 	void UpdateRain(const FHoldoverEnvState& S, float DeltaTime);
 	void UpdateLeaves(const FHoldoverEnvState& S, float DeltaTime);

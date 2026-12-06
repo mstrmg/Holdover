@@ -346,7 +346,9 @@ float Across = lerp(MeshUV.x * TilesAround, P.y / TileWidthCm, WorldU);
 float Down = -P.z / TileHeightCm;
 float T = Time * Speed;
 float4 S1 = Tex.Sample(TexSampler, float2(Across, Down - T));
-float4 S2 = Tex.Sample(TexSampler, float2(Across * 1.37 + 0.5, Down * 0.8 - T * 0.85));
+// Second layer: a whole number of tiles round the cylinder too, or it shows a hard seam where the mesh wraps.
+float Across2 = lerp(MeshUV.x * round(TilesAround * 1.37), P.y / TileWidthCm * 1.37, WorldU);
+float4 S2 = Tex.Sample(TexSampler, float2(Across2 + 0.5, Down * 0.8 - T * 0.85));
 float Heavy = saturate(Amount * 2.0 - 1.0);
 float A = S1.r + S1.g * StreamMix * Heavy + Layer2 * (S2.r + S2.g * StreamMix * Heavy);
 // Fade at the cylinder's ends, right in front of the eye, and under the shelter roof.
@@ -375,9 +377,11 @@ return saturate(A) * saturate(Amount * 1.6) * Opacity * Ends * Near * Roof;
         ("Lit", g.env("CloudLit"), ""), ("Shade", g.env("CloudShade"), ""), ("Brightness", g.scalar("Brightness", 0.22), "")], y=-200)
     g.out(col, MP.MP_EMISSIVE_COLOR)
     m = g.finish()
-    instance(ENV + "/MI_RainNear", m, {"TilesAround": 9.0, "TileHeightCm": 200.0, "Speed": 4.6, "Opacity": 0.32, "Layer2": 0.6})
-    instance(ENV + "/MI_RainFar", m, {"TilesAround": 30.0, "TileHeightCm": 320.0, "Speed": 2.9, "Opacity": 0.22, "Layer2": 0.8,
-                                      "Brightness": 0.18})
+    # Thin, faint and short: rain in daylight is seen as fine grey lines, never white dashes.
+    instance(ENV + "/MI_RainNear", m, {"TilesAround": 16.0, "TileHeightCm": 130.0, "Speed": 6.8, "Opacity": 0.2, "Layer2": 0.6,
+                                       "Brightness": 0.11})
+    instance(ENV + "/MI_RainFar", m, {"TilesAround": 48.0, "TileHeightCm": 200.0, "Speed": 4.4, "Opacity": 0.14, "Layer2": 0.8,
+                                      "Brightness": 0.09})
     instance(ENV + "/MI_RoofDrips", m, {"WorldU": 1.0, "FadeEnds": 0.0, "UseRoofMask": 0.0, "TileWidthCm": 180.0,
                                         "TileHeightCm": 110.0, "Speed": 3.4, "Opacity": 0.6, "Layer2": 0.0, "StreamMix": 1.0,
                                         "Brightness": 0.3}, {"Streaks": drips})

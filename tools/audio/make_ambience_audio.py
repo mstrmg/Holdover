@@ -427,9 +427,12 @@ def make_insects():
     def night(m):
         x = np.zeros(m)
         # Snowy tree crickets: a slow, steady, chorus-synchronised "treet" about 2.5 times a second (at ~24 C).
+        # Each keeps nearly, never exactly, the chorus's beat (a slightly warmer or cooler perch, a late answer),
+        # so the pulse drifts in and out of step instead of ticking like a machine.
         s0 = rng.uniform(0, 0.4)
         for _ in range(14):
-            x += chirp_train(m, rng.uniform(2700, 2900), 55, 8, 0.4, 0.0, start=s0 + rng.uniform(0, 0.02)) * rng.uniform(0.05, 0.4)
+            x += chirp_train(m, rng.uniform(2700, 2900), rng.uniform(50, 60), rng.integers(7, 10), 0.4 * rng.uniform(0.985, 1.015), 0.04,
+                             start=s0 + rng.uniform(0, 0.07)) * rng.uniform(0.05, 0.4)
         # Common true katydids: "ka-ty-did" rasps (2-4 pulses), loud and near.
         for _ in range(6):
             x += chirp_train(m, rng.uniform(4200, 5200), 9, rng.integers(2, 5), rng.uniform(0.9, 1.4), 0.15, 0.6) * rng.uniform(0.2, 1.0)

@@ -705,9 +705,11 @@ void UHoldoverAmbience::UpdateTimed(const FHoldoverEnvState& S, float DeltaTime)
 		{
 			// Close strikes crack and boom; far ones rumble low and long. Air eats the highs over distance.
 			const bool bClose = T.Km < 1.5f;
-			const float Vol = ThunderVolume * FMath::Clamp(1.3f / FMath::Sqrt(FMath::Max(T.Km, 0.3f)), 0.2f, 1.3f);
+			const float Vol = ThunderVolume * FMath::Clamp(1.3f / FMath::Sqrt(FMath::Max(T.Km, 0.3f)), 0.35f, 1.3f);
 			const float LowPass = FMath::Lerp(14000.f, 700.f, FMath::Clamp((T.Km - 0.5f) / 8.f, 0.f, 1.f));
-			const FVector Where = S.Ears + T.Dir * 30000.f + FVector(0.f, 0.f, 20000.f);
+			// Thunder fills the whole sky: placed near so only its direction is heard, its loudness is the strike's
+			// distance above (the world falloff would make every strike faint).
+			const FVector Where = S.Ears + T.Dir * 3000.f + FVector(0.f, 0.f, 2000.f);
 			if (!PlayOne(TEXT("Rain"), bClose ? TEXT("Thunder_Close") : TEXT("Thunder_Far"), Where, Vol, 0.06f, FarAtt, LowPass) && bClose)
 			{
 				PlayOne(TEXT("Rain"), TEXT("Thunder_Far"), Where, Vol, 0.06f, FarAtt, LowPass);

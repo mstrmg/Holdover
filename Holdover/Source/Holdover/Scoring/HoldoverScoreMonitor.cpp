@@ -523,8 +523,18 @@ void AHoldoverScoreMonitor::Build()
 	Screen->RegisterComponent();
 	AddInstanceComponent(Screen);
 	Screen->SetSlateWidget(ScreenWidget);
-	Screen->SetTintColorAndOpacity(FLinearColor(ScreenBrightness, ScreenBrightness, ScreenBrightness, 1.f));
+	SetAmbientScale(AmbientScale);
 	Redraw();
+}
+
+void AHoldoverScoreMonitor::SetAmbientScale(float InScale)
+{
+	AmbientScale = FMath::Clamp(InScale, 0.0005f, 1.f);
+	if (Screen)
+	{
+		const float B = ScreenBrightness * AmbientScale;
+		Screen->SetTintColorAndOpacity(FLinearColor(B, B, B, 1.f));
+	}
 }
 
 void AHoldoverScoreMonitor::Redraw()

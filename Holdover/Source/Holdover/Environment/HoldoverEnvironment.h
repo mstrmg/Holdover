@@ -220,7 +220,7 @@ public:
 
 	/** How far the eye adapts down at night (EV100). Lower = you see more in the dark. */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
-	float NightEyeMinEV = -2.5f;
+	float NightEyeMinEV = -5.f;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
 	float NightEyeMaxEV = 3.f;
@@ -236,6 +236,18 @@ public:
 	/** White balance at night (lower = bluer, the way moonlight looks to the eye). */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
 	float NightWhiteBalance = 4600.f;
+
+	/** Extra sky light at night (the moonlit sky), for dark-adapted eyes. 1 = what a camera would see. */
+	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
+	float NightSkyBoost = 3.f;
+
+	/** White balance warmer by this many kelvin at dawn and dusk, so the violet twilight does not tint everything. */
+	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
+	float TwilightWhiteBalanceShift = 1400.f;
+
+	/** Colour left at dawn and dusk. */
+	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
+	float TwilightSaturation = 0.75f;
 
 	/** Brightness of the cloud layer (multiplies its light). */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Sky")
@@ -346,6 +358,8 @@ private:
 	float BaseSunElevation = 38.f;
 	float BaseSunYaw = -75.f;
 	float BaseSkyLight = 1.f;
+	float LastScreenDimmer = 1.f;
+	float ScreenClock = 0.f;
 	float BaseFogDensity = 0.03f;
 	float BaseFogFalloff = 0.12f;
 	FLinearColor BaseFogColor = FLinearColor(0.3f, 0.36f, 0.36f);
