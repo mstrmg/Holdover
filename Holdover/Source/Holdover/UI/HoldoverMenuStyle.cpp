@@ -40,8 +40,8 @@ namespace HoldoverMenuStyle
 			{
 				const float V = Y / float(H - 1);
 				// Fully solid over the last third next to the cut edge, then easing out, so no clipped letters show.
-				const float T = bSolidAtTop ? 1.f - V : V;
-				const float Solid = FMath::SmoothStep(0.f, 0.66f, T);
+				const float Edge = bSolidAtTop ? 1.f - V : V;
+				const float Solid = FMath::SmoothStep(0.f, 0.66f, Edge);
 				uint8* P = Pixels + Y * 4;
 				P[0] = 20; // B
 				P[1] = 19; // G
