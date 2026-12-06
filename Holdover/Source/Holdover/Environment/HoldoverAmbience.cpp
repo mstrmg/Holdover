@@ -255,6 +255,7 @@ FVector UHoldoverAmbience::AroundListener(const FHoldoverEnvState& S, float MinM
 bool UHoldoverAmbience::PlayOne(const FString& Set, const FString& Prefix, const FVector& Where, float Vol, float PitchSpread,
 	USoundAttenuation* Att, float LowPass)
 {
+	LastSpawned = nullptr;
 	const TArray<TObjectPtr<USoundBase>>& Sounds = HoldoverAudio::LoadSet(TEXT("Ambience/") + Set, Prefix);
 	if (Sounds.Num() == 0 || Vol <= 0.001f)
 	{
@@ -271,6 +272,7 @@ bool UHoldoverAmbience::PlayOne(const FString& Set, const FString& Prefix, const
 		C->SetLowPassFilterEnabled(true);
 		C->SetLowPassFilterFrequency(LowPass);
 	}
+	LastSpawned = C;
 	return true;
 }
 
@@ -489,6 +491,11 @@ void UHoldoverAmbience::UpdateBirds(const FHoldoverEnvState& S, float DeltaTime)
 			B.Next = 1.f;
 			continue;
 		}
+		if (LastSpawned)
+		{
+			BirdSongs.RemoveAll([](const TWeakObjectPtr<UAudioComponent>& W) { return !W.IsValid() || !W->IsPlaying(); });
+			BirdSongs.Add(LastSpawned);
+		}
 		--B.SongsLeft;
 		B.Next = B.SongsLeft > 0 ? Rand(Sp.Gap) : Rand(Sp.Rest);
 	}
@@ -512,7 +519,12 @@ void UHoldoverAmbience::OnGunshot(const FVector& Where)
 		return;
 	}
 	const FHoldoverEnvState& S = Env->GetState();
-	// Any bird mid-bout stops at once.
+	// Any bird mid-bout stops at once, even in the middle of a song.
+	for (const TWeakObjectPtr<UAudioComponent>& W : BirdSongs)
+	{
+		if (W.IsValid() && W->IsPlaying()) { W->FadeOut(FMath::FRandRange(0.12f, 0.35f), 0.f); }
+	}
+	BirdSongs.Reset();
 	for (FBird& B : Birds)
 	{
 		if (B.Species != INDEX_NONE)
@@ -705,7 +717,7 @@ void UHoldoverAmbience::UpdateTimed(const FHoldoverEnvState& S, float DeltaTime)
 		{
 			// Close strikes crack and boom; far ones rumble low and long. Air eats the highs over distance.
 			const bool bClose = T.Km < 1.5f;
-			const float Vol = ThunderVolume * FMath::Clamp(1.3f / FMath::Sqrt(FMath::Max(T.Km, 0.3f)), 0.35f, 1.3f);
+			const float Vol = ThunderVolume * FMath::Clamp(1.1f / FMath::Sqrt(FMath::Max(T.Km, 0.3f)), 0.3f, 1.1f);
 			const float LowPass = FMath::Lerp(14000.f, 700.f, FMath::Clamp((T.Km - 0.5f) / 8.f, 0.f, 1.f));
 			// Thunder fills the whole sky: placed near so only its direction is heard, its loudness is the strike's
 			// distance above (the world falloff would make every strike faint).

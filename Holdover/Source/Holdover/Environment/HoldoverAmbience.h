@@ -83,7 +83,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Ambience") float InsectVolume = 1.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Ambience") float RainVolume = 1.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Ambience") float DistantVolume = 1.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Ambience") float ThunderVolume = 1.8f;
+	UPROPERTY(Config, EditAnywhere, Category = "Ambience") float ThunderVolume = 1.6f;
 
 	/** Soft forest echo on the sounds placed in the world (birds, trees, critters). 0 = off. */
 	UPROPERTY(Config, EditAnywhere, Category = "Ambience") float ForestReverb = 0.6f;
@@ -117,6 +117,10 @@ private:
 		int32 SongsLeft = 0;    // in this bout
 		int32 LastVariant = -1;
 	};
+
+	/** Bird songs now playing, so a gunshot can cut them off. */
+	TArray<TWeakObjectPtr<UAudioComponent>> BirdSongs;
+	UPROPERTY(Transient) TObjectPtr<UAudioComponent> LastSpawned;
 
 	struct FTreeVoice
 	{

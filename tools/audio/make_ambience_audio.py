@@ -427,13 +427,14 @@ def chirp_train(n, carrier, pulse_hz, pulses, gap_s, jitter=0.1, width=0.5, star
 
 def make_insects():
     n = secs(48)
+    beat0 = rng.uniform(0, 0.4)   # the tree crickets' shared beat, the same in both ears
 
     def night(m):
         x = np.zeros(m)
         # Snowy tree crickets: a slow, steady, chorus-synchronised "treet" about 2.5 times a second (at ~24 C).
         # They all keep the chorus's one beat, but each chirp lands a little early or late (a few tens of ms),
         # so the pulse is clear yet never ticks like a machine.
-        s0 = rng.uniform(0, 0.4)
+        s0 = beat0
         for _ in range(14):
             x += chirp_train(m, rng.uniform(2700, 2900), rng.uniform(50, 60), rng.integers(7, 10), 0.4, 0.0,
                              start=s0 + rng.uniform(0, 0.03), wobble=0.025) * rng.uniform(0.05, 0.4)

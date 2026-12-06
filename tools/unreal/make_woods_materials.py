@@ -277,7 +277,7 @@ def wet_ground(g, col, rough, nrm, nrm_out, macro_n, vc):
     col = g.custom("float3 C = Col * lerp(1.0, 1.0 - Dark, M.x); return lerp(C, C * 0.35, M.y);",
                    [("Col", col, ""), ("M", mask, ""), ("Dark", dark, "")], x + 100, -500)
     # Wet litter and soil go satin, not mirror: only the puddles shine like water.
-    rough = g.custom("float R = lerp(Rough, Rough * 0.7, M.x); return lerp(R, 0.05, M.y);",
+    rough = g.custom("float R = lerp(Rough, Rough * 0.8, M.x); return lerp(R, 0.08, M.y);",
                      [("Rough", rough, ""), ("M", mask, "")], x + 100, 0, out=unreal.CustomMaterialOutputType.CMOT_FLOAT1)
     tm = g.e(unreal.MaterialExpressionTime, x - 300, 1300)
     ripples = """
@@ -293,8 +293,8 @@ float2 Q = P.xy / 100.0;    // metres
     float T = frac(Time * (0.9 + 0.3 * i) + H);
     float2 C = (float2(frac(H * 13.7), frac(H * 71.3)) - 0.5) * 0.6;
     float D = length(F - C);
-    float Ring = sin((D - T * 0.45) * 60.0) * saturate(1.0 - T) * smoothstep(0.0, 0.03, D) * smoothstep(T * 0.45 + 0.02, T * 0.45 - 0.05, D);
-    N.xy += normalize(F - C + 1e-4) * Ring * 0.35;
+    float Ring = sin((D - T * 0.45) * 40.0) * saturate(1.0 - T) * smoothstep(0.0, 0.03, D) * smoothstep(T * 0.45 + 0.02, T * 0.45 - 0.05, D);
+    N.xy += normalize(F - C + 1e-4) * Ring * 0.15;
 }
 float3 Flat = lerp(Nrm, float3(0, 0, 1), M.y);
 return normalize(Flat + N * M.y * saturate(Rain * 3.0));

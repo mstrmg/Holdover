@@ -836,7 +836,7 @@ void AHoldoverEnvironment::UpdateLighting()
 		// Under thick cloud the sun's disc is gone, not just dimmer: fade it out fully so rain and overcast
 		// cast no sharp shadows (the eyes adapt to the dim day, so a few percent of sun would still show).
 		// The same floor as the sky's make-up below, so the two always add back to the right amount of light.
-		const float Through = FMath::Max(Lk.SunThrough * EnvSmooth(0.f, 0.3f, Lk.SunThrough), 0.002f);
+		const float Through = FMath::Max(Lk.SunThrough * EnvSmooth(0.1f, 0.4f, Lk.SunThrough), 0.002f);
 		L->SetIntensity(BaseSunLux * Through);
 		L->SetCastShadows(SunE > -0.5f && Through > 0.04f);
 		L->SetVolumetricScatteringIntensity(BaseShafts * FMath::Lerp(0.35f, 1.f, Lk.SunThrough));
@@ -860,15 +860,16 @@ void AHoldoverEnvironment::UpdateLighting()
 	// spread over the sky, so the atmosphere is brightened by as much as the sun was dimmed, and greyed by the cloud.
 	if (USkyAtmosphereComponent* A = Sky ? Sky->GetComponent() : nullptr)
 	{
-		const float SunScale = FMath::Max(Lk.SunThrough * EnvSmooth(0.f, 0.3f, Lk.SunThrough), 0.002f);
-		const float Comp = FMath::Clamp(1.f / SunScale, 1.f, 500.f);
+		const float SunScale = FMath::Max(Lk.SunThrough * EnvSmooth(0.1f, 0.4f, Lk.SunThrough), 0.002f);
+		// At night the visible sky is darkened (to the eye a moonlit sky is dark); the sky light makes up for it below.
+		const float Comp = FMath::Clamp(1.f / SunScale, 1.f, 500.f) * FMath::Lerp(1.f, NightSkyDarken, State.Night);
 		const FLinearColor Grey = FMath::Lerp(FLinearColor::White, FLinearColor(1.2f, 1.05f, 0.8f), Lk.CloudCover * Lk.CloudCover);
 		A->SetSkyLuminanceFactor(Grey * Comp);
 	}
 	if (SkyLight && SkyLight->GetLightComponent())
 	{
 		// At night the light from the moonlit sky is lifted for dark-adapted eyes (the sky itself stays dark).
-		SkyLight->GetLightComponent()->SetIntensity(BaseSkyLight * Lk.SkyLight * FMath::Lerp(1.f, NightSkyBoost, State.Night) * (1.f + 2.f * State.Lightning));
+		SkyLight->GetLightComponent()->SetIntensity(BaseSkyLight * Lk.SkyLight * FMath::Lerp(1.f, NightSkyBoost / FMath::Max(NightSkyDarken, 0.05f), State.Night) * (1.f + 2.f * State.Lightning));
 	}
 	if (Fog && Fog->GetComponent())
 	{
@@ -909,7 +910,8 @@ void AHoldoverEnvironment::UpdateLighting()
 		S.ColorSaturation = FVector4(1.f, 1.f, 1.f, BaseSaturation * Lk.Saturation * FMath::Lerp(1.f, NightSaturation, Night) * FMath::Lerp(1.f, TwilightSaturation, Twi));
 		// Twilight light is violet (red and blue, little green): the eye does not see it so. Give back the green.
 		S.bOverride_SceneColorTint = true;
-		S.SceneColorTint = FMath::Lerp(FLinearColor::White, TwilightTint, Twi);
+		// Dusk's light is more violet than dawn's: more correction in the evening.
+		S.SceneColorTint = FMath::Lerp(FLinearColor::White, TwilightTint, Twi * (State.Hours > 12.f ? DuskTintScale : 1.f));
 
 		// The bench's scoring screen dims with the light, like an outdoor panel's light sensor.
 		const float Dimmer = FMath::Clamp(FMath::Exp2((S.AutoExposureMinBrightness - BaseEyeMin) * 0.85f), 0.002f, 1.f);
@@ -1320,7 +1322,8 @@ void AHoldoverEnvironment::UpdateEnvShots(float DeltaSeconds)
 	}
 	const FEnvShot& S = EnvShots[Scene];
 	const bool bNight = (S.Hours > 20.5f || (S.Hours >= 0.f && S.Hours < 5.f));
-	const float Settle = Sub == 0 ? (bNight ? 16.f : 9.f) : 5.f;
+	// The very first picture waits longer: freshly built materials may still be compiling their shaders.
+	const float Settle = Sub == 0 ? (ShotStep == 0 ? 30.f : (bNight ? 16.f : 9.f)) : 5.f;
 	AHoldoverRangeBuilder* Range = nullptr;
 	for (TActorIterator<AHoldoverRangeBuilder> It(World); It; ++It) { Range = *It; break; }
 
