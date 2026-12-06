@@ -382,9 +382,10 @@ return saturate(A) * saturate(Amount * 1.6) * Opacity * Ends * Near * Roof;
                                        "Brightness": 0.11})
     instance(ENV + "/MI_RainFar", m, {"TilesAround": 48.0, "TileHeightCm": 200.0, "Speed": 4.4, "Opacity": 0.14, "Layer2": 0.8,
                                       "Brightness": 0.09})
-    instance(ENV + "/MI_RoofDrips", m, {"WorldU": 1.0, "FadeEnds": 0.0, "UseRoofMask": 0.0, "TileWidthCm": 180.0,
-                                        "TileHeightCm": 110.0, "Speed": 3.4, "Opacity": 0.6, "Layer2": 0.0, "StreamMix": 1.0,
-                                        "Brightness": 0.3}, {"Streaks": drips})
+    # Two offset layers so the row of drips along the roof edge does not visibly repeat; faint, like the rain.
+    instance(ENV + "/MI_RoofDrips", m, {"WorldU": 1.0, "FadeEnds": 0.0, "UseRoofMask": 0.0, "TileWidthCm": 260.0,
+                                        "TileHeightCm": 110.0, "Speed": 3.4, "Opacity": 0.3, "Layer2": 0.7, "StreamMix": 1.0,
+                                        "Brightness": 0.12}, {"Streaks": drips})
     return m
 
 

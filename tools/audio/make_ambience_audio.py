@@ -403,14 +403,18 @@ def make_distant():
 
 
 # ============================================================================ insects
-def chirp_train(n, carrier, pulse_hz, pulses, gap_s, jitter=0.1, width=0.5, start=None):
-    """Insect song: groups of pulses of a pure-ish carrier, repeating every gap_s seconds."""
+def chirp_train(n, carrier, pulse_hz, pulses, gap_s, jitter=0.1, width=0.5, start=None, wobble=0.0):
+    """Insect song: groups of pulses of a pure-ish carrier, repeating every gap_s seconds.
+    jitter drifts the beat (it adds up); wobble moves each chirp off a steady beat without adding up."""
     t = np.arange(n) / SR
     out = np.zeros(n)
     start = rng.uniform(0, gap_s) if start is None else start
     while start < t[-1]:
+        off = rng.uniform(-wobble, wobble)
         for p in range(pulses):
-            a = start + p / pulse_hz
+            a = start + off + p / pulse_hz
+            if a < 0:
+                continue
             L = width / pulse_hz
             s0, s1 = secs(a), min(n, secs(a + L))
             if s0 >= n:
@@ -427,12 +431,12 @@ def make_insects():
     def night(m):
         x = np.zeros(m)
         # Snowy tree crickets: a slow, steady, chorus-synchronised "treet" about 2.5 times a second (at ~24 C).
-        # Each keeps nearly, never exactly, the chorus's beat (a slightly warmer or cooler perch, a late answer),
-        # so the pulse drifts in and out of step instead of ticking like a machine.
+        # They all keep the chorus's one beat, but each chirp lands a little early or late (a few tens of ms),
+        # so the pulse is clear yet never ticks like a machine.
         s0 = rng.uniform(0, 0.4)
         for _ in range(14):
-            x += chirp_train(m, rng.uniform(2700, 2900), rng.uniform(50, 60), rng.integers(7, 10), 0.4 * rng.uniform(0.985, 1.015), 0.04,
-                             start=s0 + rng.uniform(0, 0.07)) * rng.uniform(0.05, 0.4)
+            x += chirp_train(m, rng.uniform(2700, 2900), rng.uniform(50, 60), rng.integers(7, 10), 0.4, 0.0,
+                             start=s0 + rng.uniform(0, 0.03), wobble=0.025) * rng.uniform(0.05, 0.4)
         # Common true katydids: "ka-ty-did" rasps (2-4 pulses), loud and near.
         for _ in range(6):
             x += chirp_train(m, rng.uniform(4200, 5200), 9, rng.integers(2, 5), rng.uniform(0.9, 1.4), 0.15, 0.6) * rng.uniform(0.2, 1.0)

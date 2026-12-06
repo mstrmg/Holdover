@@ -260,7 +260,7 @@ float Under = (all(P > Lo) && all(P < Hi) && RoofMax.z > RoofMin.z) ? 1.0 : 0.0;
 float W = Wet * (1.0 - Under);
 // Puddles gather where the lane is worn to soil, in the low patches of the big noise, growing as it keeps raining.
 float Low = 1.0 - Macro;
-float Pd = smoothstep(1.0 - Pud * 0.42, 1.0 - Pud * 0.42 + 0.05, Low) * saturate(Soil * 1.6 + 0.1) * (1.0 - Under);
+float Pd = smoothstep(1.0 - Pud * 0.28, 1.0 - Pud * 0.28 + 0.05, Low) * saturate(Soil * 1.6 + 0.1) * (1.0 - Under);
 return float2(W, Pd);
 """
 
@@ -276,7 +276,8 @@ def wet_ground(g, col, rough, nrm, nrm_out, macro_n, vc):
     dark = g.scalar("WetDarkening", 0.42, x - 300, 1150)
     col = g.custom("float3 C = Col * lerp(1.0, 1.0 - Dark, M.x); return lerp(C, C * 0.35, M.y);",
                    [("Col", col, ""), ("M", mask, ""), ("Dark", dark, "")], x + 100, -500)
-    rough = g.custom("float R = lerp(Rough, Rough * 0.45, M.x); return lerp(R, 0.03, M.y);",
+    # Wet litter and soil go satin, not mirror: only the puddles shine like water.
+    rough = g.custom("float R = lerp(Rough, Rough * 0.7, M.x); return lerp(R, 0.05, M.y);",
                      [("Rough", rough, ""), ("M", mask, "")], x + 100, 0, out=unreal.CustomMaterialOutputType.CMOT_FLOAT1)
     tm = g.e(unreal.MaterialExpressionTime, x - 300, 1300)
     ripples = """

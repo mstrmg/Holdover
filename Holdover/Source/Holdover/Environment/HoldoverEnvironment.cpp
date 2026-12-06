@@ -768,7 +768,9 @@ void AHoldoverEnvironment::UpdateLightning(float DeltaSeconds)
 			// Strikes come at random (a Poisson process), anywhere from half a kilometre to ten away,
 			// most of them on the side the storm comes from.
 			NextStrike = -FMath::Loge(FMath::Max(FMath::FRand(), 0.02f)) * 60.f / Rate;
-			const float Km = FMath::Lerp(0.5f, 10.f, FMath::Pow(FMath::FRand(), 1.6f));
+			const float Km = ForcedStrikeKm > 0.f ? ForcedStrikeKm : FMath::Lerp(0.5f, 10.f, FMath::Pow(FMath::FRand(), 1.6f));
+			ForcedStrikeKm = -1.f;
+			UE_LOG(LogHoldoverEnv, Log, TEXT("[Holdover] Lightning %.1f km away, thunder in %.1f s"), Km, Km * 1000.f / 343.f);
 			const FVector Upwind = -State.WindDir;
 			const float Spread = FMath::FRandRange(-110.f, 110.f);
 			FlashDir = Upwind.RotateAngleAxis(Spread * FMath::FRand(), FVector::UpVector);
@@ -833,9 +835,10 @@ void AHoldoverEnvironment::UpdateLighting()
 	{
 		// Under thick cloud the sun's disc is gone, not just dimmer: fade it out fully so rain and overcast
 		// cast no sharp shadows (the eyes adapt to the dim day, so a few percent of sun would still show).
-		const float Disc = EnvSmooth(0.f, 0.3f, Lk.SunThrough);
-		L->SetIntensity(BaseSunLux * Lk.SunThrough * Disc);
-		L->SetCastShadows(SunE > -0.5f && Lk.SunThrough * Disc > 0.02f);
+		// The same floor as the sky's make-up below, so the two always add back to the right amount of light.
+		const float Through = FMath::Max(Lk.SunThrough * EnvSmooth(0.f, 0.3f, Lk.SunThrough), 0.002f);
+		L->SetIntensity(BaseSunLux * Through);
+		L->SetCastShadows(SunE > -0.5f && Through > 0.04f);
 		L->SetVolumetricScatteringIntensity(BaseShafts * FMath::Lerp(0.35f, 1.f, Lk.SunThrough));
 		L->SetVisibility(SunE > -14.f);
 		if (CloudShadowMaterial && L->LightFunctionMaterial != CloudShadowMaterial)
@@ -855,17 +858,17 @@ void AHoldoverEnvironment::UpdateLighting()
 	// The sky light sees only the sky atmosphere, and the atmosphere is lit by the sun light: dimming the sun for
 	// cloud would turn the whole sky (and every shaded place) black. Under real cloud the light is not lost, it is
 	// spread over the sky, so the atmosphere is brightened by as much as the sun was dimmed, and greyed by the cloud.
-	// At night it is also lifted a little, like the sun's light for dark-adapted eyes (the moon lights the sky).
 	if (USkyAtmosphereComponent* A = Sky ? Sky->GetComponent() : nullptr)
 	{
 		const float SunScale = FMath::Max(Lk.SunThrough * EnvSmooth(0.f, 0.3f, Lk.SunThrough), 0.002f);
-		const float Comp = FMath::Clamp(1.f / SunScale, 1.f, 500.f) * FMath::Lerp(1.f, NightSkyBoost, State.Night);
+		const float Comp = FMath::Clamp(1.f / SunScale, 1.f, 500.f);
 		const FLinearColor Grey = FMath::Lerp(FLinearColor::White, FLinearColor(1.2f, 1.05f, 0.8f), Lk.CloudCover * Lk.CloudCover);
 		A->SetSkyLuminanceFactor(Grey * Comp);
 	}
 	if (SkyLight && SkyLight->GetLightComponent())
 	{
-		SkyLight->GetLightComponent()->SetIntensity(BaseSkyLight * Lk.SkyLight * (1.f + 2.f * State.Lightning));
+		// At night the light from the moonlit sky is lifted for dark-adapted eyes (the sky itself stays dark).
+		SkyLight->GetLightComponent()->SetIntensity(BaseSkyLight * Lk.SkyLight * FMath::Lerp(1.f, NightSkyBoost, State.Night) * (1.f + 2.f * State.Lightning));
 	}
 	if (Fog && Fog->GetComponent())
 	{
@@ -904,6 +907,9 @@ void AHoldoverEnvironment::UpdateLighting()
 		S.WhiteTemp = FMath::Lerp(BaseWhiteTemp + TwilightWhiteBalanceShift * Twi, NightWhiteBalance, Night);
 		S.bOverride_ColorSaturation = true;
 		S.ColorSaturation = FVector4(1.f, 1.f, 1.f, BaseSaturation * Lk.Saturation * FMath::Lerp(1.f, NightSaturation, Night) * FMath::Lerp(1.f, TwilightSaturation, Twi));
+		// Twilight light is violet (red and blue, little green): the eye does not see it so. Give back the green.
+		S.bOverride_SceneColorTint = true;
+		S.SceneColorTint = FMath::Lerp(FLinearColor::White, TwilightTint, Twi);
 
 		// The bench's scoring screen dims with the light, like an outdoor panel's light sensor.
 		const float Dimmer = FMath::Clamp(FMath::Exp2((S.AutoExposureMinBrightness - BaseEyeMin) * 0.85f), 0.002f, 1.f);
@@ -1348,6 +1354,7 @@ void AHoldoverEnvironment::UpdateEnvShots(float DeltaSeconds)
 			SetWeather(S.Weather, 0.f);
 			State.Wetness = State.Look.Rain > 0.f ? 0.9f : 0.f;
 			if (S.Weather == EHoldoverWeatherKind::Storm) { NextStrike = 4.f; }
+			ForcedStrikeKm = -1.f;
 			Place(0);
 		}
 		else if (Sub < Spots)
@@ -1360,6 +1367,11 @@ void AHoldoverEnvironment::UpdateEnvShots(float DeltaSeconds)
 			if (Mode >= 2 && S.Record > 0.f)
 			{
 				FApp::SetUnfocusedVolumeMultiplier(1.f); // the engine mutes a game window that is not in front
+				if (State.Look.LightningPerMinute > 0.01f)
+				{
+					NextStrike = 3.f;       // one strike about a kilometre off early in the recording, to hear the thunder
+					ForcedStrikeKm = 1.f;
+				}
 				UAudioMixerBlueprintLibrary::StartRecordingOutput(this, S.Record);
 				bRecording = true;
 				if (Scene == 0 && Ambience)

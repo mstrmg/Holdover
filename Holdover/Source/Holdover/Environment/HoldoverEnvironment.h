@@ -239,15 +239,19 @@ public:
 
 	/** Extra sky light at night (the moonlit sky), for dark-adapted eyes. 1 = what a camera would see. */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
-	float NightSkyBoost = 3.f;
+	float NightSkyBoost = 4.f;
 
 	/** White balance warmer by this many kelvin at dawn and dusk, so the violet twilight does not tint everything. */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
-	float TwilightWhiteBalanceShift = 1400.f;
+	float TwilightWhiteBalanceShift = 700.f;
 
 	/** Colour left at dawn and dusk. */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
-	float TwilightSaturation = 0.75f;
+	float TwilightSaturation = 0.65f;
+
+	/** Colour multiplied in at dawn and dusk (a little green back into the violet twilight). */
+	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
+	FLinearColor TwilightTint = FLinearColor(0.93f, 1.05f, 0.95f);
 
 	/** Brightness of the cloud layer (multiplies its light). */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Sky")
@@ -360,6 +364,7 @@ private:
 	float BaseSkyLight = 1.f;
 	float LastScreenDimmer = 1.f;
 	float ScreenClock = 0.f;
+	float ForcedStrikeKm = -1.f;
 	float BaseFogDensity = 0.03f;
 	float BaseFogFalloff = 0.12f;
 	FLinearColor BaseFogColor = FLinearColor(0.3f, 0.36f, 0.36f);
