@@ -25,7 +25,7 @@ namespace HoldoverMenuStyle
 		/** A 1x48 strip in the panel's color, solid at one end and clear at the other: the fade at a list's cut edge. */
 		UTexture2D* MakeFadeTexture(bool bSolidAtTop)
 		{
-			const int32 H = 48;
+			const int32 H = 72;
 			UTexture2D* T = UTexture2D::CreateTransient(1, H, PF_B8G8R8A8, bSolidAtTop ? TEXT("HoldoverMenuFadeTop") : TEXT("HoldoverMenuFadeBottom"));
 			if (!T)
 			{
@@ -39,12 +39,14 @@ namespace HoldoverMenuStyle
 			for (int32 Y = 0; Y < H; ++Y)
 			{
 				const float V = Y / float(H - 1);
-				const float Solid = FMath::SmoothStep(0.f, 1.f, bSolidAtTop ? 1.f - V : V);
+				// Fully solid over the last third next to the cut edge, then easing out, so no clipped letters show.
+				const float T = bSolidAtTop ? 1.f - V : V;
+				const float Solid = FMath::SmoothStep(0.f, 0.66f, T);
 				uint8* P = Pixels + Y * 4;
 				P[0] = 20; // B
 				P[1] = 19; // G
 				P[2] = 18; // R
-				P[3] = uint8(FMath::RoundToInt(Solid * 0.92f * 255.f));
+				P[3] = uint8(FMath::RoundToInt(Solid * 255.f));
 			}
 			T->GetPlatformData()->Mips[0].BulkData.Unlock();
 			T->UpdateResource();
@@ -161,7 +163,7 @@ namespace HoldoverMenuStyle
 				for (int32 Pass = 0; Pass < 2; ++Pass)
 				{
 					FSlateBrush& Fade = Pass == 0 ? FadeTop : FadeBottom;
-					Fade.ImageSize = FVector2f(8.f, 48.f);
+					Fade.ImageSize = FVector2f(8.f, 72.f);
 					if (UTexture2D* T = MakeFadeTexture(Pass == 0))
 					{
 						Fade.DrawAs = ESlateBrushDrawType::Image;

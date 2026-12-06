@@ -66,7 +66,7 @@ struct FHoldoverQualityLevels
 	int32 Effects = 3;
 	int32 Foliage = 3;
 	int32 Shading = 3;
-	float RenderScale = 100.f;
+	float RenderScale = 0.f; // 0 = Auto: Unreal's own choice for the resolution (about 73% at 1080p), as the game has always run
 
 	bool operator==(const FHoldoverQualityLevels& O) const;
 };
@@ -168,7 +168,7 @@ public:
 	void ApplyGraphicsPreset(EHoldoverGraphicsPreset Preset);
 	/** The preset that matches the current levels, or Custom. */
 	EHoldoverGraphicsPreset MatchPreset() const;
-	/** Render scale in percent of the output resolution (TSR upscales the rest). */
+	/** Render scale in percent of the output resolution (TSR upscales the rest); 0 = Auto (Unreal's own choice). */
 	float GetRenderScale() const;
 	void SetRenderScale(float Percent);
 

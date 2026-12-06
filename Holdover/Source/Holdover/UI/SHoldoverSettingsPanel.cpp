@@ -628,7 +628,7 @@ TSharedRef<SWidget> SHoldoverSettingsPanel::MakeControlsPage()
 			SNew(STextBlock)
 			.Text(LOCTEXT("ControlsHint", "Click a box, then press the new key. Right-click clears it."))
 			.Font(S::Font(14))
-			.ColorAndOpacity(S::Faint())
+			.ColorAndOpacity(S::Muted())
 		]
 		+ SHorizontalBox::Slot().AutoWidth()
 		[
@@ -764,18 +764,38 @@ TSharedRef<SWidget> SHoldoverSettingsPanel::MakeGraphicsPage()
 		[this, WeakSt]() { return WeakSt.IsValid() ? FMath::Max(Resolutions.IndexOfByKey(WeakSt->GetScreenResolution()), 0) : 0; },
 		[this, WeakSt](int32 V) { if (WeakSt.IsValid() && Resolutions.IsValidIndex(V)) { WeakSt->SetScreenResolution(Resolutions[V]); ApplyDisplayChange(); } }));
 
-	Add(SliderRow(LOCTEXT("RenderScale", "Render scale"),
+	// Auto first, then from softest to native.
+	static const float Scales[] = { 0.f, 50.f, 58.f, 67.f, 75.f, 83.f, 100.f };
+	TArray<FText> ScaleNames;
+	for (float Sc : Scales)
+	{
+		ScaleNames.Add(Sc <= 0.f ? LOCTEXT("ScaleAuto", "Auto (about 73%)")
+			: Sc >= 100.f ? LOCTEXT("ScaleNative", "100% (native)")
+			: FText::FromString(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Sc))));
+	}
+	Add(ChoiceRow(LOCTEXT("RenderScale", "Render scale"),
 		MakeInfo(LOCTEXT("RenderScale", "Render scale"),
-			LOCTEXT("RenderScaleBody", "Share of the screen resolution the game actually draws, then sharpened up to full size by Unreal's temporal upscaler (TSR). 100% is native 1080p. At 75% the game draws about 1440 x 810: a large saving on the graphics card, slightly softer far trees.\n\nOnly lower this if the graphics card is the limit; it does not help the processor."),
-			LOCTEXT("RenderScaleDefault", "100%"), 3, 0, 0),
-		50.f, 100.f, 1.f,
-		[WeakSt]() { return WeakSt.IsValid() ? WeakSt->GetRenderScale() : 100.f; },
-		[WeakSt](float V) { if (WeakSt.IsValid()) WeakSt->SetRenderScale(V); },
-		[](float V)
+			LOCTEXT("RenderScaleBody", "Share of the screen resolution the game actually draws, then sharpened up to full size by Unreal's temporal upscaler (TSR).\n\nAuto lets Unreal choose, which at 1080p is about 73% (around 1400 x 790): how the game has always run. 100% draws every pixel of 1920 x 1080: sharper far trees and leaves, but a lot more work for the graphics card. Lower values save more and look softer.\n\nIt only changes the graphics card's load, not the processor's."),
+			LOCTEXT("RenderScaleDefault", "Auto"), 3, 0, 0),
+		ScaleNames,
+		[WeakSt]()
 		{
-			return FText::FromString(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(V)));
+			const float Now = WeakSt.IsValid() ? WeakSt->GetRenderScale() : 0.f;
+			int32 Best = 0;
+			for (int32 i = 1; i < int32(UE_ARRAY_COUNT(Scales)); ++i)
+			{
+				if (FMath::Abs(Scales[i] - Now) < FMath::Abs(Scales[Best] - Now)) Best = i;
+			}
+			return Best;
 		},
-		[this]() { GraphicsChanged(); }));
+		[this, WeakSt](int32 V)
+		{
+			if (WeakSt.IsValid() && V >= 0 && V < int32(UE_ARRAY_COUNT(Scales)))
+			{
+				WeakSt->SetRenderScale(Scales[V]);
+				GraphicsChanged();
+			}
+		}));
 
 	TArray<FText> LimitNames;
 	for (float L : FrameLimits)

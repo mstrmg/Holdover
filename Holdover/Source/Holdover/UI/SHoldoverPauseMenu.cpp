@@ -160,7 +160,7 @@ TSharedRef<SWidget> SHoldoverPauseMenu::MakeNavColumn()
 					: LOCTEXT("ResumeHint", "Esc to go back");
 			})
 			.Font(S::Font(13))
-			.ColorAndOpacity(S::Faint())
+			.ColorAndOpacity(S::Muted())
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 		[
