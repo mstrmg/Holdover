@@ -259,7 +259,7 @@ TSharedRef<SWidget> SHoldoverSettingsPanel::MakeInfoColumn()
 				.Visibility_Lambda([this]() { return Info.Default.IsEmpty() ? EVisibility::Collapsed : EVisibility::Visible; })
 				.Text_Lambda([this]() { return FText::Format(LOCTEXT("DefaultFmt", "Default: {0}"), Info.Default); })
 				.Font(S::Font(14, TEXT("Bold"), 60))
-				.ColorAndOpacity(S::Faint())
+				.ColorAndOpacity(S::Muted())
 			]
 			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 22.f, 0.f, 0.f)
 			[
@@ -310,7 +310,7 @@ TSharedRef<SWidget> SHoldoverSettingsPanel::MakeCostLine(const FText& Label, TFu
 		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Bars]
 		+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.f, 0.f, 0.f, 0.f)
 		[
-			SNew(SBox).WidthOverride(58.f)
+			SNew(SBox).WidthOverride(80.f)
 			[
 				SNew(STextBlock)
 				.Text_Lambda([Cost]() { return Words[FMath::Clamp(Cost(), 0, 3)]; })
