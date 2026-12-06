@@ -1,5 +1,7 @@
 #include "Weapons/HoldoverGun.h"
 
+#include "Scoring/HoldoverScoreSubsystem.h"
+
 #include "Audio/HoldoverAudio.h"
 #include "Ballistics/HoldoverBallisticsSubsystem.h"
 #include "Components/PoseableMeshComponent.h"
@@ -18,6 +20,7 @@
 #include "Weapons/HoldoverGunData.h"
 #include "Weapons/HoldoverLoosePiece.h"
 #include "Weapons/HoldoverMuzzleFX.h"
+#include "UnrealClient.h"
 
 AHoldoverGun::AHoldoverGun()
 {
@@ -304,6 +307,7 @@ void AHoldoverGun::TryPullTrigger()
 			Chamber = EHoldoverChamber::Dud;
 			Malfunction = EHoldoverMalfunction::Dud;
 			PlayGunSound(Data->DryFireSound);
+			++StatDryFires;
 			OnDryFire.Broadcast(this);
 			OnMalfunction.Broadcast(this);
 			return;
@@ -313,7 +317,8 @@ void AHoldoverGun::TryPullTrigger()
 	else
 	{
 		PlayGunSound(Data->DryFireSound);
-		OnDryFire.Broadcast(this);
+		++StatDryFires;
+			OnDryFire.Broadcast(this);
 	}
 }
 
@@ -332,12 +337,32 @@ void AHoldoverGun::BeginRack()
 		return;
 	}
 
+	if (bFeeding)
+	{
+		// Caught on its way home before the round went in: the round stays in the magazine.
+		bFeeding = false;
+		if (bHasMagazine)
+		{
+			++Magazine.Rounds;
+		}
+	}
 	bRackHeld = true;
 	bLockRequested = false;
 	bSlideLocked = false;
 	bExtractedThisStroke = false;
 	Motion = EHoldoverSlideMotion::HandPulling;
 	PlayGunSound(Data->SlideBackSound);
+}
+
+void AHoldoverGun::SetHandSlideTarget(float Target)
+{
+	HandSlideTarget = Target;
+	if (Target >= 0.f && Motion == EHoldoverSlideMotion::HandPulling)
+	{
+		// The slide is in the hand: it is where the hand is right now. Waiting for the gun's own tick lost a quick
+		// pull's peak when the hand let go in the same frame, so the stroke counted as short.
+		UpdateSlide(0.f);
+	}
 }
 
 void AHoldoverGun::EndRack()
@@ -552,6 +577,7 @@ void AHoldoverGun::Fire()
 {
 	Chamber = EHoldoverChamber::Spent;
 	LastShotTime = GetWorld()->GetTimeSeconds();
+	++StatFired;
 
 	LaunchBullet();
 	PlayShotSounds();
@@ -561,6 +587,12 @@ void AHoldoverGun::Fire()
 		const FTransform MuzzleTM(GetActorQuat(), GetSocketWorldTransform(Data->MuzzleSocket).GetLocation());
 		MuzzleFX->Fire(Data, MuzzleTM, GetSocketWorldTransform(Data->EjectionPortSocket).GetLocation());
 	}
+	FString& Picture = HoldoverDebug::PendingFirePicture();
+	if (!Picture.IsEmpty())
+	{
+		FScreenshotRequest::RequestScreenshot(Picture, false, false);
+		Picture.Reset();
+	}
 
 	// Recoil drives the slide or bolt back.
 	Motion = EHoldoverSlideMotion::Cycling;
@@ -568,6 +600,11 @@ void AHoldoverGun::Fire()
 	bExtractionFailed = false;
 
 	OnFired.Broadcast(this);
+
+	if (UHoldoverScoreSubsystem* Score = GetWorld()->GetSubsystem<UHoldoverScoreSubsystem>())
+	{
+		Score->NotifyShotFired(Data && !Data->DisplayName.IsEmpty() ? Data->DisplayName.ToString() : (Data ? Data->GunId.ToString() : FString()));
+	}
 }
 
 void AHoldoverGun::LaunchBullet()
@@ -856,6 +893,7 @@ void AHoldoverGun::EjectPiece(bool bLiveRound, float SpeedScale)
 		return;
 	}
 
+	++(bLiveRound ? StatLiveRounds : StatCases);
 	const FTransform GunTM = GetActorTransform();
 	const FVector Port = GetSocketWorldTransform(Data->EjectionPortSocket).GetLocation();
 
@@ -1267,11 +1305,17 @@ void AHoldoverGun::GetSightsLocal(FVector& OutRear, FVector& OutFront) const
 			const FTransform MeshRel = Mesh->GetRelativeTransform();
 			OutRear = MeshRel.TransformPosition(RefComponent[Rear].GetLocation());
 			OutFront = MeshRel.TransformPosition(RefComponent[Front].GetLocation());
+			// Aim across the top of the rear notch, so the front post's top sits level with it.
+			OutRear.Z += Data->SightRearNotchDepth;
 			return;
 		}
 	}
 	OutRear = GetSocketLocal(Data ? Data->SightRearSocket : FName(TEXT("SightRear")));
 	OutFront = GetSocketLocal(Data ? Data->SightFrontSocket : FName(TEXT("SightFront")));
+	if (Data)
+	{
+		OutRear.Z += Data->SightRearNotchDepth;
+	}
 	if (bSlideLocked || SlidePos > 0.f)
 	{
 		// Gray-box sights ride on the slide; undo the slide offset for a steady aim point.

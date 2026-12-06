@@ -267,7 +267,7 @@ const TArray<FHoldoverBindingInfo>& UHoldoverUserSettings::BindingInfos()
 	Infos.Add(Bind(TEXT("Gun4"), Guns, LOCTEXT("Gun4", "7.62x51 battle rifle"), LOCTEXT("Gun4D", "Switch to the 7.62x51 battle rifle."), EKeys::Four));
 	Infos.Add(Bind(TEXT("Gun5"), Guns, LOCTEXT("Gun5", "5.56 carbine"), LOCTEXT("Gun5D", "Switch to the 5.56 carbine."), EKeys::Five));
 	Infos.Add(Bind(TEXT("Gun6"), Guns, LOCTEXT("Gun6", "5.56 rifle, carry handle"), LOCTEXT("Gun6D", "Switch to the 5.56 rifle with the carry handle."), EKeys::Six));
-	Infos.Add(Bind(TEXT("ResetRange"), Guns, LOCTEXT("ResetRange", "Reset the range"), LOCTEXT("ResetRangeD", "Refill the pouches, a fresh magazine in each gun with an empty chamber, clear the targets and the brass."), EKeys::BackSpace));
+	Infos.Add(Bind(TEXT("ResetRange"), Guns, LOCTEXT("ResetRange", "Reset the range"), LOCTEXT("ResetRangeD", "Refill the pouches, a fresh magazine in each gun with an empty chamber, fresh paper, fallen steel stood back up, the score cleared and the brass picked up."), EKeys::BackSpace));
 
 	FHoldoverBindingInfo MenuInfo = Bind(TEXT("Menu"), Guns, LOCTEXT("Menu", "Open this menu"), LOCTEXT("MenuD", "Esc always opens the menu. You can set a second key; Tab is there by default because Esc stops the game when you play inside the Unreal editor."), EKeys::Escape, EKeys::Tab);
 	MenuInfo.bPrimaryLocked = true;

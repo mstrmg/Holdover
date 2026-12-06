@@ -18,7 +18,7 @@ These are the default keys. Every one can be changed in the menu (Esc or Tab, th
 | E | Take a magazine from the pouch and insert it |
 | C (hold) | Magazine check: look at the round count |
 | X (hold) | Press check: look into the chamber |
-| V | Safety (pistol: safety/decocker on and off; rifle: steps the selector Safe, Auto, Semi) |
+| V | Safety (pistol: safety/decocker on and off; rifle: steps the selector Safe, Auto, Semi; on the AK, Safe blocks the charging handle, so R only tugs it against the lever) |
 | F | Pick up what you're looking at (a dropped magazine, a live round) |
 | 1 | M9-style pistol |
 | 2 | AK-style rifle |
@@ -26,10 +26,14 @@ These are the default keys. Every one can be changed in the menu (Esc or Tab, th
 | 4 | FAL-style battle rifle |
 | 5 | AR-15-style carbine |
 | 6 | M16-style rifle |
-| Backspace | Reset: refill pouches, fresh mag in each gun, clear targets and brass |
+| Backspace | Reset: refill pouches, fresh mag in each gun, fresh paper, fallen steel stood back up, score and shot count cleared, brass picked up |
 | Esc or Tab | Pause menu and settings |
 
 Each gun starts with 4 full magazines in the pouch plus one in the gun.
+
+## Scoring monitor
+
+There is no score on screen. A scoring monitor stands on the bench to your right: glance down at it. It shows the last paper target you hit with every hole numbered (the newest in red), the ring and X of each shot, group size in cm and MOA, where the group sits, total shots, hits and misses, the split between shots, which steel is standing or down, and a list of the last shots.
 
 ## Assisted mode
 
@@ -47,8 +51,9 @@ Settings, Gameplay, Controls mode: Assisted. Then **E** does the whole reload: t
 
 - `holdover.DebugGun 1`: the gun's state on screen (chamber, mag count, slide).
 - `holdover.DebugBullets 1`: draws each bullet's path.
-- `holdover.DebugShots 1`: score and distance for each hit.
+- `holdover.DebugShots 1`: score and distance for each paper hit, and the momentum each steel hit gave the plate.
 - `holdover.FlashVariant 0/1/2`: force the muzzle flash kind (faint, normal, with a fireball); `-1` is the normal random mix.
 - `holdover.FlashFreeze 1`: hold the muzzle flash on screen to look at it.
 - `holdover.Gun 0-4`: switch guns (same as keys 1 to 5).
 - `holdover.TestShots 2`: fires every gun and saves pictures of the flash kinds, the case leaving the port in slow motion and the smoke to `Saved/Screenshots/test/fire_*.png`, then quits (`3` = only the M9 and AK).
+- `holdover.TargetShots 1`: shoots every steel target and the 10 m paper with test bullets, photographs the steel swinging and falling, the scoring monitor, and everything again after a reset, into `Saved/Screenshots/targets` with a `report.txt`, then quits (`2` = stays).

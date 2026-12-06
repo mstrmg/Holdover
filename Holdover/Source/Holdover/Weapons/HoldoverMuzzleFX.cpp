@@ -112,6 +112,28 @@ void UHoldoverMuzzleFX::EnsurePool()
 	MakeCards(FlashCards, NumFlashCards, FlashMaterial, false);
 	MakeCards(SmokeCards, NumSmokeCards, SmokeMaterial, true);
 
+	// Draw every card once, invisibly (zero brightness, tiny, at the gun), so the engine has them ready to render
+	// before the first shot. Left hidden until then, the first flash of a session was not drawn at all.
+	for (TArray<FCard>* Pool : { &FlashCards, &SmokeCards })
+	{
+		for (FCard& C : *Pool)
+		{
+			if (C.MID)
+			{
+				C.MID->SetScalarParameterValue(TEXT("Intensity"), 0.f);
+				C.MID->SetVectorParameterValue(C.bSmoke ? TEXT("Color") : TEXT("Tint"), FLinearColor::Black);
+				C.MID->SetScalarParameterValue(TEXT("Opacity"), 0.f);
+			}
+			if (C.Comp)
+			{
+				C.Comp->SetWorldLocation(Root->GetComponentLocation());
+				C.Comp->SetWorldScale3D(FVector(0.001f));
+				C.Comp->SetVisibility(true);
+			}
+		}
+	}
+	WarmupLeft = 1.f;
+
 	Light = NewObject<UPointLightComponent>(Owner);
 	Light->SetupAttachment(Root);
 	Light->SetUsingAbsoluteLocation(true);
@@ -249,6 +271,28 @@ void UHoldoverMuzzleFX::Fire(const UHoldoverGunData* Data, const FTransform& Muz
 	Muzzle.SetScale3D(FVector::OneVector);
 	BuildFlash(Data, Muzzle, Variant);
 	BuildSmoke(Data, Muzzle, PortWorld, Variant);
+
+	// Show the flash in this very frame. A shot fired from an animation (the M9's double-action first pull) can come
+	// after this component's own tick, and the flash then first showed a frame late, already burnt down to nothing
+	// (play test: the M9's first shot never showed a flash).
+	FVector CameraLoc = MuzzleWorld.GetLocation() - MuzzleWorld.GetUnitAxis(EAxis::X) * 60.f;
+	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		CameraLoc = Cam->GetCameraLocation();
+	}
+	for (FCard& C : FlashCards)
+	{
+		if (C.bActive && C.Age <= 0.f)
+		{
+			UpdateCard(C, CameraLoc, 0.f, HoldoverDebug::FlashFreeze());
+		}
+	}
+	if (Light && LightPeak > 0.f)
+	{
+		Light->SetWorldLocation(GetOwner() ? GetOwner()->GetActorTransform().TransformPosition(LightPos) : LightPos);
+		Light->SetIntensity(LightPeak);
+		Light->SetVisibility(true);
+	}
 }
 
 void UHoldoverMuzzleFX::BuildFlash(const UHoldoverGunData* Data, const FTransform& M, EHoldoverFlashVariant Variant)
@@ -311,6 +355,15 @@ void UHoldoverMuzzleFX::BuildFlash(const UHoldoverGunData* Data, const FTransfor
 	// Hot core right at the crown, seen from any side.
 	const float CoreScale = (Data->MuzzleDevice == EHoldoverMuzzleDevice::Birdcage) ? 0.8f : 1.f;
 	Card(ECardMode::Facing, O + Fwd * (S * 0.2f), Fwd, FVector2D(S, S) * R(0.9f, 1.2f) * CoreScale, 1.15f, 10.f * B, RowCore, Hot);
+
+	if (Data->FlashHaloSize > 0.f && Data->FlashHaloBrightness > 0.f)
+	{
+		// A wide soft glow in the air round the muzzle. From behind the sights the slide or handguard covers the
+		// flame itself, but this spills out round the front of the gun, as the lit gas and dust do in real life.
+		const float Halo = S * Data->FlashHaloSize * R(0.85f, 1.15f);
+		Card(ECardMode::Facing, O + Fwd * (S * 0.35f), Fwd, FVector2D(Halo, Halo), 1.1f, 10.f * B * Data->FlashHaloBrightness,
+			RowCore, Tint, 1.4f, 1.6f);
+	}
 
 	if (bFaint)
 	{
@@ -499,6 +552,24 @@ void UHoldoverMuzzleFX::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		CameraLoc = Cam->GetCameraLocation();
 	}
 	const bool bFreeze = HoldoverDebug::FlashFreeze();
+
+	if (WarmupLeft > 0.f)
+	{
+		WarmupLeft -= DeltaTime;
+		if (WarmupLeft <= 0.f)
+		{
+			for (TArray<FCard>* Pool : { &FlashCards, &SmokeCards })
+			{
+				for (FCard& C : *Pool)
+				{
+					if (!C.bActive && C.Comp)
+					{
+						C.Comp->SetVisibility(false);
+					}
+				}
+			}
+		}
+	}
 
 	for (FCard& C : FlashCards)
 	{

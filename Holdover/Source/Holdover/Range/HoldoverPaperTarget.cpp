@@ -6,6 +6,7 @@
 #include "Core/HoldoverShapes.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "Scoring/HoldoverScoreSubsystem.h"
 
 AHoldoverPaperTarget::AHoldoverPaperTarget()
 {
@@ -86,7 +87,9 @@ void AHoldoverPaperTarget::BuildTarget()
 			Disc(R - Line, HoldoverShapes::Black);
 		}
 	}
-	// Small centre X mark.
+	// X ring: a thin white line inside the ten, and a small centre mark.
+	Disc(XRadius, HoldoverShapes::Paper);
+	Disc(XRadius - Line * 0.7f, HoldoverShapes::Black);
 	Disc(0.4f, HoldoverShapes::Paper);
 	FaceFrontX += Layer + Step;
 }
@@ -162,6 +165,13 @@ bool AHoldoverPaperTarget::ReceiveBulletHit(const FHoldoverBulletImpact& Impact,
 		Record.Ring = ScoreRadius(FMath::Sqrt(FaceY * FaceY + FaceZ * FaceZ), Impact.DiameterCm * 0.5f);
 		Record.FacePosition = FVector2D(-FaceY, FaceZ);
 		Record.Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+		Record.DiameterCm = Impact.DiameterCm;
+		const float Radius = FMath::Sqrt(FaceY * FaceY + FaceZ * FaceZ);
+		Record.bX = Radius - Impact.DiameterCm * 0.5f <= XRadius;
+		if (UHoldoverScoreSubsystem* Score = GetWorld() ? GetWorld()->GetSubsystem<UHoldoverScoreSubsystem>() : nullptr)
+		{
+			Record.Shot = Score->NotifyPaperHit(this, Record);
+		}
 		Hits.Add(Record);
 		OnHit.Broadcast(this, Record);
 
@@ -169,8 +179,8 @@ bool AHoldoverPaperTarget::ReceiveBulletHit(const FHoldoverBulletImpact& Impact,
 		{
 			const float Dist = Impact.Shooter.IsValid() ? FVector::Dist(Impact.Shooter->GetActorLocation(), GetActorLocation()) / 100.f : 0.f;
 			GEngine->AddOnScreenDebugMessage(-1, 4.f, FColor::Yellow,
-				FString::Printf(TEXT("%.0f m target: %d ring (%.1f cm right, %.1f cm up)"),
-					Dist, Record.Ring, Record.FacePosition.X, Record.FacePosition.Y));
+				FString::Printf(TEXT("%.0f m target: %d%s ring (%.1f cm right, %.1f cm up)"),
+					Dist, Record.Ring, Record.bX ? TEXT("X") : TEXT(""), Record.FacePosition.X, Record.FacePosition.Y));
 		}
 	}
 
@@ -189,4 +199,9 @@ void AHoldoverPaperTarget::ResetPaper()
 	Holes.Reset();
 	Hits.Reset();
 	NextHole = 0;
+}
+
+FVector AHoldoverPaperTarget::GetFaceCentre() const
+{
+	return GetActorTransform().TransformPosition(FVector(FaceFrontX, 0.f, CentreHeight));
 }
