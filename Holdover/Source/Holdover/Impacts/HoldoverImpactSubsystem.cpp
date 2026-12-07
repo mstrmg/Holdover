@@ -1362,7 +1362,9 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 		{
 			OutP = H.ImpactPoint;
 			OutN = H.ImpactNormal;
-			return H.GetComponent() && !H.GetComponent()->IsA<UInstancedStaticMeshComponent>();
+			// Not an instanced piece, and not the huge safety floor far under the woods map (where the ground has a gap).
+			return H.GetComponent() && !H.GetComponent()->IsA<UInstancedStaticMeshComponent>()
+				&& H.GetComponent()->Bounds.BoxExtent.X < 50000.0;
 		}
 		return false;
 	};

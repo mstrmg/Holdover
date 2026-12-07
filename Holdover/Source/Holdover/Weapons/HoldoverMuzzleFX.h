@@ -149,6 +149,9 @@ private:
 
 	bool bPoolReady = false;
 	bool bWarnedMissing = false;
+	/** Seconds left of the warm-up: the cards are drawn once, at zero brightness, so their shaders and render state
+	 *  are ready before the first real shot (the first flash of a session never showed). */
+	float WarmupLeft = 0.f;
 
 	// Light pulse of the last shot
 	float LightAge = 100.f;
