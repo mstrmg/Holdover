@@ -742,8 +742,10 @@ void UHoldoverAmbience::UpdateTimed(const FHoldoverEnvState& S, float DeltaTime)
 			{
 				const FHoldoverBirdSpecies& Sp = Species[Callers[FMath::RandRange(0, Callers.Num() - 1)]];
 				const FVector P = AroundListener(S, Sp.Distance.X, Sp.Distance.Y, Sp.Height.X, Sp.Height.Y);
-				// Scolds are the species' alarm set when there is one, otherwise its ordinary call.
-				if (!PlayOne(TEXT("Birds"), TEXT("Bird_") + Sp.Name + TEXT("_Alarm"), P, BirdVolume * Sp.Volume, 0.03f, NatureAtt))
+				// Scolds are the species' alarm set when there is one. Without one, only birds whose ordinary call is a
+				// harsh call anyway (jay, crow) fall back to it: a cardinal's song is not a scold.
+				const bool bCallIsHarsh = Sp.Name == TEXT("BlueJay") || Sp.Name == TEXT("Crow");
+				if (!PlayOne(TEXT("Birds"), TEXT("Bird_") + Sp.Name + TEXT("_Alarm"), P, BirdVolume * Sp.Volume, 0.03f, NatureAtt) && bCallIsHarsh)
 				{
 					PlayOne(TEXT("Birds"), TEXT("Bird_") + Sp.Name, P, BirdVolume * Sp.Volume, 0.03f, NatureAtt);
 				}

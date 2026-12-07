@@ -227,7 +227,7 @@ public:
 
 	/** Extra exposure at night (stops): a little brighter than a camera would see, like dark-adapted eyes. */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
-	float NightExposureBoost = 1.2f;
+	float NightExposureBoost = 0.4f;
 
 	/** Colour left at night (eyes lose colour in moonlight). */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
@@ -239,7 +239,7 @@ public:
 
 	/** Extra sky light at night (the moonlit sky), for dark-adapted eyes. 1 = what a camera would see. */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
-	float NightSkyBoost = 8.f;
+	float NightSkyBoost = 16.f;
 
 	/** How bright the visible night sky is kept, against what a camera would see (lower = darker sky). */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
@@ -259,7 +259,7 @@ public:
 
 	/** How much stronger that correction is at dusk than at dawn (dusk light is more violet). */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
-	float DuskTintScale = 1.8f;
+	float DuskTintScale = 2.6f;
 
 	/** Brightness of the cloud layer (multiplies its light). */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Sky")

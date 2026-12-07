@@ -875,7 +875,7 @@ void AHoldoverEnvironment::UpdateLighting()
 	{
 		UExponentialHeightFogComponent* F = Fog->GetComponent();
 		// The fog's own glow is not lit by anything, so it must follow the daylight by hand or it glows grey at night.
-		const float Ambient = FMath::Max(0.004f, FMath::Pow(EnvSmooth(-12.f, 8.f, SunE), 2.2f)) * Lk.SkyLight;
+		const float Ambient = FMath::Max(0.0012f, FMath::Pow(EnvSmooth(-12.f, 8.f, SunE), 2.2f)) * Lk.SkyLight;
 		const FLinearColor Grey(0.33f, 0.35f, 0.36f);
 		const float Wet = FMath::Clamp(Lk.CloudCover * 0.8f + State.Rain * 0.2f, 0.f, 1.f);
 		FLinearColor C = FLinearColor::LerpUsingHSV(BaseFogColor, Grey, Wet) * Ambient;
@@ -1004,9 +1004,9 @@ void AHoldoverEnvironment::UpdateMaterials(float DeltaSeconds)
 	const float SunUp = FMath::Pow(EnvSmooth(-3.f, 20.f, SunE), 1.3f);
 	const FLinearColor SunTint = FLinearColor::LerpUsingHSV(FLinearColor(1.f, 0.97f, 0.92f), FLinearColor(1.f, 0.55f, 0.32f), 1.f - EnvSmooth(2.f, 18.f, SunE));
 	const float Lit = BaseSunLux * SunUp * 0.11f * CloudBrightness / UE_PI;
-	const float Glow = 0.025f; // towns under the clouds at night (the orange-grey glow of New Jersey)
+	const float Glow = 0.006f; // towns under the clouds at night (the orange-grey glow of New Jersey)
 	FLinearColor CloudLit = SunTint * Lit * FMath::Lerp(1.f, 0.35f, Lk.CloudDarkness) + FLinearColor(1.f, 0.78f, 0.6f) * Glow * State.Night;
-	const float MoonLit = MoonLux * EnvSmooth(-1.f, 6.f, State.MoonElevation) * 0.2f / UE_PI;
+	const float MoonLit = MoonLux * EnvSmooth(-1.f, 6.f, State.MoonElevation) * 0.05f / UE_PI;
 	CloudLit += FLinearColor(0.8f, 0.85f, 1.f) * MoonLit;
 	CloudLit += FLinearColor(0.85f, 0.88f, 1.f) * State.Lightning * 3000.f;
 	const FLinearColor CloudShade = CloudLit * FMath::Lerp(0.55f, 0.14f, Lk.CloudDarkness);

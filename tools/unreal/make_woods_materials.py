@@ -260,7 +260,7 @@ float Under = (all(P > Lo) && all(P < Hi) && RoofMax.z > RoofMin.z) ? 1.0 : 0.0;
 float W = Wet * (1.0 - Under);
 // Puddles gather where the lane is worn to soil, in the low patches of the big noise, growing as it keeps raining.
 float Low = 1.0 - Macro;
-float Pd = smoothstep(1.0 - Pud * 0.28, 1.0 - Pud * 0.28 + 0.05, Low) * saturate(Soil * 1.6 + 0.1) * (1.0 - Under);
+float Pd = smoothstep(1.0 - Pud * 0.28, 1.0 - Pud * 0.28 + 0.02, Low) * saturate(Soil * 1.6 + 0.1) * (1.0 - Under);
 return float2(W, Pd);
 """
 
@@ -296,7 +296,9 @@ float2 Q = P.xy / 100.0;    // metres
     float Ring = sin((D - T * 0.45) * 40.0) * saturate(1.0 - T) * smoothstep(0.0, 0.03, D) * smoothstep(T * 0.45 + 0.02, T * 0.45 - 0.05, D);
     N.xy += normalize(F - C + 1e-4) * Ring * 0.15;
 }
-float3 Flat = lerp(Nrm, float3(0, 0, 1), M.y);
+// The ground's own bumps go flat well before the water gets glossy, so a half-filled patch never shows
+// bright glints of sky on every little ridge.
+float3 Flat = lerp(Nrm, float3(0, 0, 1), saturate(M.y * 4.0));
 return normalize(Flat + N * M.y * saturate(Rain * 3.0));
 """
     nrm = g.custom(ripples, [("Nrm", nrm, nrm_out), ("M", mask, ""), ("P", wp, ""), ("Time", tm, ""),

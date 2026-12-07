@@ -83,7 +83,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Ambience") float InsectVolume = 1.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Ambience") float RainVolume = 1.f;
 	UPROPERTY(Config, EditAnywhere, Category = "Ambience") float DistantVolume = 1.f;
-	UPROPERTY(Config, EditAnywhere, Category = "Ambience") float ThunderVolume = 1.6f;
+	UPROPERTY(Config, EditAnywhere, Category = "Ambience") float ThunderVolume = 1.35f;
 
 	/** Soft forest echo on the sounds placed in the world (birds, trees, critters). 0 = off. */
 	UPROPERTY(Config, EditAnywhere, Category = "Ambience") float ForestReverb = 0.6f;
