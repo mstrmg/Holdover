@@ -33,6 +33,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundConcurrency.h"
+#include "UObject/UObjectIterator.h"
 #include "UnrealClient.h"
 
 static TAutoConsoleVariable<int32> CVarImpactShots(
@@ -602,12 +603,12 @@ void UHoldoverImpactSubsystem::ImpactSteel(const FHitResult& Hit, const FVector&
 	}
 
 	// Lead dust: a grey ring of smoke that spreads along the plate.
-	const FLinearColor Lead(0.36f, 0.36f, 0.37f);
-	for (int32 i = 0; i < 3; ++i)
+	const FLinearColor Lead(0.2f, 0.2f, 0.21f);
+	for (int32 i = 0; i < 2; ++i)
 	{
 		const FVector Out = (N * 0.4f + FMath::VRand() * 0.8f).GetSafeNormal();
-		SpawnDust(Hit.ImpactPoint + N * 1.f, Out * Rand(120.f, 260.f) * S, 4.f * Cal, Rand(28.f, 45.f) * S, Rand(0.9f, 1.6f),
-			Rand(0.25f, 0.45f) * DustAmount, Lead, 0, 7, 10.f, 4.f);
+		SpawnDust(Hit.ImpactPoint + N * 1.f, Out * Rand(120.f, 260.f) * S, 3.f * Cal, Rand(12.f, 20.f) * FMath::Sqrt(S), Rand(0.5f, 0.9f),
+			Rand(0.08f, 0.14f) * DustAmount, Lead, 0, 7, 10.f, 4.f);
 	}
 
 	// Jacketed rifle bullets throw sparks and a short flash; lead pistol bullets only now and then a dull orange spark.
@@ -658,7 +659,7 @@ void UHoldoverImpactSubsystem::ImpactWood(const FHitResult& Hit, const FVector& 
 	const FLinearColor Tint(Rand(0.85f, 1.1f), Rand(0.85f, 1.05f), Rand(0.8f, 1.f), 1.f);
 	if (bBark)
 	{
-		const float W = 12.f * S * Rand(0.8f, 1.2f);
+		const float W = 8.f * FMath::Sqrt(S) * Rand(0.8f, 1.2f);
 		AddMark(EAtlas::Wood, 8 + FMath::RandRange(0, 3), Hit, Hit.ImpactPoint, N, W, W * 1.2f, Depth, Roll, Tint);
 	}
 	else if (bExit)
@@ -720,10 +721,10 @@ void UHoldoverImpactSubsystem::ImpactGround(const FHitResult& Hit, const FVector
 	const float Stretch = FMath::Clamp(1.f / SinA, 1.f, 2.2f);
 
 	int32 Frame0 = 0;
-	FLinearColor Soil(0.15f, 0.11f, 0.075f), DryDust(0.3f, 0.25f, 0.19f);
+	FLinearColor Soil(0.12f, 0.08f, 0.05f), DryDust(0.2f, 0.15f, 0.1f);
 	switch (Surface)
 	{
-	case EHoldoverImpactSurface::Litter: Frame0 = 4; DryDust = FLinearColor(0.3f, 0.24f, 0.17f); break;
+	case EHoldoverImpactSurface::Litter: Frame0 = 4; DryDust = FLinearColor(0.2f, 0.15f, 0.1f); break;
 	case EHoldoverImpactSurface::Grass: Frame0 = 12; break;
 	case EHoldoverImpactSurface::Moss: Frame0 = 14; Soil = FLinearColor(0.12f, 0.1f, 0.07f); break;
 	default: break;
@@ -743,10 +744,10 @@ void UHoldoverImpactSubsystem::ImpactGround(const FHitResult& Hit, const FVector
 	const int32 Puffs = FMath::RandRange(2, 4);
 	for (int32 i = 0; i < Puffs; ++i)
 	{
-		SpawnDust(Hit.ImpactPoint + N * 3.f, RandomInCone(Throw, 30.f) * Rand(120.f, 320.f) * FMath::Sqrt(S), Rand(8.f, 14.f) * S, Rand(45.f, 80.f) * S,
-			Rand(2.2f, 4.f), Rand(0.35f, 0.55f) * DustAmount, DryDust, 0, 7, 12.f, 2.5f, Rand(0.f, 0.04f));
+		SpawnDust(Hit.ImpactPoint + N * 3.f, RandomInCone(Throw, 30.f) * Rand(120.f, 320.f) * FMath::Sqrt(S), Rand(6.f, 10.f) * S, Rand(25.f, 45.f) * S,
+			Rand(1.8f, 3.2f), Rand(0.16f, 0.26f) * DustAmount, DryDust, 0, 7, 12.f, 2.5f, Rand(0.f, 0.04f));
 	}
-	SpawnDust(Hit.ImpactPoint + N * 10.f, Throw * 60.f, 30.f * S, 150.f * S, Rand(5.f, 8.f), 0.14f * DustAmount, DryDust, 12, 15, 6.f, 1.5f, 0.15f);
+	SpawnDust(Hit.ImpactPoint + N * 10.f, Throw * 60.f, 20.f * S, 80.f * S, Rand(4.f, 6.f), 0.06f * DustAmount, DryDust, 12, 15, 6.f, 1.5f, 0.15f);
 
 	const FParticle Floor = MakeFloor(Hit, true);
 	FBitSpec Clods;
@@ -803,15 +804,15 @@ void UHoldoverImpactSubsystem::ImpactHard(const FHitResult& Hit, const FVector& 
 	const bool bRifle = Speed >= RifleSpeed;
 
 	const float W = (bGravel ? Rand(12.f, 16.f) : Rand(9.f, 13.f)) * S;
-	AddMark(EAtlas::Ground, 8 + FMath::RandRange(0, 3), Hit, Hit.ImpactPoint, N, W * FMath::Clamp(1.f / SinA, 1.f, 1.8f), W, 10.f, AlongRoll(N, Dir),
+	AddMark(EAtlas::Ground, (bGravel ? 10 : 8) + FMath::RandRange(0, 1), Hit, Hit.ImpactPoint, N, W * FMath::Clamp(1.f / SinA, 1.f, 1.8f), W, 10.f, AlongRoll(N, Dir),
 		FLinearColor(Rand(0.9f, 1.05f), Rand(0.9f, 1.05f), Rand(0.9f, 1.05f), 1.f));
 
-	const FLinearColor Powder = bGravel ? FLinearColor(0.34f, 0.32f, 0.28f) : FLinearColor(0.44f, 0.43f, 0.41f);
+	const FLinearColor Powder = bGravel ? FLinearColor(0.22f, 0.2f, 0.17f) : FLinearColor(0.3f, 0.29f, 0.27f);
 	SpawnJet(Hit.ImpactPoint, Throw, 5.f * S, 26.f * S, Rand(0.15f, 0.3f), 0.6f * DustAmount, Powder);
 	for (int32 i = 0; i < 2; ++i)
 	{
-		SpawnDust(Hit.ImpactPoint + N * 2.f, RandomInCone(Throw, 35.f) * Rand(150.f, 350.f), 5.f * S, Rand(30.f, 50.f) * S, Rand(1.5f, 2.6f),
-			Rand(0.3f, 0.45f) * DustAmount, Powder, 0, 7, 8.f, 3.f);
+		SpawnDust(Hit.ImpactPoint + N * 2.f, RandomInCone(Throw, 35.f) * Rand(150.f, 350.f), 4.f * S, Rand(18.f, 30.f) * S, Rand(1.2f, 2.f),
+			Rand(0.15f, 0.25f) * DustAmount, Powder, 0, 7, 8.f, 3.f);
 	}
 	const FParticle Floor = MakeFloor(Hit, bGravel);
 	FBitSpec Chips;
@@ -1312,6 +1313,7 @@ void UHoldoverImpactSubsystem::Tick(float DeltaTime)
 
 void UHoldoverImpactSubsystem::PlaceTestCamera(const FVector& At, const FVector& LookAt)
 {
+	HideOccluders(At, LookAt);
 	if (TestCamera)
 	{
 		TestCamera->SetActorLocationAndRotation(At, (LookAt - At).Rotation());
@@ -1322,6 +1324,80 @@ void UHoldoverImpactSubsystem::PlaceTestCamera(const FVector& At, const FVector&
 				PC->PlayerCameraManager->SetGameCameraCutThisFrame(); // no motion blur or eye-adaptation smear from the jump
 			}
 		}
+	}
+}
+
+void UHoldoverImpactSubsystem::HideOccluders(const FVector& From, const FVector& To)
+{
+	// Test pictures only: ferns, grass and trees have no collision, so the line-of-fire check can't see them, and from
+	// the side they often stand between the camera and the strike. Hide whatever plant does (not rocks, logs or the
+	// ground, which stop bullets and belong in the picture).
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const FVector Seg = To - From;
+	const float Len = static_cast<float>(Seg.Size());
+	if (Len < 1.f)
+	{
+		return;
+	}
+	const FVector Dir = Seg / Len;
+	auto Blocks = [&](const FVector& C, float Radius)
+	{
+		const float T = static_cast<float>(FVector::DotProduct(C - From, Dir));
+		if (T < 5.f || T > Len - 15.f)
+		{
+			return false; // behind the camera, or right at the strike
+		}
+		return FVector::DistSquared(From + Dir * T, C) < FMath::Square(Radius);
+	};
+	int32 Hidden = 0;
+	for (TObjectIterator<UPrimitiveComponent> It; It; ++It)
+	{
+		UPrimitiveComponent* C = *It;
+		if (!C || C->GetWorld() != World || !C->IsVisible() || C->GetCollisionEnabled() != ECollisionEnabled::NoCollision)
+		{
+			continue;
+		}
+		if (C->GetOwner() == TestCamera || C->IsA<UDecalComponent>())
+		{
+			continue;
+		}
+		if (UInstancedStaticMeshComponent* ISM = Cast<UInstancedStaticMeshComponent>(C))
+		{
+			if (ISM == DustISM || ISM == BitsISM || ISM == SparkISM || !ISM->GetStaticMesh())
+			{
+				continue;
+			}
+			const float MeshR = static_cast<float>(ISM->GetStaticMesh()->GetBounds().SphereRadius);
+			for (int32 i = 0; i < ISM->GetInstanceCount(); ++i)
+			{
+				FTransform T;
+				if (!ISM->GetInstanceTransform(i, T, true) || T.GetScale3D().IsNearlyZero())
+				{
+					continue;
+				}
+				const FVector Ctr = T.TransformPosition(ISM->GetStaticMesh()->GetBounds().Origin);
+				if (Blocks(Ctr, MeshR * static_cast<float>(T.GetMaximumAxisScale()) * 0.8f))
+				{
+					T.SetScale3D(FVector(0.001f));
+					ISM->UpdateInstanceTransform(i, T, true, true, true);
+					++Hidden;
+				}
+			}
+		}
+		else if (C->Bounds.SphereRadius < 800.0 && Blocks(C->Bounds.Origin, static_cast<float>(C->Bounds.SphereRadius) * 0.7f)
+			&& !C->Bounds.GetBox().ExpandBy(30.0).IsInside(To))
+		{
+			C->SetVisibility(false, true);
+			++Hidden;
+		}
+	}
+	if (Hidden > 0)
+	{
+		TestLog.Add(FString::Printf(TEXT("camera: hid %d plants in the way"), Hidden));
 	}
 }
 
@@ -1465,7 +1541,7 @@ void UHoldoverImpactSubsystem::BuildTestStations()
 				}
 				else
 				{
-					W = (X == 10.f && Y == 0.f) ? 1.f : 0.f;
+					W = (X == 10.f && Y == (&K - Kinds) * 2.f - 4.f) ? 1.f : 0.f; // gray range: one spot each, 2 m apart
 				}
 				W -= FMath::Abs(Y) * 0.02f + X * 0.004f; // prefer the lane centre and spots near the shooter
 				W -= 0.3f * FMath::Abs(Y - (&K - Kinds) * 2.f + 4.f) / 5.f; // keep the stations apart

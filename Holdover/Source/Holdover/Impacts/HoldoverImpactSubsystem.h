@@ -276,6 +276,7 @@ private:
 	};
 	void BuildTestStations();
 	void PlaceTestCamera(const FVector& At, const FVector& LookAt);
+	void HideOccluders(const FVector& From, const FVector& To);
 	void TestScreenshot(const FString& Label);
 
 	TArray<FTestStation> TestStations;

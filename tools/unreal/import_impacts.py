@@ -115,8 +115,31 @@ def link(a, a_out, b, b_in):
         log("could not connect %s.%s -> %s.%s" % (type(a).__name__, a_out, type(b).__name__, b_in))
 
 
-def subuv(mat, frame_expr, x, y):
-    uv = expr(mat, unreal.MaterialExpressionTextureCoordinate, x - 250, y)
+CARD_UV = """// The engine plane is 100 x 100 around its centre. Texture V runs from the card's -X end (V = 1, the image's
+// bottom row, where a jet frame starts) to its +X end (V = 0), U across it.
+return float2(P.y / 100.0 + 0.5, 0.5 - P.x / 100.0);"""
+
+
+def card_uv(mat, x, y):
+    """Texture coordinates from the card's own local position (falls back to the mesh UVs if that fails)."""
+    try:
+        pos = expr(mat, unreal.MaterialExpressionPreSkinnedLocalPosition, x - 300, y)
+        interp = expr(mat, unreal.MaterialExpressionVertexInterpolator, x - 150, y)
+        if not mel.connect_material_expressions(pos, "", interp, ""):
+            raise RuntimeError("interpolator input")
+        c = expr(mat, unreal.MaterialExpressionCustom, x, y, code=CARD_UV, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+        i_p = unreal.CustomInput()
+        i_p.set_editor_property("input_name", "P")
+        c.set_editor_property("inputs", [i_p])
+        link(interp, "", c, "P")
+        return c
+    except Exception as e:  # noqa
+        log("card UVs from local position failed (%s): using mesh UVs" % e)
+        return None
+
+
+def subuv(mat, frame_expr, x, y, uv_expr=None):
+    uv = uv_expr or expr(mat, unreal.MaterialExpressionTextureCoordinate, x - 250, y)
     c = expr(mat, unreal.MaterialExpressionCustom, x, y, code=SUBUV, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT2)
     i_uv = unreal.CustomInput()
     i_uv.set_editor_property("input_name", "UV")
@@ -240,7 +263,10 @@ def build_dust_material():
     instanced(mat)
     setp(mat, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     setp(mat, "two_sided", True)
-    setp(mat, "translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
+    # Lit per pixel like a surface, so dust in the shade of the trees is shaded too (volumetric lighting missed the
+    # canopy's shadow and made puffs glow).
+    mode = getattr(unreal.TranslucencyLightingMode, "TLM_SURFACE_PER_PIXEL_LIGHTING", None)
+    setp(mat, "translucency_lighting_mode", mode if mode is not None else unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
     frame = custom_data(mat, 0, -900, 0)
     opacity = custom_data(mat, 1, -400, 300, 0.3)
     r = custom_data(mat, 2, -700, -400, 0.3)
@@ -253,7 +279,7 @@ def build_dust_material():
     link(rg, "", rgb, "A")
     link(b, "", rgb, "B")
     mel.connect_material_property(rgb, "", MP.MP_BASE_COLOR)
-    uvs = subuv(mat, frame, -650, 0)
+    uvs = subuv(mat, frame, -650, 0, uv_expr=card_uv(mat, -1150, 0))
     tex = tex_sample(mat, unreal.load_asset(DEST + "/T_ImpactDust"), uvs, -350, 0, unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE)
     m1 = expr(mat, unreal.MaterialExpressionMultiply, -100, 150)
     link(tex, "R", m1, "A")
@@ -306,15 +332,23 @@ def build_spark_material():
     link(m1, "", m2, "A")
     link(bright, "", m2, "B")
     gain = expr(mat, unreal.MaterialExpressionConstant, -400, 150, r=6.0)
-    m3 = expr(mat, unreal.MaterialExpressionMultiply, -100, 50)
-    link(m2, "", m3, "A")
-    link(gain, "", m3, "B")
+    m3a = expr(mat, unreal.MaterialExpressionMultiply, -100, 50)
+    link(m2, "", m3a, "A")
+    link(gain, "", m3a, "B")
+    # Fade where the flash card cuts into the plate, so it never ends in a straight edge.
+    soft = expr(mat, unreal.MaterialExpressionDepthFade, -250, 250)
+    setp(soft, "fade_distance_default", 3.0)
+    m3 = expr(mat, unreal.MaterialExpressionMultiply, -50, 120)
+    link(m3a, "", m3, "A")
+    link(soft, "", m3, "B")
     out = m3
     try:
         # Brightness relative to how the eye is adapted, like the muzzle flash: sparks read in sun and shade alike.
         eye = expr(mat, unreal.MaterialExpressionEyeAdaptationInverse, 100, 50)
-        if mel.connect_material_expressions(m3, "", eye, "LightValueMultiplier"):
+        if mel.connect_material_expressions(m3, "", eye, ""):  # its one input (LightValueInput in 5.8)
             out = eye
+        else:
+            log("EyeAdaptationInverse input not connected; spark brightness is absolute")
     except Exception as e:  # noqa
         log("no EyeAdaptationInverse node: %s" % e)
     mel.connect_material_property(out, "", MP.MP_EMISSIVE_COLOR)

@@ -228,15 +228,16 @@ def paper_entry(k, rifle):
     fib = rays(th, r, 70, (R * 1.03, R * 1.1), (0.0025, 0.005), s + 3, start=R * 0.75, taper=0.8)
     fib = fib * smoothstep(R * 0.8, R * 0.93, r) * (0.4 + 0.6 * fbm(u * 9, v * 9, 3, 6, seed=s + 9))
     # Bullet wipe: grey-black lubricant and powder rubbed off the bullet, a ring just outside the hole.
-    wipe_w = (0.035 if rifle else 0.075) * (0.75 + 0.5 * angle_noise(th, 5, 3, s + 4))
-    wipe = smoothstep(edge + wipe_w, edge, r) * (0.55 + 0.45 * fbm(u * 3, v * 3, 4, 6, seed=s + 5))
-    wipe *= (0.55 if rifle else 0.85)
+    wipe_w = (0.025 if rifle else 0.05) * (0.75 + 0.5 * angle_noise(th, 5, 3, s + 4))
+    wipe = smoothstep(edge + wipe_w, edge + wipe_w * 0.35, r) * (0.7 + 0.3 * fbm(u * 3, v * 3, 4, 6, seed=s + 5))
+    wipe *= (0.7 if rifle else 0.95)
     # Inside, from the edge in: the torn paper itself (the white stock under the ink, pushed inward as a grey ragged
     # lip), then the torn wall of the cardboard backer (light brown fibre), then the dark tunnel. This lip is what makes
     # a hole in the black bull readable: real holes in black show a grey-white ring of torn fibre, not a dark dot.
-    lip_in = edge * (0.84 + 0.08 * angle_noise(th, 24, 3, s + 10))
+    lip_in = edge * (0.74 + 0.2 * angle_noise(th, 11, 4, s + 10))
     lip = smoothstep(lip_in - 0.006, lip_in + 0.006, r) * hole
-    lip *= 0.55 + 0.45 * fbm(u * 14, v * 14, 3, 6, seed=s + 11)
+    lip *= 0.45 + 0.55 * fbm(u * 14, v * 14, 3, 6, seed=s + 11)
+    lip *= smoothstep(0.2, 0.55, angle_noise(th, 6, 3, s + 14))  # torn away in places, not a neat grommet
     wall_in = edge * (0.6 + 0.1 * angle_noise(th, 12, 3, s + 13))
     wall = smoothstep(wall_in - 0.01, wall_in + 0.02, r) * hole * (1 - lip)
     core = 0.015 + 0.025 * fbm(u * 6, v * 6, 4, 8, seed=s + 6)
@@ -261,17 +262,17 @@ def paper_exit(k):
     R = HOLE_R * 1.05
     petals = rays(th, r, int(rng.integers(4, 8)), (R * 1.6, R * 2.6), (0.05, 0.11), s, start=0.0, taper=1.1)
     tornr = R * (1 + 0.35 * angle_noise(th, 9, 4, s + 1)) + petals * 0.25
-    hole = smoothstep(tornr * 0.62 + 0.01, tornr * 0.62 - 0.01, r)
+    hole = smoothstep(tornr * 0.75 + 0.01, tornr * 0.75 - 0.01, r)
     flap = smoothstep(tornr + 0.02, tornr - 0.03, r) * (1 - hole)
     fibres = fbm(u * 10, v * 10, 4, 10, seed=s + 2)
     fresh = col((0.62, 0.5, 0.36), u.shape)  # torn cardboard inside is lighter
     fresh = fresh * (0.75 + 0.5 * fibres[..., None])
-    rgb = mix(fresh, col((0.025, 0.02, 0.015), u.shape), hole)
+    rgb = mix(fresh * 1.15, col((0.008, 0.006, 0.005), u.shape), hole)  # lighter torn flaps round a black opening
     lift = flap * (0.6 + 0.4 * fbm(u * 5, v * 5, 3, 6, seed=s + 3))
     crumbs = blobs(u, v, 26, 0.004, 0.014, R * 0.9, s + 4, cluster_r=R * 1.3)
     rgb = mix(rgb, fresh * 0.9, crumbs * (1 - hole))
     alpha = np.maximum(np.maximum(hole, flap), crumbs * 0.8)
-    height = lift * 0.03 * smoothstep(tornr, tornr * 0.62, r) - hole * 0.03
+    height = lift * 0.05 * smoothstep(tornr, tornr * 0.75, r) - hole * 0.04
     rough = np.full_like(u, 0.9)
     return rgb, alpha, height, rough, np.zeros_like(u)
 
@@ -357,12 +358,14 @@ def steel_smear(k):
     u, v = frame_coords()
     s = 5000 + k * 11
     x = u + 0.55  # starts left, runs right
-    w = 0.05 + 0.08 * smoothstep(0, 1.2, x)
+    w = 0.045 * (1 + 0.8 * smoothstep(0, 0.35, x)) * (1 - 0.65 * smoothstep(0.45, 1.35, x))
     across = v + 0.04 * (fbm(u * 2, v * 0 + k, 3, 3, seed=s) - 0.5)
-    body = smoothstep(w, w * 0.3, np.abs(across)) * smoothstep(-0.05, 0.05, x) * smoothstep(1.45, 0.7, x)
+    env = np.sqrt(np.clip(1 - ((x - 0.68) / 0.74) ** 2, 0, 1))  # rounded at both ends, nothing cut square
+    body = smoothstep(w, w * 0.3, np.abs(across)) * env
     streaks = fbm(u * 0.6, v * 18, 3, 6, seed=s + 1)
     lead = body * smoothstep(0.35, 0.7, streaks + 0.25 * (1 - smoothstep(0, 0.5, x)))
-    paint = smoothstep(w * 1.6, w * 0.8, np.abs(across)) * smoothstep(-0.1, 0.02, x) * smoothstep(1.6, 0.8, x)
+    env_p = np.sqrt(np.clip(1 - ((x - 0.68) / 0.82) ** 2, 0, 1))
+    paint = smoothstep(w * 1.6, w * 0.8, np.abs(across)) * env_p
     rgb = mix(col(BARE, u.shape), col(LEAD, u.shape), lead)
     alpha = np.maximum(paint, lead)
     height = -body * 0.01 * smoothstep(0.6, 0.0, x)
@@ -433,7 +436,7 @@ def bark_hit(k):
     u, v = frame_coords()
     s = 8000 + k * 13
     r, th = polar(u, v * 1.2)
-    R = 0.32 * (0.8 + 0.6 * angle_noise(th, 7, 4, s))
+    R = 0.32 * (0.6 + 0.9 * angle_noise(th, 7, 4, s))
     off = smoothstep(R + 0.03, R - 0.03, r)
     hole = smoothstep(0.075, 0.055, polar(u, v)[0] * (0.9 + 0.25 * angle_noise(th, 9, 3, s + 1)))
     sap = col(SAP, u.shape) * (0.75 + 0.4 * fbm(u * 2, v * 22, 3, 5, seed=s + 2))[..., None]
@@ -474,7 +477,7 @@ def build_wood():
 
 
 # =============================================================== ground
-SOIL = (0.075, 0.058, 0.042)
+SOIL = (0.07, 0.045, 0.027)  # fresh forest soil: dark and warm (round 3: the old grey-brown read purple-blue)
 
 
 def dirt_crater(k):
@@ -485,17 +488,21 @@ def dirt_crater(k):
     pit = smoothstep(R, R * 0.3, r)
     rimw = R * 0.6
     rim = np.exp(-((r - R * 1.15) / rimw) ** 2)
-    throw = rays(th, r, 24, (0.35, 0.85), (0.03, 0.08), s + 1, start=0.1, taper=1.0)
+    throw = rays(th, r, 18, (0.28, 0.55), (0.02, 0.05), s + 1, start=0.12, taper=1.2)
+    throw *= 0.5 + 0.5 * fbm(u * 8, v * 8, 3, 6, seed=s + 5)  # broken up, not painted strokes
     crumbs = blobs(u, v, 140, 0.004, 0.018, 0.2, s + 2, cluster_r=R)
     moist = fbm(u * 5, v * 5, 4, 6, seed=s + 3)
     soil = col(SOIL, u.shape) * (0.7 + 0.6 * moist)[..., None]
-    rgb = mix(soil, soil * 0.45, pit)
-    rgb = mix(rgb, soil * 1.2, crumbs * 0.6)
-    alpha = np.clip(smoothstep(R * 1.6, R * 0.6, r) * 0.95 + throw * 0.55 + crumbs * 0.8, 0, 1)
+    # The hole itself is near black (a shadowed tunnel); the crater wall is churned, lighter, drier soil.
+    hole = smoothstep(R * 0.45, R * 0.2, r)
+    rgb = mix(soil * 1.25, soil * 0.5, pit)
+    rgb = mix(rgb, col((0.012, 0.009, 0.006), u.shape), hole)
+    rgb = mix(rgb, soil * 1.4, crumbs * 0.6 * (1 - pit))
+    alpha = np.clip(smoothstep(R * 1.5, R * 0.7, r) * 0.95 + throw * 0.35 + crumbs * 0.8, 0, 1)
     alpha *= 0.6 + 0.4 * smoothstep(0.2, 0.6, fbm(u * 6, v * 6, 3, 6, seed=s + 4)) + 0.4 * pit
     alpha = np.clip(alpha, 0, 1)
-    height = -pit * 0.08 + rim * 0.03 + crumbs * 0.01
-    rough = 0.75 - pit * 0.2  # freshly turned earth is damp
+    height = -pit * 0.08 - hole * 0.05 + rim * 0.03 + crumbs * 0.01
+    rough = 0.92 - hole * 0.1  # matte: a glossy mark mirrors the sky and turns blue
     return rgb, alpha, height, rough, np.zeros_like(u)
 
 
@@ -521,12 +528,12 @@ def litter_strike(k):
         pieces = np.maximum(pieces, (leaf > 0) * g.uniform(0.6, 1.0))
     soil = col(SOIL, u.shape) * (0.6 + 0.6 * fbm(u * 6, v * 6, 4, 6, seed=s + 2))[..., None]
     rgb = mix(soil, soil * 0.5, hole * 0.7)
-    litter = col((0.24, 0.16, 0.09), u.shape) * (0.7 + 0.5 * fbm(u * 9, v * 9, 3, 6, seed=s + 3))[..., None]
+    litter = col((0.2, 0.12, 0.055), u.shape) * (0.7 + 0.5 * fbm(u * 9, v * 9, 3, 6, seed=s + 3))[..., None]
     rgb = mix(rgb, litter, pieces * (1 - hole))
     crumbs = blobs(u, v, 60, 0.004, 0.012, 0.15, s + 4, cluster_r=R)
     alpha = np.clip(smoothstep(R * 1.5, R * 0.7, r) + pieces * 0.9 + crumbs * 0.7, 0, 1)
     height = -hole * 0.06 + pieces * 0.015
-    return rgb, alpha, height, np.full_like(u, 0.85) - hole * 0.15, np.zeros_like(u)
+    return rgb, alpha, height, np.full_like(u, 0.92) - hole * 0.05, np.zeros_like(u)
 
 
 def stone_chip(k):
@@ -543,10 +550,20 @@ def stone_chip(k):
     streak = rays(th, r, 14, (0.22, 0.4), (0.006, 0.016), s + 2, start=0.13)
     flakes = blobs(u, v, 24, 0.01, 0.03, 0.12, s + 3, cluster_r=R)
     lead = smoothstep(R * 0.6, 0.0, r) * (k % 2 == 0)
-    fresh = col((0.24, 0.235, 0.22), u.shape) * (0.85 + 0.3 * fbm(u * 8, v * 8, 3, 6, seed=s + 4))[..., None]
-    rgb = mix(fresh, fresh * 0.45, centre * 0.8)
-    rgb = mix(rgb, col((0.12, 0.12, 0.125), u.shape), lead * 0.6)
-    alpha = np.maximum(np.maximum(pit * 0.95, powder * 0.3), np.maximum(streak * 0.45, flakes * 0.7))
+    gravel = k >= 10
+    if gravel:
+        # Gravel: stones knocked out of place leave a dark pit of fines and damp soil, a few bright fresh breaks.
+        fresh = col((0.06, 0.05, 0.04), u.shape) * (0.8 + 0.4 * fbm(u * 8, v * 8, 3, 6, seed=s + 4))[..., None]
+        rgb = mix(fresh, fresh * 0.5, centre)
+        rgb = mix(rgb, col((0.2, 0.19, 0.17), u.shape), flakes * 0.6)
+        powder = powder * 0.4
+    else:
+        # Rock: a crushed crater of fresh, lighter stone, a dark shadowed centre, powder blown round it.
+        fresh = col((0.25, 0.245, 0.23), u.shape) * (0.85 + 0.3 * fbm(u * 8, v * 8, 3, 6, seed=s + 4))[..., None]
+        rgb = mix(fresh, fresh * 0.35, centre * 0.9)
+        rgb = mix(rgb, col((0.12, 0.12, 0.125), u.shape), lead * 0.6)
+        powder = powder * 1.1
+    alpha = np.maximum(np.maximum(pit * 0.95, powder * 0.35), np.maximum(streak * 0.5, flakes * 0.75))
     alpha = np.clip(alpha, 0, 1)
     height = -pit * 0.05 - flakes * 0.01
     return rgb, alpha, height, np.full_like(u, 0.9), lead * 0.4
@@ -559,14 +576,22 @@ def turf_tear(k):
     R = 0.17 * (0.8 + 0.5 * angle_noise(th, 6, 4, s))
     hole = smoothstep(R, R * 0.35, r)
     soil = col(SOIL, u.shape) * (0.6 + 0.6 * fbm(u * 6, v * 6, 4, 6, seed=s + 1))[..., None]
-    bits = rays(th, r, 34, (0.18, 0.42), (0.004, 0.009), s + 2, start=0.12, bend=0.4)
-    green = col((0.07, 0.12, 0.03) if k < 14 else (0.09, 0.13, 0.035), u.shape)
-    rgb = mix(soil, soil * 0.5, hole * 0.6)
-    rgb = mix(rgb, green * (0.6 + 0.6 * fbm(u * 9, v * 9, 3, 6, seed=s + 3))[..., None], bits)
-    crumbs = blobs(u, v, 80, 0.004, 0.013, 0.2, s + 4, cluster_r=R)
-    alpha = np.clip(smoothstep(R * 1.5, R * 0.75, r) + bits * 0.9 + crumbs * 0.7, 0, 1)
-    height = -hole * 0.06 + bits * 0.01
-    return rgb, alpha, height, np.full_like(u, 0.8), np.zeros_like(u)
+    g = np.random.default_rng(s + 2)
+    bits = np.zeros_like(u)
+    for i in range(10):  # short cut blades (grass) or torn moss tufts, each its own way
+        bits = np.maximum(bits, blobs(u, v, 3, 0.006, 0.012, R * 0.8, s + 20 + i, cluster_r=R * 1.1,
+                                      aspect=(5.0 if k < 14 else 1.6), angle=g.uniform(0, math.pi)))
+    bits *= smoothstep(0.3, 0.6, fbm(u * 7, v * 7, 3, 6, seed=s + 5))
+    green = col((0.035, 0.05, 0.016) if k < 14 else (0.04, 0.055, 0.02), u.shape)  # torn, crushed, in shadow
+    hole_dark = smoothstep(R * 0.5, R * 0.2, r)
+    rgb = mix(soil * 1.2, soil * 0.5, hole * 0.7)
+    rgb = mix(rgb, col((0.012, 0.009, 0.006), u.shape), hole_dark)
+    rgb = mix(rgb, green * (0.6 + 0.6 * fbm(u * 9, v * 9, 3, 6, seed=s + 3))[..., None], bits * (1 - hole))
+    crumbs = blobs(u, v, 50, 0.004, 0.012, 0.12, s + 4, cluster_r=R)
+    edge = smoothstep(R * 1.35, R * 0.85, r) * (0.6 + 0.4 * angle_noise(th, 9, 3, s + 6))
+    alpha = np.clip(np.maximum(edge, hole) + bits * 0.6 + crumbs * 0.6, 0, 1)
+    height = -hole * 0.06 - hole_dark * 0.04 + bits * 0.008
+    return rgb, alpha, height, np.full_like(u, 0.92), np.zeros_like(u)
 
 
 def build_ground():
@@ -691,9 +716,17 @@ def dust_frame(k):
             cx, cy = g.normal(0, 0.18), g.normal(0, 0.18)
             rad = g.uniform(0.25, 0.45)
             d = np.maximum(d, np.clip(1 - ((u - cx) ** 2 + (v - cy) ** 2) / rad ** 2, 0, 1))
-        turb = fbm(u * 2, v * 2, 5, 3, seed=s + 1)
-        dens = smoothstep(0.1, 0.8, d * (0.55 + 0.9 * turb))
-        dens *= 0.65 + 0.35 * fbm(u * 6, v * 6, 4, 6, seed=s + 2)
+        # Domain-warped so the edge frays into wisps instead of reading as overlapping discs.
+        wu = u + 0.25 * (fbm(u * 3, v * 3, 4, 3, seed=s + 3) - 0.5)
+        wv = v + 0.25 * (fbm(u * 3 + 7, v * 3, 4, 3, seed=s + 4) - 0.5)
+        d = np.zeros_like(u)
+        for _ in range(7):
+            cx, cy = g.normal(0, 0.16), g.normal(0, 0.16)
+            rad = g.uniform(0.3, 0.5)
+            d = np.maximum(d, np.clip(1 - ((wu - cx) ** 2 + (wv - cy) ** 2) / rad ** 2, 0, 1))
+        turb = fbm(u * 3, v * 3, 5, 3, seed=s + 1)
+        dens = smoothstep(0.05, 0.9, d ** 1.5 * (0.4 + 1.0 * turb))
+        dens *= 0.5 + 0.5 * fbm(u * 8, v * 8, 4, 6, seed=s + 2)
     elif k < 12:
         # Jet of soil thrown up from the bottom centre: a fan of streaks, dense near the ground.
         x, y = u, v + 0.95
