@@ -451,6 +451,13 @@ def import_sounds():
             tasks.append(t)
         if tasks:
             assets.import_asset_tasks(tasks)
+        # Sounds dropped from the build (fewer cuts of a recording) must go too: the game loads every _NN by name.
+        keep = {os.path.splitext(os.path.basename(f))[0] for f in files}
+        for path in eal.list_assets(dest, recursive=False, include_folder=False):
+            name = path.rsplit("/", 1)[-1].split(".")[0]
+            if name.startswith("SW_") and name not in keep:
+                eal.delete_asset(path.split(".")[0])
+                log("removed leftover " + name)
         for f in files:
             name = os.path.splitext(os.path.basename(f))[0]
             prefix = name[3:].rsplit("_", 1)[0]

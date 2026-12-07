@@ -5,7 +5,7 @@
  ["Birds", "Bird_Cardinal", 147594, "calls", {"max": 4, "highpass": 1200, "gap": 0.6, "min_len": 0.8}],
  ["Birds", "Bird_Wren", 636744, "calls", {"max": 9, "highpass": 1000, "min_len": 0.6}],
  ["Birds", "Bird_Wren_Alarm", 213341, "calls", {"max": 6, "highpass": 1200, "gap": 0.25, "min_len": 0.5}],
- ["Birds", "Bird_Chickadee", 572718, "calls", {"start": 28, "max": 4, "highpass": 1500, "lowpass": 6000, "gap": 0.5, "min_len": 0.5, "max_len": 1.6}],
+ ["Birds", "Bird_Chickadee", 572718, "calls", {"start": 28.75, "end": 33, "max": 2, "highpass": 1500, "lowpass": 6000, "gap": 0.5, "min_len": 0.5, "max_len": 1.6}],
  ["Birds", "Bird_Chickadee_Alarm", 616954, "calls", {"max": 8, "highpass": 1500, "min_len": 0.5, "max_len": 2.5}],
  ["Birds", "Bird_Towhee", 182543, "calls", {"max": 8, "highpass": 1000, "min_len": 0.6}],
  ["Birds", "Bird_Towhee", 150113, "calls", {"max": 4, "highpass": 1000, "lowpass": 7000, "min_len": 0.6}],

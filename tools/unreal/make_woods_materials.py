@@ -81,7 +81,8 @@ class Graph:
         return n
 
     def c(self, a, a_out, b, b_in):
-        mel.connect_material_expressions(a, a_out, b, b_in)
+        if not mel.connect_material_expressions(a, a_out, b, b_in):
+            log("WARNING: could not connect %s.%s -> %s.%s" % (a.get_name(), a_out, b.get_name(), b_in))
 
     def scalar(self, name, v, x, y):
         return self.e(unreal.MaterialExpressionScalarParameter, x, y, parameter_name=name, default_value=v)
@@ -258,8 +259,23 @@ WET_MASK = """
 float3 Lo = RoofMin.xyz - float3(40, 40, 600), Hi = RoofMax.xyz + float3(40, 40, 0);
 float Under = (all(P > Lo) && all(P < Hi) && RoofMax.z > RoofMin.z) ? 1.0 : 0.0;
 float W = Wet * (1.0 - Under);
-// Puddles gather where the lane is worn to soil, in the low patches of the big noise, growing as it keeps raining.
-float Low = 1.0 - Macro;
+// Puddles gather where the lane is worn to soil, in low patches a few metres across, growing as it keeps raining.
+// Their own smooth noise in metres (value noise, two octaves), so their shapes never follow fine ground detail.
+float2 Q = P.xy / 100.0 / 3.5;
+float Lowf = 0.0, Amp = 0.65;
+[unroll] for (int o = 0; o < 2; o++)
+{
+    float2 I = floor(Q), F = frac(Q);
+    F = F * F * (3.0 - 2.0 * F);
+    float a = frac(sin(dot(I, float2(127.1, 311.7))) * 43758.5453);
+    float b = frac(sin(dot(I + float2(1, 0), float2(127.1, 311.7))) * 43758.5453);
+    float c = frac(sin(dot(I + float2(0, 1), float2(127.1, 311.7))) * 43758.5453);
+    float d = frac(sin(dot(I + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);
+    Lowf += Amp * lerp(lerp(a, b, F.x), lerp(c, d, F.x), F.y);
+    Q = Q * 2.3 + 17.0;
+    Amp = 0.35;
+}
+float Low = Lowf + 0.0 * Macro;
 float Pd = smoothstep(1.0 - Pud * 0.28, 1.0 - Pud * 0.28 + 0.02, Low) * saturate(Soil * 1.6 + 0.1) * (1.0 - Under);
 return float2(W, Pd);
 """

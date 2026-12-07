@@ -637,7 +637,7 @@ void UHoldoverAmbience::UpdateLife(const FHoldoverEnvState& S, float DeltaTime)
 			const FVector Mid = S.Ears + FVector(0.f, 0.f, FMath::FRandRange(-20.f, 25.f));
 			const FVector Pass = FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f).Vector() * 250.f;
 			PlayMoving(TEXT("Insects"), bDusk ? TEXT("Mosquito") : TEXT("Fly_Pass"), Mid + Side * 60.f - Pass, Mid + Side * 30.f + Pass,
-				FMath::FRandRange(1.2f, 2.5f), InsectVolume * 0.7f, NatureAtt);
+				FMath::FRandRange(1.2f, 2.5f), InsectVolume * (bDusk ? 0.25f : 0.7f), NatureAtt); // a mosquito whine is thin
 		}
 	}
 }
