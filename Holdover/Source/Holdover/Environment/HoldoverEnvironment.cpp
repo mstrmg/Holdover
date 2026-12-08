@@ -278,6 +278,8 @@ void AHoldoverEnvironment::CaptureBaseline()
 		BaseFogColor = F->FogInscatteringLuminance;
 		BaseFogDirColor = F->DirectionalInscatteringLuminance;
 		BaseVolFogExtinction = F->VolumetricFogExtinctionScale;
+		BaseVolFogAlbedo = F->VolumetricFogAlbedo;
+		bBaseVolFog = F->bEnableVolumetricFog;
 	}
 	if (Post)
 	{
@@ -892,6 +894,12 @@ void AHoldoverEnvironment::UpdateLighting()
 		F->SetFogInscatteringColor(C);
 		F->SetDirectionalInscatteringColor(BaseFogDirColor * Lk.SunThrough * EnvSmooth(-2.f, 10.f, SunE));
 		F->SetVolumetricFogExtinctionScale(BaseVolFogExtinction);
+		// At night the volumetric fog scatters the boosted sky fill into a grey veil over the sky and the far trees
+		// (tested: with it off the night sky is properly dark). Dim it away as night falls, then switch it off.
+		const float FogNight = EnvSmooth(0.3f, 0.9f, State.Night);
+		const FLinearColor Alb = FLinearColor(BaseVolFogAlbedo) * (1.f - 0.97f * FogNight);
+		F->SetVolumetricFogAlbedo(Alb.ToFColor(false));
+		F->SetVolumetricFog(bBaseVolFog && State.Night < 0.95f);
 	}
 	if (Post)
 	{
@@ -910,8 +918,9 @@ void AHoldoverEnvironment::UpdateLighting()
 		// At dawn and dusk the light is the blue-violet of the sky: eyes adjust to it (it does not look purple),
 		// so the white balance warms to meet it and colour fades a little, before night's blue takes over.
 		const float Twi = State.Twilight * (1.f - Night);
-		// The violet correction follows the twilight itself (it lasts into early night), stronger at dusk.
-		const float Violet = FMath::Clamp(State.Twilight * (State.Hours > 12.f ? DuskTintScale : 1.f), 0.f, 1.f);
+		// The violet correction follows the twilight itself (it lasts into early night); dusk's light is more violet.
+		const float Violet = FMath::Clamp(State.Twilight, 0.f, 1.f);
+		const FLinearColor& TwiTint = State.Hours > 12.f ? DuskTint : TwilightTint;
 		S.bOverride_WhiteTemp = true;
 		S.WhiteTemp = FMath::Lerp(BaseWhiteTemp + TwilightWhiteBalanceShift * Twi, NightWhiteBalance, Night);
 		S.bOverride_ColorSaturation = true;
@@ -919,7 +928,7 @@ void AHoldoverEnvironment::UpdateLighting()
 		// Twilight light is violet (red and blue, little green): the eye does not see it so. Give back the green.
 		S.bOverride_SceneColorTint = true;
 		// Dusk's light is more violet than dawn's: more correction in the evening.
-		S.SceneColorTint = FMath::Lerp(FLinearColor::White, TwilightTint, Violet);
+		S.SceneColorTint = FMath::Lerp(FLinearColor::White, TwiTint, Violet);
 
 		// The bench's scoring screen dims with the light, like an outdoor panel's light sensor.
 		const float Dimmer = FMath::Clamp(FMath::Exp2((S.AutoExposureMinBrightness - BaseEyeMin) * 0.85f), 0.002f, 1.f);

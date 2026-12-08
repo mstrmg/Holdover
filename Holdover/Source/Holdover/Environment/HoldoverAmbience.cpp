@@ -405,7 +405,7 @@ float UHoldoverAmbience::SpeciesActivity(const FHoldoverBirdSpecies& Sp, const F
 	const float DayPart = S.Daylight * (1.f - S.Twilight);
 	float A = Sp.Day * DayPart + Sp.Night * S.Night;
 	A += (bMorning ? Sp.Dawn : Sp.Dusk) * S.Twilight;
-	A += Sp.Dawn * Chorus * 0.8f * (Sp.Night > 0.5f ? 0.f : 1.f);
+	A += Sp.Dawn * Chorus * 1.6f * (Sp.Night > 0.5f ? 0.f : 1.f); // the dawn chorus is reliably full
 	// The midday lull, wind and rain keep birds quiet.
 	const float Midday = FMath::Clamp(1.f - FMath::Abs(S.Hours - 14.f) / 2.5f, 0.f, 1.f);
 	A *= 1.f - 0.35f * Midday;
@@ -578,7 +578,8 @@ void UHoldoverAmbience::UpdateRain(const FHoldoverEnvState& S, float DeltaTime)
 	// Under the roof the rain on the leaves outside is a little muffled and the roof drums overhead.
 	const float Out = S.bUnderRoof ? 9000.f : 20000.f;
 	Drive(RainLight, RainVolume * AmbSmooth(0.f, 0.35f, R) * (1.f - 0.5f * AmbSmooth(0.6f, 1.f, R)), DeltaTime, Out, 3.f);
-	Drive(RainHeavy, RainVolume * AmbSmooth(0.35f, 1.f, R), DeltaTime, Out, 3.f);
+	// The heaviest rain eases off a little at the very top, so thunder still stands out in a storm.
+	Drive(RainHeavy, RainVolume * AmbSmooth(0.35f, 1.f, R) * (1.f - 0.25f * AmbSmooth(0.7f, 1.f, R)), DeltaTime, Out, 3.f);
 	if (RainRoof.Comp)
 	{
 		if (S.Roof.IsValid)
@@ -637,7 +638,7 @@ void UHoldoverAmbience::UpdateLife(const FHoldoverEnvState& S, float DeltaTime)
 			const FVector Mid = S.Ears + FVector(0.f, 0.f, FMath::FRandRange(-20.f, 25.f));
 			const FVector Pass = FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f).Vector() * 250.f;
 			PlayMoving(TEXT("Insects"), bDusk ? TEXT("Mosquito") : TEXT("Fly_Pass"), Mid + Side * 60.f - Pass, Mid + Side * 30.f + Pass,
-				FMath::FRandRange(1.2f, 2.5f), InsectVolume * (bDusk ? 0.25f : 0.7f), NatureAtt); // a mosquito whine is thin
+				FMath::FRandRange(1.2f, 2.5f), InsectVolume * (bDusk ? 0.25f : 0.3f), NatureAtt); // a passing whine or buzz is thin
 		}
 	}
 }

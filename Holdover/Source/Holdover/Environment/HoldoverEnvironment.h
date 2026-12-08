@@ -253,13 +253,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
 	float TwilightSaturation = 0.65f;
 
-	/** Colour multiplied in at dawn and dusk (a little green back into the violet twilight). */
+	/** Colour multiplied in at dawn (green given back into the violet twilight, a little of its feel kept). */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
-	FLinearColor TwilightTint = FLinearColor(0.9f, 1.06f, 0.88f);
+	FLinearColor TwilightTint = FLinearColor(0.87f, 1.12f, 0.87f);
 
-	/** How much stronger that correction is at dusk than at dawn (dusk light is more violet). */
+	/** The same at dusk, whose light is more violet. */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Night")
-	float DuskTintScale = 1.5f;
+	FLinearColor DuskTint = FLinearColor(0.8f, 1.18f, 0.78f);
 
 	/** Brightness of the cloud layer (multiplies its light). */
 	UPROPERTY(Config, EditAnywhere, Category = "Environment|Sky")
@@ -379,6 +379,8 @@ private:
 	FLinearColor BaseFogColor = FLinearColor(0.3f, 0.36f, 0.36f);
 	FLinearColor BaseFogDirColor = FLinearColor(0.35f, 0.33f, 0.26f);
 	float BaseVolFogExtinction = 1.f;
+	FColor BaseVolFogAlbedo = FColor::White;
+	bool bBaseVolFog = false;
 	float BaseShafts = 1.5f;
 	float BaseExposureBias = 0.f;
 	float BaseEyeMin = 6.f;

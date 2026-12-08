@@ -276,7 +276,7 @@ float Lowf = 0.0, Amp = 0.65;
     Amp = 0.35;
 }
 float Low = Lowf + 0.0 * Macro;
-float Pd = smoothstep(1.0 - Pud * 0.28, 1.0 - Pud * 0.28 + 0.02, Low) * saturate(Soil * 1.6 + 0.1) * (1.0 - Under);
+float Pd = smoothstep(1.0 - Pud * 0.4, 1.0 - Pud * 0.4 + 0.02, Low) * saturate(Soil * 1.6 + 0.1) * (1.0 - Under);
 return float2(W, Pd);
 """
 
