@@ -348,7 +348,10 @@ def thunder(close):
     rumble = shape(noise(m), mul(hp(18, 2), lp(160 if close else 90, 2), pink))
     grit = shape(noise(m), bp(200, 900 if close else 400, 1)) * 0.15
     x += norm_peak((rumble + grit) * env * slow_curve(m, 6, 0.5, 1.0), -2 if not close else -5)
-    return fade(norm_peak(x, -1), 0.002 if close else 0.3, 1.5)
+    # Round off the crack's tallest peaks (a soft limiter driven ~5 dB) so the strike is as loud but peaks ~3 dB lower
+    # in the game mix over the storm's rain.
+    x = norm_peak(limit(norm_peak(x, 0) * 1.8, -4), -3.5)
+    return fade(x, 0.002 if close else 0.3, 1.5)
 
 
 def make_thunder():

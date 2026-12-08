@@ -931,13 +931,13 @@ void AHoldoverEnvironment::UpdateLighting()
 		S.SceneColorTint = FMath::Lerp(FLinearColor::White, TwiTint, Violet);
 
 		// The bench's scoring screen dims with the light, like an outdoor panel's light sensor.
-		const float Dimmer = FMath::Clamp(FMath::Exp2((S.AutoExposureMinBrightness - BaseEyeMin) * 0.85f), 0.002f, 1.f);
+		const float Dimmer = FMath::Clamp(FMath::Exp2((S.AutoExposureMinBrightness - BaseEyeMin) * 1.f), 0.0005f, 1.f);
 		ScreenClock += State.DeltaSeconds;
 		if (FMath::Abs(Dimmer - LastScreenDimmer) > 0.02f * LastScreenDimmer || ScreenClock > 2.f)
 		{
 			LastScreenDimmer = Dimmer;
 			ScreenClock = 0.f;
-			for (TActorIterator<AHoldoverScoreMonitor> It(GetWorld()); It; ++It) { It->SetAmbientScale(Dimmer); }
+			for (TActorIterator<AHoldoverScoreMonitor> It(GetWorld()); It; ++It) { It->SetAmbientScale(Dimmer, S.SceneColorTint); }
 		}
 	}
 }

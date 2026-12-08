@@ -32,12 +32,13 @@ public:
 	float ScreenBrightness = 1.f;
 
 	float AmbientScale = 1.f;
+	FLinearColor SceneTint = FLinearColor::White;
 
 	/**
 	 * Auto-brightness, like a real outdoor panel's light sensor: the time of day and weather (Environment) turn the
 	 * screen down as the light falls, 1 = full brightness, so it is not a white glare at dusk and night.
 	 */
-	void SetAmbientScale(float InScale);
+	void SetAmbientScale(float InScale, const FLinearColor& InSceneTint = FLinearColor::White);
 
 	/** Width of the visible screen, cm (about a 17 inch panel). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Monitor")

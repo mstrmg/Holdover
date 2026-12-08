@@ -263,7 +263,7 @@ float W = Wet * (1.0 - Under);
 // Their own smooth noise in metres (value noise, two octaves), so their shapes never follow fine ground detail.
 float2 Q = P.xy / 100.0 / 3.5;
 float Lowf = 0.0, Amp = 0.65;
-[unroll] for (int o = 0; o < 2; o++)
+[unroll] for (int o = 0; o < 4; o++)
 {
     float2 I = floor(Q), F = frac(Q);
     F = F * F * (3.0 - 2.0 * F);
@@ -273,7 +273,7 @@ float Lowf = 0.0, Amp = 0.65;
     float d = frac(sin(dot(I + float2(1, 1), float2(127.1, 311.7))) * 43758.5453);
     Lowf += Amp * lerp(lerp(a, b, F.x), lerp(c, d, F.x), F.y);
     Q = Q * 2.3 + 17.0;
-    Amp = 0.35;
+    Amp = o == 0 ? 0.35 : (o == 1 ? 0.12 : 0.06);   // the small octaves fray the puddles' edges
 }
 float Low = Lowf + 0.0 * Macro;
 float Pd = smoothstep(1.0 - Pud * 0.4, 1.0 - Pud * 0.4 + 0.02, Low) * saturate(Soil * 1.6 + 0.1) * (1.0 - Under);
@@ -290,10 +290,11 @@ def wet_ground(g, col, rough, nrm, nrm_out, macro_n, vc):
                                ("RoofMin", g.env("RoofMin", x - 600, 1200), ""), ("RoofMax", g.env("RoofMax", x - 600, 1300), "")],
                     x - 300, 1000, out=unreal.CustomMaterialOutputType.CMOT_FLOAT2)
     dark = g.scalar("WetDarkening", 0.42, x - 300, 1150)
-    col = g.custom("float3 C = Col * lerp(1.0, 1.0 - Dark, M.x); return lerp(C, C * 0.35, M.y);",
+    # Puddle water is muddy: dark and brown, not a mirror.
+    col = g.custom("float3 C = Col * lerp(1.0, 1.0 - Dark, M.x); return lerp(C, C * float3(0.3, 0.27, 0.22), M.y);",
                    [("Col", col, ""), ("M", mask, ""), ("Dark", dark, "")], x + 100, -500)
     # Wet litter and soil go satin, not mirror: only the puddles shine like water.
-    rough = g.custom("float R = lerp(Rough, Rough * 0.8, M.x); return lerp(R, 0.08, M.y);",
+    rough = g.custom("float R = lerp(Rough, Rough * 0.8, M.x); return lerp(R, 0.14, M.y);",
                      [("Rough", rough, ""), ("M", mask, "")], x + 100, 0, out=unreal.CustomMaterialOutputType.CMOT_FLOAT1)
     tm = g.e(unreal.MaterialExpressionTime, x - 300, 1300)
     ripples = """

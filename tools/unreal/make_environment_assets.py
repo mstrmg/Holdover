@@ -456,8 +456,17 @@ def import_sounds():
         for path in eal.list_assets(dest, recursive=False, include_folder=False):
             name = path.rsplit("/", 1)[-1].split(".")[0]
             if name.startswith("SW_") and name not in keep:
-                eal.delete_asset(path.split(".")[0])
-                log("removed leftover " + name)
+                obj = path.split(".")[0]
+                ok = eal.delete_asset(obj)
+                # delete_asset can refuse while the asset is loaded or referenced; then remove the file itself.
+                f = os.path.join(unreal.Paths.project_content_dir(), obj[len("/Game/"):] + ".uasset")
+                if os.path.isfile(f):
+                    try:
+                        os.remove(f)
+                        ok = True
+                    except OSError as e:
+                        log("WARNING: could not remove %s: %s" % (f, e))
+                log(("removed leftover " if ok else "WARNING: could not remove leftover ") + name)
         for f in files:
             name = os.path.splitext(os.path.basename(f))[0]
             prefix = name[3:].rsplit("_", 1)[0]
