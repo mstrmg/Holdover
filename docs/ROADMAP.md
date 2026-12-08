@@ -62,11 +62,11 @@ Legend: [x] done and tested in the game, [~] code written but not yet built or t
 39. [ ] Shot timer with start beep and splits; local personal bests saved to disk.
 40. [ ] 6 to 8 drills (Bill drill, El Presidente style, Mozambique, dot torture, 25 m slow fire, reload drill, plate rack, malfunction drill).
 41. [ ] Minimal range menu: pick gun, drill, distance; reset range.
-42. [ ] Settings menu: mouse sensitivity, field of view, key rebinding, graphics quality, full manual or assisted.
-43. [ ] Save and load settings and personal bests.
+42. [~] Settings menu (2026-12-03): pause menu on Esc or Tab, Gameplay (controls mode, field of view, mouse, aim speed, invert, gun sway), Controls (every key rebindable, two keys per action, swaps on conflict), Graphics (presets for 1080p, detect, display mode, resolution, render scale, frame cap, vsync, brightness, motion blur, frame rate readout, every quality level), Audio (five volume groups with samples). `UI/`, `Settings/HoldoverUserSettings`.
+43. [~] Save and load settings (2026-12-03, GameUserSettings.ini) and personal bests.
 
 ## Phase F: forest and polish (M5, M6)
 
 44. [~] Forest map, rebuilt 2026-11-27 as the woods range to match Miles's reference photo: baked Nanite ground in a valley, layered Megaplant forest with saplings, ferns, low plants, scanned logs, stumps, roots and rocks, timber shelter over the firing line, haze and grading; 60 fps. `Range/HoldoverWoodsRange`, see [maps/WOODS_RANGE.md](maps/WOODS_RANGE.md). The first forest range was removed.
-45. [ ] Assisted mode: one reload key, manual racking and jam clearing kept.
+45. [~] Assisted mode (2026-12-03): one reload key, manual racking and jam clearing kept; a setting in the menu.
 46. [ ] Performance pass to 60 fps at 1080p on the RX 9070 XT and Ryzen 5 3600.
