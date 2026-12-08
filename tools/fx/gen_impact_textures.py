@@ -695,15 +695,16 @@ def stone_chip(k):
         halo_r = np.sqrt(((u - 0.12) / 1.6) ** 2 + v ** 2)
         halo = smoothstep(0.5, 0.1, halo_r) * smoothstep(0.3, 0.75, fbm(u * 5, v * 5, 4, 2, seed=s + 6))
         halo_g, hid, _ = crumb_field(u, v, 70.0, s + 7, 0.6)
-        lead = smoothstep(R * 1.6, R * 0.3, np.sqrt(((u - R) / 1.8) ** 2 + v ** 2)) * (k % 2 == 0)
+        # A small warm-grey lead streak downrange (not metallic: a smooth metal patch mirrored the sky as a blue sheen).
+        lead = smoothstep(R * 0.7, R * 0.2, np.sqrt(((u - R * 1.3) / 2.2) ** 2 + (v / 0.6) ** 2)) * (k % 2 == 0)
         rgb = mix(col((0.42, 0.4, 0.37), u.shape), fresh, scar)  # outside the scar: pale rock powder
         rgb = mix(rgb, col((0.07, 0.066, 0.06), u.shape), pit * 0.85)
-        rgb = mix(rgb, col((0.11, 0.11, 0.115), u.shape), lead * 0.5 * (1 - pit))
+        rgb = mix(rgb, col((0.2, 0.19, 0.18), u.shape), lead * 0.5 * (1 - pit))
         rgb = mix(rgb, col((0.035, 0.033, 0.03), u.shape), crack)
         # The powder halo only as fine grains (no smooth film: a faint flat film reads as a blue sheen on the rock).
         alpha = np.maximum.reduce([scar * 0.95, pit, crack * 0.9, halo * halo_g * 0.3, lead * 0.5])
         height = -scar * 0.012 - pit * 0.03 - crack * 0.006 + scar * grains * 0.004
-        return rgb, alpha, height, np.full_like(u, 0.95) - lead * 0.3, lead * 0.5, 0.15 - pit * 0.1
+        return rgb, alpha, height, np.full_like(u, 0.95) - lead * 0.15, np.zeros_like(u), 0.15 - pit * 0.1
     # gravel
     R = 0.14 * g.uniform(0.85, 1.15)
     pit = smoothstep(R * 1.05, R * 0.7, np.sqrt(((wu - 0.03) / 1.25) ** 2 + wv ** 2))
@@ -748,7 +749,11 @@ def turf_tear(k):
         alpha = np.maximum.reduce([torn * 0.95, bowl, hole, bl, crumbs])
         height = -hole * 0.06 - bowl * 0.02 + bl * 0.01 + ch * 0.01
         return rgb, alpha, height, np.full_like(u, 0.85), np.zeros_like(u), 0.25 - hole * 0.2
-    # Moss: ragged mat edge round the tear, shreds scattered downrange.
+    # Moss: ragged mat edge round the tear, shreds scattered downrange. The soil under moss is darker and more olive
+    # (humus), so the tear doesn't read reddish against the green.
+    olive = col((0.045, 0.042, 0.028), u.shape) * (0.75 + 0.5 * fbm(u * 6, v * 6, 4, 6, seed=s + 12))[..., None]
+    rgb = mix(rgb, olive, np.clip(bowl + torn, 0, 1) * (1 - hole) * 0.8)
+    rgb = mix(rgb, olive * (1.3 + 0.6 * cid)[..., None], crumbs)  # humus crumbs, not red-brown
     mrgb_base = col((0.07, 0.1, 0.03), u.shape) * (0.7 + 0.6 * fbm(u * 30, v * 30, 3, 2, seed=s + 7))[..., None]
     lip = smoothstep(0.16, 0.24, np.sqrt(((wu - 0.05) / 1.3) ** 2 + wv ** 2)) * smoothstep(0.36, 0.24, np.sqrt(((wu - 0.05) / 1.3) ** 2 + wv ** 2))
     lip *= smoothstep(0.35, 0.6, fbm(u * 8, v * 8, 3, 2, seed=s + 8))  # crushed, darker moss lifted at the tear
@@ -757,7 +762,7 @@ def turf_tear(k):
     shreds = smoothstep(0.42, 0.2, f1 + 0.15 * fbm(u * 50, v * 50, 2, 2, seed=s + 11))  # ragged little tufts
     shreds *= (cid2 < 0.35) * smoothstep(0.55, 0.2, np.sqrt(((u - 0.15) / 1.5) ** 2 + v ** 2)) * (1 - torn)
     under = (cid2 * 9.1) % 1.0 < 0.4
-    shred_col = np.where(under[..., None], col((0.1, 0.075, 0.045), u.shape), mrgb_base * 1.2)
+    shred_col = np.where(under[..., None], col((0.075, 0.068, 0.04), u.shape), mrgb_base * 1.2)
     rgb = mix(rgb, mrgb_base * 0.6, lip)
     rgb = mix(rgb, shred_col, shreds)
     alpha = np.maximum.reduce([torn * 0.95, bowl, hole, lip * 0.8, shreds, crumbs])

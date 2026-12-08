@@ -577,7 +577,7 @@ void UHoldoverImpactSubsystem::ImpactSteel(const FHitResult& Hit, const FVector&
 	{
 		// Glancing: lead and paint wiped along the plate.
 		const float L = 11.f * Cal * Rand(0.85f, 1.15f);
-		AddMark(EAtlas::Steel, 6 + FMath::RandRange(0, 1), Hit, Hit.ImpactPoint, N, L, L * 0.45f, 4.f, AlongRoll(N, Dir), FLinearColor::White);
+		AddMark(EAtlas::Steel, 6 + FMath::RandRange(0, 1), Hit, Hit.ImpactPoint, N, L, L * 0.8f, 4.f, AlongRoll(N, Dir), FLinearColor::White);
 	}
 	else if (bRifle)
 	{
@@ -747,9 +747,9 @@ void UHoldoverImpactSubsystem::ImpactGround(const FHitResult& Hit, const FVector
 	float PuffGain = 1.f;  // leaves and moss throw up fine debris that reads faint against the dark floor: more of it
 	switch (Surface)
 	{
-	case EHoldoverImpactSurface::Litter: Frame0 = 4; DryDust = FLinearColor(0.26f, 0.22f, 0.17f); PuffGain = 1.8f; break;
+	case EHoldoverImpactSurface::Litter: Frame0 = 4; DryDust = FLinearColor(0.32f, 0.27f, 0.21f); PuffGain = 2.f; break;
 	case EHoldoverImpactSurface::Grass: Frame0 = 12; break;
-	case EHoldoverImpactSurface::Moss: Frame0 = 14; Soil = FLinearColor(0.11f, 0.1f, 0.075f); DryDust = FLinearColor(0.3f, 0.27f, 0.22f); PuffGain = 1.6f; break;  // pale grey-brown: reads against green
+	case EHoldoverImpactSurface::Moss: Frame0 = 14; Soil = FLinearColor(0.11f, 0.1f, 0.075f); DryDust = FLinearColor(0.5f, 0.46f, 0.38f); PuffGain = 2.f; break;  // pale grey-brown: reads against green
 	default: break;
 	}
 	const int32 FrameSpan = (Surface == EHoldoverImpactSurface::Grass || Surface == EHoldoverImpactSurface::Moss) ? 1 : 3;
