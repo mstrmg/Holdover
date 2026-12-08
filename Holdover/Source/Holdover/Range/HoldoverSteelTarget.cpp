@@ -738,6 +738,7 @@ void AHoldoverSteelTarget::PlayMotion(const TArray<TObjectPtr<USoundBase>>& Set,
 {
 	UWorld* World = GetWorld();
 	USoundBase* Sound = HoldoverAudio::PickVariant(Set, Last);
+	Volume *= HoldoverAudio::GroupVolume(EHoldoverSoundGroup::Impacts); // the menu's "Impacts and brass" slider
 	if (!World || !Sound || Volume <= 0.01f)
 	{
 		return;

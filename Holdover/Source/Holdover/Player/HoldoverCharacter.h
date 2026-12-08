@@ -5,6 +5,8 @@
 #include "Core/HoldoverTypes.h"
 #include "HoldoverCharacter.generated.h"
 
+struct FHoldoverPlayTest;
+
 class UCameraComponent;
 class UPoseableMeshComponent;
 class USceneComponent;
@@ -43,6 +45,12 @@ public:
 
 	/** Refills the pouches, puts a full mag in the gun with an empty chamber, clears the range. */
 	void ResetLoadout();
+
+	/** Takes the player's settings (field of view, mouse, sway, keys, control mode) from UHoldoverUserSettings. */
+	void ApplyUserSettings();
+
+	/** Lets go of every held input (trigger, aim, rack, checks), e.g. when the menu opens. */
+	void ReleaseHeldInputs();
 
 	// ---------- Eye view ----------
 
@@ -106,6 +114,31 @@ public:
 	 *  timeline move, 1 = none), so the sights stay at the eye. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Aim", meta = (ClampMin = "0", ClampMax = "1"))
 	float AimKeepGunDamping = 0.7f;
+
+	/** While the hand works the slide or bolt (R held or a rack under way), the gun is lifted if needed so the action
+	 *  stays at most this many degrees below the middle of the view, and the gun and both hands stay in sight. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "5", ClampMax = "40"))
+	float RackKeepInViewDegrees = 10.f;
+
+	/** While racking, the gun is also pushed out if needed so the slide or bolt stays at least this far (cm) in front
+	 *  of the eye, and the hand working it does not fill the view (the AR's handle sits right under the eye). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "10", ClampMax = "70"))
+	float RackKeepMinDistance = 40.f;
+
+	/** The same two limits for rifles. A shouldered rifle lifted to pistol height filled the middle of the view with the
+	 *  receiver and the arm over it (play test round 4, AR), so rifles stay lower and go further out. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "5", ClampMax = "40"))
+	float RackKeepInViewDegreesRifle = 16.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "10", ClampMax = "80"))
+	float RackKeepMinDistanceRifle = 52.f;
+
+	/** How quickly the gun rises into view for a rack, and settles back afterwards (1/s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "0.5", ClampMax = "30"))
+	float RackKeepInViewSpeed = 9.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Racking", meta = (ClampMin = "0.5", ClampMax = "30"))
+	float RackKeepInViewReturnSpeed = 4.f;
 
 	/** Starting, stopping and strafing shift the gun: cm/s of hand speed per cm/s of body speed change. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun Sway")
@@ -236,10 +269,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guns")
 	float ReachDistance = 220.f;
 
+	/** Pick-up (F): how far off the look line a mag or round can be and still be the one you mean, cm close up... */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guns")
+	float PickupRadius = 12.f;
+
+	/** ...and as an angle further out, degrees. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Guns")
+	float PickupConeDeg = 8.f;
+
 protected:
 	virtual void BeginPlay() override;
 
 private:
+	/** The loose mag or live round F would pick up right now, or null. */
+	class AHoldoverLoosePiece* FindPickup() const;
+
 	// Input handlers
 	void OnMove(const FInputActionValue& Value);
 	void OnLook(const FInputActionValue& Value);
@@ -268,6 +312,21 @@ private:
 	void OnSelectAR();
 	void OnSelectM16();
 	void OnResetRange();
+	void OnMenu();
+
+	// Assisted mode: one key reloads. The steps (old mag out, new mag in, slide dropped) run one after the other.
+	void OnAssistedReload();
+	void RunAssistQueue();
+	TArray<FName> AssistQueue;
+	TWeakObjectPtr<AHoldoverGun> AssistGun;
+
+	/** Rebuilds the key layout when the bindings or the control mode changed. */
+	void RefreshInputContexts(bool bForce);
+	int32 AppliedBindingsRevision = -1;
+	bool bAppliedAssisted = false;
+	/** Share of the mouse speed kept while aiming, and invert, from the settings menu. */
+	float AimLookScale = 1.f;
+	bool bInvertLookY = false;
 
 	// Gun and animation glue
 	void SpawnGun(int32 Slot);
@@ -297,6 +356,11 @@ private:
 	/** holdover.TestShots 7: fires each gun with a slide or bolt stop until the mag is empty, logs whether the slide or
 	 *  bolt stayed back, and photographs it from the eye and close beside the gun (Saved/Screenshots/test/empty_*.png). */
 	void UpdateEmptyTest();
+
+	// holdover.TestShots 9: the full play test (Player/HoldoverPlayTest.cpp).
+	void UpdatePlayTest(float DeltaSeconds);
+	void BuildPlayTest(int32 Slot);
+	TSharedPtr<FHoldoverPlayTest> PlayTest;
 	int32 EmptyGun = -1;
 	int32 EmptyShots = 0;
 	float EmptyNext = 0.f;
@@ -452,4 +516,11 @@ private:
 	FVector PrevViewVelocity = FVector::ZeroVector;
 
 	FTransform BaseGunInCamera = FTransform::Identity;
+
+	/** Current lift (cm, view up) that keeps the slide or bolt in sight while it is racked. */
+	float RackViewLift = 0.f;
+	/** Current push (cm, view forward) for the same reason. */
+	float RackViewPush = 0.f;
+	/** Angle (degrees, positive = below the middle of the view) of the slide or bolt last frame. */
+	float ActionViewDownDegrees = 0.f;
 };

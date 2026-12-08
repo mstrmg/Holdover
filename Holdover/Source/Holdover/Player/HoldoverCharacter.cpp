@@ -10,6 +10,7 @@
 #include "UnrealClient.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/HoldoverGameMode.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -18,6 +19,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Animation/AnimSequence.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Holdover.h"
@@ -27,6 +29,8 @@
 #include "Player/HoldoverBodyRig.h"
 #include "Player/HoldoverCameraComponent.h"
 #include "Player/HoldoverInputSet.h"
+#include "Player/HoldoverPlayerController.h"
+#include "Settings/HoldoverUserSettings.h"
 #include "Weapons/HoldoverGun.h"
 #include "Weapons/HoldoverGunData.h"
 #include "Weapons/HoldoverLoosePiece.h"
@@ -164,7 +168,73 @@ void AHoldoverCharacter::BeginPlay()
 
 	Animator->OnEvent.AddUObject(this, &AHoldoverCharacter::OnAnimEvent);
 
+	if (UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get())
+	{
+		Settings->OnChanged.AddUObject(this, &AHoldoverCharacter::ApplyUserSettings);
+	}
+	ApplyUserSettings();
+
 	SpawnGun(0);
+}
+
+void AHoldoverCharacter::ApplyUserSettings()
+{
+	const UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get();
+	if (!Settings)
+	{
+		return;
+	}
+	FieldOfView = Settings->FieldOfView;
+	Camera->SetFieldOfView(FieldOfView);
+	Camera->FirstPersonFieldOfView = FieldOfView;
+	MouseSensitivity = Settings->MouseSensitivity;
+	AimLookScale = Settings->AimSensitivity;
+	bInvertLookY = Settings->bInvertMouseY;
+	SwayStrength = Settings->SwayStrength;
+	RefreshInputContexts(false);
+}
+
+void AHoldoverCharacter::RefreshInputContexts(bool bForce)
+{
+	const UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get();
+	if (!Inputs || !Settings)
+	{
+		return;
+	}
+	const bool bKeysChanged = Settings->GetBindingsRevision() != AppliedBindingsRevision;
+	if (!bForce && !bKeysChanged && Settings->bAssistedMode == bAppliedAssisted)
+	{
+		return;
+	}
+	if (bKeysChanged)
+	{
+		Inputs->RebuildContexts();
+	}
+	AppliedBindingsRevision = Settings->GetBindingsRevision();
+	bAppliedAssisted = Settings->bAssistedMode;
+	AssistQueue.Reset();
+
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC || !PC->IsLocalController())
+	{
+		return;
+	}
+	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+	{
+		Sub->ClearAllMappings();
+		Sub->AddMappingContext(Inputs->GetActiveContext(), 0);
+	}
+}
+
+void AHoldoverCharacter::ReleaseHeldInputs()
+{
+	OnTriggerReleased();
+	OnAimReleased();
+	OnRackReleased();
+	OnMagCheckReleased();
+	OnPressCheckReleased();
+	bJog = false;
+	AssistQueue.Reset();
 }
 
 void AHoldoverCharacter::SetupBody()
@@ -532,6 +602,8 @@ void AHoldoverCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	RunAssistQueue();
+
 	// Keep the eyes on this frame's look direction before anything is placed relative to them.
 	if (Controller)
 	{
@@ -745,6 +817,11 @@ void AHoldoverCharacter::UpdateTestShots(float DeltaSeconds)
 	if (Mode == 8)
 	{
 		UpdateSteadyTest(DeltaSeconds);
+		return;
+	}
+	if (Mode == 9)
+	{
+		UpdatePlayTest(DeltaSeconds);
 		return;
 	}
 
@@ -1722,6 +1799,11 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 
 	// Raise or lower the gun.
 	// Thumb actions (safety, decock, slide or bolt release) keep the gun at the eye; bigger ones bring it down.
+	// An idle fidget never holds the gun down: raising it to aim ends the fidget.
+	if ((bAimHeld || HoldoverDebug::ForceAim()) && Animator->IsFidget())
+	{
+		Animator->StopFidget();
+	}
 	const bool bWantAim = (bAimHeld || HoldoverDebug::ForceAim()) && (!Animator->IsBusy() || Animator->KeepsAim());
 	UpdateAimAlpha(DeltaSeconds, bWantAim, D->AimTime);
 	const float A = AimAlpha;
@@ -1788,6 +1870,34 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 	Swayed.SetLocation(SwayPivot + SwayRot.RotateVector(Kicked.GetLocation() - SwayPivot)
 		+ SoftLimit(MoveSway * SwayScale, MoveSwayMaxCm));
 	BaseGunInCamera = LifeOffset(Swayed, GripLocal, A);
+
+	// Racking: the hand pulling the slide or bolt and the action itself must stay in sight. At low ready the rack's
+	// own drop into the workspace took them below the bottom of the view (only the muzzle showed), so lift the gun
+	// just enough to keep the ejection port no lower than RackKeepInViewDegrees below the middle of the view, and
+	// push it out to RackKeepMinDistance (play test round 3: 18 degrees still left the slide hidden under the hand).
+	// Uses last frame's final gun (timeline moves included), eased so it never jumps.
+	{
+		const FTransform LastGun = Animator->GetGunInCamera();
+		const FVector Port = LastGun.TransformPosition(Gun->GetSocketLocal(D->EjectionPortSocket));
+		ActionViewDownDegrees = FMath::RadiansToDegrees(FMath::Atan2(-Port.Z, FMath::Max(Port.X, 1.f)));
+		const EHoldoverSlideMotion SlideMotion = Gun->GetSlideMotion();
+		const bool bWorking = Gun->IsRackHeld() || SlideMotion == EHoldoverSlideMotion::HandPulling || SlideMotion == EHoldoverSlideMotion::HandHeld;
+		float Target = 0.f;
+		float PushTarget = 0.f;
+		if (bWorking && AimAlpha < 0.5f)
+		{
+			const float MinDistance = D->bIsPistol ? RackKeepMinDistance : RackKeepMinDistanceRifle;
+			const float MaxDown = D->bIsPistol ? RackKeepInViewDegrees : RackKeepInViewDegreesRifle;
+			PushTarget = FMath::Clamp(RackViewPush + (MinDistance - Port.X), 0.f, 35.f);
+			// Judge the height where the port will be once pushed out.
+			const float AheadX = Port.X + (PushTarget - RackViewPush);
+			const float LowestZ = -FMath::Max(AheadX, 1.f) * FMath::Tan(FMath::DegreesToRadians(MaxDown));
+			Target = FMath::Clamp(RackViewLift + (LowestZ - Port.Z), 0.f, 30.f);
+		}
+		RackViewLift = FMath::FInterpTo(RackViewLift, Target, DeltaSeconds, Target > RackViewLift ? RackKeepInViewSpeed : RackKeepInViewReturnSpeed);
+		RackViewPush = FMath::FInterpTo(RackViewPush, PushTarget, DeltaSeconds, PushTarget > RackViewPush ? RackKeepInViewSpeed : RackKeepInViewReturnSpeed);
+		BaseGunInCamera.AddToTranslation(FVector(RackViewPush, 0.f, RackViewLift));
+	}
 
 	FHoldoverAnimFrame Frame;
 	Frame.BaseGunInCamera = BaseGunInCamera;
@@ -1997,22 +2107,15 @@ void AHoldoverCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	EIC->BindAction(Inputs->SelectAR, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectAR);
 	EIC->BindAction(Inputs->SelectM16, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectM16);
 	EIC->BindAction(Inputs->ResetRange, ETriggerEvent::Started, this, &AHoldoverCharacter::OnResetRange);
+	EIC->BindAction(Inputs->Reload, ETriggerEvent::Started, this, &AHoldoverCharacter::OnAssistedReload);
+	EIC->BindAction(Inputs->Menu, ETriggerEvent::Started, this, &AHoldoverCharacter::OnMenu);
 }
 
 void AHoldoverCharacter::PawnClientRestart()
 {
 	Super::PawnClientRestart();
 
-	APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!PC || !Inputs)
-	{
-		return;
-	}
-	if (UEnhancedInputLocalPlayerSubsystem* Sub = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
-	{
-		Sub->ClearAllMappings();
-		Sub->AddMappingContext(Inputs->ManualContext, 0);
-	}
+	RefreshInputContexts(true);
 }
 
 void AHoldoverCharacter::OnMove(const FInputActionValue& Value)
@@ -2025,9 +2128,11 @@ void AHoldoverCharacter::OnMove(const FInputActionValue& Value)
 
 void AHoldoverCharacter::OnLook(const FInputActionValue& Value)
 {
-	const FVector2D V = Value.Get<FVector2D>() * MouseSensitivity;
+	// Slower while aiming if the player asked for it (settings menu), eased with the sights coming up.
+	const float Scale = MouseSensitivity * FMath::Lerp(1.f, AimLookScale, FMath::Clamp(AimAlpha, 0.f, 1.f));
+	const FVector2D V = Value.Get<FVector2D>() * Scale;
 	AddControllerYawInput(V.X);
-	AddControllerPitchInput(V.Y);
+	AddControllerPitchInput(bInvertLookY ? -V.Y : V.Y);
 }
 
 void AHoldoverCharacter::OnJogStart() { bJog = true; }
@@ -2037,6 +2142,7 @@ void AHoldoverCharacter::OnTriggerPressed()
 {
 	if (Gun)
 	{
+		Animator->StopFidget(); // the hands settle back on the gun as the finger goes to the trigger
 		Gun->SetTriggerHeld(true);
 	}
 }
@@ -2059,6 +2165,13 @@ void AHoldoverCharacter::OnRackPressed()
 		return;
 	}
 	const bool bPistol = Gun->GetData()->bIsPistol;
+	if (Gun->GetData()->bSafetyBlocksAction && Gun->GetFireMode() == EHoldoverFireMode::Safe && Animator->HasAction(TEXT("ChargeBlocked")))
+	{
+		// AK on safe: the selector lever closes the handle's slot. The hand tugs, the handle knocks against the lever
+		// and the bolt stays shut.
+		PlayAction(TEXT("ChargeBlocked"), false, NAME_None);
+		return;
+	}
 	FName Action;
 	if (Gun->IsSlideLocked())
 	{
@@ -2237,19 +2350,7 @@ void AHoldoverCharacter::OnInteract()
 	{
 		return;
 	}
-	const FVector Start = Camera->GetComponentLocation();
-	const FVector End = Start + Camera->GetForwardVector() * ReachDistance;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(HoldoverReach), false, this);
-	if (Gun)
-	{
-		Params.AddIgnoredActor(Gun);
-	}
-	FHitResult Hit;
-	if (!World->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(8.f), Params))
-	{
-		return;
-	}
-	AHoldoverLoosePiece* Piece = Cast<AHoldoverLoosePiece>(Hit.GetActor());
+	AHoldoverLoosePiece* Piece = FindPickup();
 	if (!Piece)
 	{
 		return;
@@ -2261,12 +2362,67 @@ void AHoldoverCharacter::OnInteract()
 		Piece->Destroy();
 		break;
 	case EHoldoverPieceKind::LiveRound:
-		LooseRounds.FindOrAdd(Gun ? Gun->GetData()->GunId : NAME_None) += 1;
+		LooseRounds.FindOrAdd(Piece->GunId) += 1; // the round belongs to the gun it came out of, not the one in hand
 		Piece->Destroy();
 		break;
 	default:
 		break; // fired cases stay where they fell
 	}
+}
+
+AHoldoverLoosePiece* AHoldoverCharacter::FindPickup() const
+{
+	// The magazine or live round closest to where the eyes look, within reach. One thin sweep along the look line
+	// stopped at the first thing it touched, usually a fired case lying next to the dropped mag, so F picked up
+	// nothing (play test: mag pick-up failed on four of five guns).
+	UWorld* World = GetWorld();
+	const FVector Eye = Camera->GetComponentLocation();
+	const FVector Look = Camera->GetForwardVector();
+	const float ConeTan = FMath::Tan(FMath::DegreesToRadians(FMath::Clamp(PickupConeDeg, 0.f, 45.f)));
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(HoldoverReach), false, this);
+	if (Gun)
+	{
+		Params.AddIgnoredActor(Gun);
+	}
+
+	AHoldoverLoosePiece* Best = nullptr;
+	float BestScore = TNumericLimits<float>::Max();
+	for (TActorIterator<AHoldoverLoosePiece> It(World); It; ++It)
+	{
+		AHoldoverLoosePiece* P = *It;
+		if (!P || P->IsActorBeingDestroyed() || P->Kind == EHoldoverPieceKind::Casing)
+		{
+			continue;
+		}
+		const FVector At = P->GetMesh() ? P->GetMesh()->Bounds.Origin : P->GetActorLocation();
+		const FVector ToP = At - Eye;
+		const float Along = FVector::DotProduct(ToP, Look);
+		if (Along <= 0.f || ToP.Size() > ReachDistance)
+		{
+			continue;
+		}
+		const float Off = (ToP - Look * Along).Size();
+		const float Allowed = FMath::Max(PickupRadius, Along * ConeTan);
+		if (Off > Allowed)
+		{
+			continue;
+		}
+		// Something solid (a wall, a bench) between the eye and the piece hides it; other loose pieces don't.
+		FHitResult Hit;
+		if (World->LineTraceSingleByChannel(Hit, Eye, At, ECC_Visibility, Params) && Hit.GetActor() != P
+			&& !Cast<AHoldoverLoosePiece>(Hit.GetActor()) && FVector::Dist(Hit.ImpactPoint, At) > PickupRadius)
+		{
+			continue;
+		}
+		const float Score = Off / Allowed + ToP.Size() / ReachDistance * 0.1f;
+		if (Score < BestScore)
+		{
+			BestScore = Score;
+			Best = P;
+		}
+	}
+	return Best;
 }
 
 void AHoldoverCharacter::OnSelectPistol() { SelectGun(0); }
@@ -2276,3 +2432,60 @@ void AHoldoverCharacter::OnSelectFAL() { SelectGun(3); }
 void AHoldoverCharacter::OnSelectAR() { SelectGun(4); }
 void AHoldoverCharacter::OnSelectM16() { SelectGun(5); }
 void AHoldoverCharacter::OnResetRange() { ResetLoadout(); }
+
+void AHoldoverCharacter::OnMenu()
+{
+	if (AHoldoverPlayerController* PC = Cast<AHoldoverPlayerController>(GetController()))
+	{
+		PC->OpenMenu();
+	}
+}
+
+// ---------- Assisted mode ----------
+
+void AHoldoverCharacter::OnAssistedReload()
+{
+	if (!Gun || !CanStartAction() || Pouch().Num() == 0)
+	{
+		return; // busy, or nothing to reload with: the key does nothing, like reaching for an empty pouch
+	}
+	const UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get();
+	AssistQueue.Reset();
+	AssistGun = Gun;
+	if (Gun->HasMagazine())
+	{
+		// An empty mag always goes on the ground; one with rounds left is kept or dropped as the player chose.
+		const bool bEmpty = Gun->GetMagazine().Rounds <= 0;
+		const bool bDrop = bEmpty || (Settings && Settings->AssistPartialMag == EHoldoverPartialMag::Drop);
+		AssistQueue.Add(bDrop ? FName(TEXT("Drop")) : FName(TEXT("Stow")));
+	}
+	AssistQueue.Add(TEXT("Insert"));
+	if (!Settings || Settings->bAssistReleaseSlide)
+	{
+		AssistQueue.Add(TEXT("Release")); // only acts if the slide or bolt is locked open by then
+	}
+	RunAssistQueue();
+}
+
+void AHoldoverCharacter::RunAssistQueue()
+{
+	if (AssistQueue.Num() == 0)
+	{
+		return;
+	}
+	if (!Gun || AssistGun.Get() != Gun)
+	{
+		AssistQueue.Reset(); // switched guns or reset: forget the rest
+		return;
+	}
+	if (!CanStartAction())
+	{
+		return; // the previous step is still playing
+	}
+	const FName Step = AssistQueue[0];
+	AssistQueue.RemoveAt(0);
+	if (Step == TEXT("Drop")) OnMagDrop();
+	else if (Step == TEXT("Stow")) OnMagStow();
+	else if (Step == TEXT("Insert")) OnMagInsert();
+	else if (Step == TEXT("Release")) OnSlideStop();
+}

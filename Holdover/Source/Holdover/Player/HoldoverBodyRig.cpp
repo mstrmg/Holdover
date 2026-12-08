@@ -366,7 +366,7 @@ void UHoldoverBodyRig::UpdateArms(const FTransform& CamTM)
 	// idle animation holds it relative to the gun.
 	UHoldoverGunAnimator* Anim = Animator.Get();
 	const bool bLeftIK = Anim && LeftArm.bValid
-		&& ((Data->bIsPistol ? bPistolLeftHandIK : bRifleLeftHandIK) || Anim->IsBusy());
+		&& ((Data->bIsPistol ? bPistolLeftHandIK : bRifleLeftHandIK) || Anim->MovesHands());
 	if (!bLeftIK && LeftArm.bValid)
 	{
 		FTransform LeftOnGun = LeftInWeapon;
@@ -982,7 +982,7 @@ const UHoldoverBodyRig::FHoldPose& UHoldoverBodyRig::UpdateActiveHold(const UHol
 	// A new gun action (not a shot): choose where the hands go back to afterwards. The support hand leaves the gun
 	// during the action, so it simply comes back to the new place; if it never left, it regrips once the action ends.
 	UHoldoverGunAnimator* Anim = Animator.Get();
-	const bool bBusy = Anim && Anim->IsBusy();
+	const bool bBusy = Anim && Anim->IsBusyOrFidget();
 	const FName Action = Anim ? Anim->GetCurrentAction() : NAME_None;
 	if (bBusy && (!bHoldWasBusy || Action != LastHoldAction) && Alts && Alts->Num() > 0
 		&& !Action.ToString().StartsWith(TEXT("Fire")) && !Action.ToString().StartsWith(TEXT("DryFire")))
@@ -1195,7 +1195,7 @@ void UHoldoverBodyRig::NotifyShot()
 void UHoldoverBodyRig::UpdateHandLife(const AHoldoverGun* Gun, const FTransform& CamTM, float Dt)
 {
 	UHoldoverGunAnimator* Anim = Animator.Get();
-	const bool bBusy = Anim && Anim->IsBusy();
+	const bool bBusy = Anim && Anim->IsBusyOrFidget();
 	const FName Action = bBusy ? Anim->GetCurrentAction() : NAME_None;
 	const float Away = bBusy ? FMath::Clamp(Anim->GetHandAway(true), 0.f, 1.f) : 0.f;
 	SinceShot += Dt;
@@ -1299,7 +1299,7 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 	// The support hand keeps its hand-made place on the gun until a gun action (racking, reloads, checks) moves it;
 	// then it blends to the timeline's target by how far the timeline has taken it away, so it never pops.
 	UHoldoverGunAnimator* Anim = Animator.Get();
-	const float Away = (Anim && Anim->IsBusy()) ? FMath::Clamp(Anim->GetHandAway(true), 0.f, 1.f) : 0.f;
+	const float Away = (Anim && Anim->MovesHands()) ? FMath::Clamp(Anim->GetHandAway(true), 0.f, 1.f) : 0.f;
 	FVector LeftWrist = HandLWorld.GetLocation();
 	FQuat LeftRot = HandLWorld.GetRotation();
 	FTransform LeftDebug = HandLWorld;
