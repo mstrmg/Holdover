@@ -155,13 +155,13 @@ def ground_master():
     mat = material("M_WoodsGround")
     g = Graph(mat)
     wp = g.e(unreal.MaterialExpressionWorldPosition, -3400, -1600)
-    wxy = g.e(unreal.MaterialExpressionComponentMask, -3200, -1600, r=True, g=True, b=False, a=False)
-    g.c(wp, "", wxy, "")
-    metres = g.op(unreal.MaterialExpressionDivide, wxy, x=-3000, y=-1600, cb=100.0)
+    # World position in metres (all three axes: the Noise node wants a float3). Until 2026-12-08 this was wired to a
+    # pin named "Position", which does not exist ("World Position"), so the noise ran in centimetres, 100x too fine.
+    metres = g.op(unreal.MaterialExpressionDivide, wp, x=-3000, y=-1600, cb=100.0)
 
     def noise(scale, levels, y):
         n = g.e(unreal.MaterialExpressionNoise, -2700, y, scale=1.0 / scale, levels=levels, output_min=0.0, output_max=1.0, quality=1)
-        g.c(metres, "", n, "Position")
+        g.c(metres, "", n, "World Position")
         return n
 
     edge_n = noise(0.8, 3, -1900)
