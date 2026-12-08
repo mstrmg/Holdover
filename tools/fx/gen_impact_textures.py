@@ -10,7 +10,7 @@ Every atlas is 2048 x 2048, 4 x 4 frames of 512 px, frame index = row * 4 + colu
 Each decal atlas has three files:
   <Name>_BC.png  base colour (sRGB) + opacity in alpha
   <Name>_N.png   tangent-space normal (OpenGL style, green up)
-  <Name>_M.png   R roughness, G metallic, B unused (linear)
+  <Name>_M.png   R roughness, G metallic, B specular (linear)
 
 T_ImpactPaper    0-3  pistol entry holes (bullet wipe ring)     4-7  rifle entry holes (thin wipe, crisp)
                  8-11 exit tears on the cardboard backer       12-15 cardboard-only hits (no paper)
@@ -56,7 +56,9 @@ def frame_coords():
 
 
 def smoothstep(a, b, x):
-    t = np.clip((x - a) / (b - a), 0, 1)
+    d = np.asarray(b - a, dtype=np.float64)
+    d = np.where(np.abs(d) < 1e-9, 1e-9, d)  # a zero-width edge (a shape narrowed to nothing) is a hard step, not NaN
+    t = np.clip((x - a) / d, 0, 1)
     return t * t * (3 - 2 * t)
 
 
@@ -158,6 +160,71 @@ def rays(th, r, count, len_rng, width_rng, seed, start=0.0, taper=1.5, bend=0.0)
     return out
 
 
+def worley(x, y, seed):
+    """Cell noise (x, y in cell units): distance to the nearest and second nearest jittered point, and a 0..1 random
+    value per nearest cell. f2 - f1 is the distance to the cell's edge: crumbs, pebbles, leaf pieces, crack lines."""
+    r = np.random.default_rng(seed)
+    grid = r.random((256, 256, 3))
+    ix, iy = np.floor(x).astype(np.int64), np.floor(y).astype(np.int64)
+    f1 = np.full(x.shape, 9.0)
+    f2 = np.full(x.shape, 9.0)
+    cid = np.zeros(x.shape)
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            cx, cy = ix + dx, iy + dy
+            h = grid[np.mod(cx, 256), np.mod(cy, 256)]
+            d = np.sqrt((cx + h[..., 0] - x) ** 2 + (cy + h[..., 1] - y) ** 2)
+            closer = d < f1
+            f2 = np.where(closer, f1, np.minimum(f2, d))
+            cid = np.where(closer, h[..., 2], cid)
+            f1 = np.where(closer, d, f1)
+    return f1, f2, cid
+
+
+def warp(u, v, amount, freq, seed):
+    """Domain warp: bends straight or round shapes into natural, irregular ones."""
+    return (u + amount * (fbm(u * freq, v * freq, 4, 2, seed=seed) - 0.5) * 2,
+            v + amount * (fbm(u * freq + 5.3, v * freq - 2.1, 4, 2, seed=seed + 1) - 0.5) * 2)
+
+
+def strokes(u, v, n, seed, centre=(0.0, 0.0), reach=0.4, length=(0.06, 0.16), width=(0.006, 0.012), bias=None):
+    """Thin curved strokes (grass blades, fibres) lying in random directions: returns (mask 0..1, per-stroke value)."""
+    g = np.random.default_rng(seed)
+    out = np.zeros_like(u)
+    val = np.zeros_like(u)
+    for _ in range(n):
+        a = g.uniform(-math.pi, math.pi)
+        d = reach * math.sqrt(g.uniform(0.05, 1.0))
+        x0, y0 = centre[0] + math.cos(a) * d, centre[1] + math.sin(a) * d
+        if bias is not None:
+            x0 += bias * g.uniform(0, 1)
+        L, W = g.uniform(*length), g.uniform(*width)
+        ang, bend = g.uniform(0, math.pi), g.uniform(-2.5, 2.5)
+        box = (np.abs(u - x0) < L) & (np.abs(v - y0) < L)
+        if not box.any():
+            continue
+        uu, vv = u[box], v[box]
+        best = np.full(uu.shape, 9.0)
+        tbest = np.zeros(uu.shape)
+        for t in np.linspace(-0.5, 0.5, 32):
+            aa = ang + bend * t
+            px = x0 + math.cos(ang) * L * t + math.cos(aa + math.pi / 2) * bend * 0.08 * L * t * t
+            py = y0 + math.sin(ang) * L * t + math.sin(aa + math.pi / 2) * bend * 0.08 * L * t * t
+            dd = np.sqrt((uu - px) ** 2 + (vv - py) ** 2)
+            better = dd < best
+            tbest = np.where(better, t, tbest)
+            best = np.minimum(best, dd)
+        wt = W * (1 - 0.7 * np.clip(tbest + 0.5, 0, 1))  # tapers to its tip
+        m = np.clip(1 - best / np.maximum(wt, 1e-4), 0, 1) ** 0.5
+        cur = out[box]
+        keep = m > cur
+        out[box] = np.maximum(cur, m)
+        vb = val[box]
+        vb[keep] = g.uniform(0, 1)
+        val[box] = vb
+    return out, val
+
+
 # =============================================================== PNG
 def write_png(path, arr):
     """arr: H x W x C float 0..1 (C = 3 or 4), already in the stored colour space."""
@@ -190,20 +257,24 @@ class Atlas:
 
 
 class DecalAtlas:
-    """Collects base colour + alpha, normal and roughness/metal frames."""
-    def __init__(self):
+    """Collects base colour + alpha, normal and roughness/metal/specular frames."""
+    def __init__(self, spec=0.5):
         self.bc = Atlas(4)
         self.n = Atlas(3)
         self.m = Atlas(3)
+        self.spec = spec
 
-    def put(self, k, rgb, alpha, height, rough, metal, nstrength=60.0):
+    def put(self, k, rgb, alpha, height, rough, metal, spec=None, nstrength=60.0):
         u, v = frame_coords()
         fade = edge_fade(u, v)
         alpha = np.clip(alpha, 0, 1) * fade
         self.bc.put(k, np.concatenate([srgb(rgb), alpha[..., None]], -1))
         nrm = height_to_normal(height * fade, nstrength)
         self.n.put(k, nrm)
-        self.m.put(k, np.stack([np.clip(rough, 0, 1), np.clip(metal, 0, 1), alpha], -1))
+        # Specular (B): 0.5 is the engine's default; dark holes and damp soil use far less, or they mirror the sky
+        # and read blue-grey instead of black.
+        sp = np.broadcast_to(np.asarray(self.spec if spec is None else spec, dtype=np.float64), u.shape)
+        self.m.put(k, np.stack([np.clip(rough, 0, 1), np.clip(metal, 0, 1), np.clip(sp, 0, 1)], -1))
 
     def write(self, name):
         write_png(os.path.join(OUT, name + "_BC.png"), self.bc.img)
@@ -228,30 +299,32 @@ def paper_entry(k, rifle):
     fib = rays(th, r, 70, (R * 1.03, R * 1.1), (0.0025, 0.005), s + 3, start=R * 0.75, taper=0.8)
     fib = fib * smoothstep(R * 0.8, R * 0.93, r) * (0.4 + 0.6 * fbm(u * 9, v * 9, 3, 6, seed=s + 9))
     # Bullet wipe: grey-black lubricant and powder rubbed off the bullet, a ring just outside the hole.
-    wipe_w = (0.025 if rifle else 0.05) * (0.75 + 0.5 * angle_noise(th, 5, 3, s + 4))
-    wipe = smoothstep(edge + wipe_w, edge + wipe_w * 0.35, r) * (0.7 + 0.3 * fbm(u * 3, v * 3, 4, 6, seed=s + 5))
-    wipe *= (0.7 if rifle else 0.95)
+    # Uneven: wider where the bullet tipped or the paper dragged, almost gone in places.
+    wipe_w = (0.022 if rifle else 0.045) * (0.35 + 1.3 * angle_noise(th, 4, 3, s + 4) ** 2 * 1.6)
+    wipe = smoothstep(edge + wipe_w, edge + wipe_w * 0.5, r) * (0.75 + 0.25 * fbm(u * 6, v * 6, 4, 6, seed=s + 5))
+    wipe *= (0.85 if rifle else 1.0)
     # Inside, from the edge in: the torn paper itself (the white stock under the ink, pushed inward as a grey ragged
     # lip), then the torn wall of the cardboard backer (light brown fibre), then the dark tunnel. This lip is what makes
     # a hole in the black bull readable: real holes in black show a grey-white ring of torn fibre, not a dark dot.
     lip_in = edge * (0.74 + 0.2 * angle_noise(th, 11, 4, s + 10))
     lip = smoothstep(lip_in - 0.006, lip_in + 0.006, r) * hole
     lip *= 0.45 + 0.55 * fbm(u * 14, v * 14, 3, 6, seed=s + 11)
-    lip *= smoothstep(0.2, 0.55, angle_noise(th, 6, 3, s + 14))  # torn away in places, not a neat grommet
+    lip *= smoothstep(0.35, 0.65, angle_noise(th, 6, 3, s + 14))  # torn away in places, not a neat grommet
     wall_in = edge * (0.6 + 0.1 * angle_noise(th, 12, 3, s + 13))
     wall = smoothstep(wall_in - 0.01, wall_in + 0.02, r) * hole * (1 - lip)
+    wall *= smoothstep(0.3, 0.7, angle_noise(th, 3, 3, s + 15))  # the backer's torn wall shows on one side only
     core = 0.015 + 0.025 * fbm(u * 6, v * 6, 4, 8, seed=s + 6)
     inside = np.stack([core * 1.2, core, core * 0.75], -1)
     card = col((0.36, 0.28, 0.18), u.shape) * (0.7 + 0.6 * fbm(u * 12, v * 12, 3, 6, seed=s + 12))[..., None]
     inside = mix(inside, card, wall * 0.75)
     inside = mix(inside, col((0.58, 0.56, 0.52), u.shape), lip * 0.85)
-    rgb = mix(col((0.06, 0.06, 0.065), u.shape), inside, hole)
+    rgb = mix(col((0.025, 0.024, 0.026), u.shape), inside, hole)
     rgb = mix(rgb, col((0.66, 0.64, 0.6), u.shape), fib)
     alpha = np.maximum(hole, wipe)
     alpha = np.maximum(alpha, fib * 0.85)
     height = -hole * 0.02 - smoothstep(edge + 0.05, edge, r) * 0.006
     rough = 0.85 - wipe * 0.25
-    return rgb, alpha, height, rough, np.zeros_like(u)
+    return rgb, alpha, height, rough, np.zeros_like(u), 0.35 - hole * (1 - lip) * 0.33
 
 
 def paper_exit(k):
@@ -262,7 +335,7 @@ def paper_exit(k):
     R = HOLE_R * 1.05
     petals = rays(th, r, int(rng.integers(4, 8)), (R * 1.6, R * 2.6), (0.05, 0.11), s, start=0.0, taper=1.1)
     tornr = R * (1 + 0.35 * angle_noise(th, 9, 4, s + 1)) + petals * 0.25
-    hole = smoothstep(tornr * 0.75 + 0.01, tornr * 0.75 - 0.01, r)
+    hole = smoothstep(tornr * 0.85 + 0.01, tornr * 0.85 - 0.01, r)
     flap = smoothstep(tornr + 0.02, tornr - 0.03, r) * (1 - hole)
     fibres = fbm(u * 10, v * 10, 4, 10, seed=s + 2)
     fresh = col((0.62, 0.5, 0.36), u.shape)  # torn cardboard inside is lighter
@@ -273,8 +346,8 @@ def paper_exit(k):
     rgb = mix(rgb, fresh * 0.9, crumbs * (1 - hole))
     alpha = np.maximum(np.maximum(hole, flap), crumbs * 0.8)
     height = lift * 0.05 * smoothstep(tornr, tornr * 0.75, r) - hole * 0.04
-    rough = np.full_like(u, 0.9)
-    return rgb, alpha, height, rough, np.zeros_like(u)
+    rough = np.full_like(u, 0.95)
+    return rgb, alpha, height, rough, np.zeros_like(u), 0.3 - hole * 0.3
 
 
 def card_only(k):
@@ -295,7 +368,7 @@ def card_only(k):
 
 
 def build_paper():
-    at = DecalAtlas()
+    at = DecalAtlas(spec=0.35)
     for k in range(4):
         at.put(k, *paper_entry(k, False))
         at.put(4 + k, *paper_entry(4 + k, True))
@@ -360,12 +433,12 @@ def steel_smear(k):
     x = u + 0.55  # starts left, runs right
     w = 0.045 * (1 + 0.8 * smoothstep(0, 0.35, x)) * (1 - 0.65 * smoothstep(0.45, 1.35, x))
     across = v + 0.04 * (fbm(u * 2, v * 0 + k, 3, 3, seed=s) - 0.5)
-    env = np.sqrt(np.clip(1 - ((x - 0.68) / 0.74) ** 2, 0, 1))  # rounded at both ends, nothing cut square
-    body = smoothstep(w, w * 0.3, np.abs(across)) * env
+    env = np.clip(1 - ((x - 0.68) / 0.74) ** 2, 0, 1) ** 0.8  # the width itself narrows to a point at both ends
+    body = smoothstep(w * env, w * env * 0.7, np.abs(across)) * (env > 0)
     streaks = fbm(u * 0.6, v * 18, 3, 6, seed=s + 1)
     lead = body * smoothstep(0.35, 0.7, streaks + 0.25 * (1 - smoothstep(0, 0.5, x)))
-    env_p = np.sqrt(np.clip(1 - ((x - 0.68) / 0.82) ** 2, 0, 1))
-    paint = smoothstep(w * 1.6, w * 0.8, np.abs(across)) * env_p
+    env_p = np.clip(1 - ((x - 0.68) / 0.82) ** 2, 0, 1) ** 0.8
+    paint = smoothstep(w * 1.6 * env_p, w * 1.2 * env_p, np.abs(across)) * (env_p > 0)
     rgb = mix(col(BARE, u.shape), col(LEAD, u.shape), lead)
     alpha = np.maximum(paint, lead)
     height = -body * 0.01 * smoothstep(0.6, 0.0, x)
@@ -403,8 +476,8 @@ def build_steel():
 
 
 # =============================================================== wood
-FRESH = (0.46, 0.33, 0.19)
-SAP = (0.56, 0.45, 0.29)
+FRESH = (0.4, 0.29, 0.17)
+SAP = (0.4, 0.31, 0.19)  # round 4: the paler wood glowed almost white on a shaded log
 
 
 def wood_entry(k, exit_side=False):
@@ -433,22 +506,36 @@ def wood_entry(k, exit_side=False):
 
 
 def bark_hit(k):
+    """Bark blown off in an uneven patch that runs along the grain (U), torn bark edges lifted, an orange-brown inner
+    bark band, then fresh wood whose fibres split along the grain, a small dark hole off to one side."""
     u, v = frame_coords()
     s = 8000 + k * 13
-    r, th = polar(u, v * 1.2)
-    R = 0.32 * (0.6 + 0.9 * angle_noise(th, 7, 4, s))
-    off = smoothstep(R + 0.03, R - 0.03, r)
-    hole = smoothstep(0.075, 0.055, polar(u, v)[0] * (0.9 + 0.25 * angle_noise(th, 9, 3, s + 1)))
-    sap = col(SAP, u.shape) * (0.75 + 0.4 * fbm(u * 2, v * 22, 3, 5, seed=s + 2))[..., None]
-    # Inner bark (phloem) ring: orange-brown between the dark bark and the pale wood.
-    inner = smoothstep(R - 0.09, R - 0.01, r) * off
-    rgb = mix(sap, col((0.45, 0.25, 0.12), u.shape), inner * 0.8)
-    rgb = mix(rgb, col((0.025, 0.02, 0.012), u.shape), hole)
-    splinters = rays(np.arctan2(v, u), polar(u, v)[0], 14, (0.1, 0.3), (0.01, 0.025), s + 3, start=0.05)
-    rgb = mix(rgb, sap * 1.1, splinters * (1 - hole) * 0.8)
-    alpha = np.maximum(off, hole)
-    height = -off * 0.05 - hole * 0.05 + splinters * 0.01
-    return rgb, alpha, height, np.full_like(u, 0.75), np.zeros_like(u)
+    g = np.random.default_rng(s)
+    # The outline: stretched along the grain, warped hard so no two sides match, fibrous tears at both ends.
+    wu, wv = warp(u, v, 0.12, 2.5, s)
+    ra = np.sqrt((wu / g.uniform(1.4, 1.9)) ** 2 + (wv / 0.85) ** 2)
+    tear = fbm(u * 1.2, v * 28, 3, 2, seed=s + 1)  # long fibres along U
+    R = 0.3 * g.uniform(0.85, 1.1)
+    edge = R * (0.85 + 0.35 * fbm(u * 4, v * 4, 3, 2, seed=s + 2)) + 0.1 * smoothstep(0.6, 0.85, tear) * smoothstep(0.2, 0.6, np.abs(u))
+    off = smoothstep(edge + 0.015, edge - 0.015, ra)
+    inner = smoothstep(edge * 0.72, edge * 0.97, ra) * off  # inner bark (phloem) band at the edge
+    lifted = smoothstep(edge + 0.06, edge + 0.01, ra) * (1 - off) * smoothstep(0.45, 0.7, fbm(u * 6, v * 6, 3, 2, seed=s + 3))
+    hx, hy = g.uniform(-0.08, 0.08), g.uniform(-0.05, 0.05)
+    hr = np.sqrt(((u - hx) / 1.15) ** 2 + (v - hy) ** 2) * (0.85 + 0.3 * fbm(u * 12, v * 12, 3, 2, seed=s + 4))
+    hole = smoothstep(0.06, 0.04, hr)
+    bruise = smoothstep(0.14, 0.05, hr) * (1 - hole)  # crushed, darker fibres round the hole
+    grain = fbm(u * 1.5, v * 30, 3, 5, seed=s + 5)
+    splits = smoothstep(0.7, 0.8, fbm(u * 0.8, v * 45, 2, 2, seed=s + 6)) * off  # dark splits between fibres
+    wood = col(SAP, u.shape) * (0.7 + 0.45 * grain)[..., None]
+    rgb = mix(wood, col((0.26, 0.14, 0.065), u.shape) * (0.8 + 0.4 * grain)[..., None], inner)
+    rgb = mix(rgb, wood * 0.45, splits * 0.7)
+    rgb = mix(rgb, wood * 0.55, bruise * 0.6)
+    rgb = mix(rgb, col((0.02, 0.016, 0.01), u.shape), hole)
+    rgb = mix(rgb, col((0.09, 0.075, 0.06), u.shape), lifted)  # lifted bark edges: dark, catching less light
+    alpha = np.maximum.reduce([off, hole, lifted * 0.85])
+    height = -off * 0.04 + inner * 0.015 - hole * 0.05 + lifted * 0.03 + off * grain * 0.01
+    spec = 0.3 - hole * 0.25
+    return rgb, alpha, height, np.full_like(u, 0.8), np.zeros_like(u), spec
 
 
 def wood_graze(k):
@@ -467,7 +554,7 @@ def wood_graze(k):
 
 
 def build_wood():
-    at = DecalAtlas()
+    at = DecalAtlas(spec=0.3)
     for k in range(4):
         at.put(k, *wood_entry(k))
         at.put(4 + k, *wood_entry(4 + k, exit_side=True))
@@ -477,125 +564,207 @@ def build_wood():
 
 
 # =============================================================== ground
-SOIL = (0.07, 0.045, 0.027)  # fresh forest soil: dark and warm (round 3: the old grey-brown read purple-blue)
+SOIL = (0.062, 0.046, 0.031)  # fresh forest soil: dark, slightly warm brown (round 4: the orange-brown read too warm)
+DEAD_LEAVES = [(0.25, 0.155, 0.075), (0.18, 0.11, 0.055), (0.31, 0.21, 0.11), (0.12, 0.08, 0.05), (0.21, 0.15, 0.09)]
+
+
+def crumb_field(u, v, scale, seed, density):
+    """Soil crumbs and clods: cell noise pieces, each its own brightness, kept where density says so.
+    Returns (mask 0..1 with soft rounded edges, per-crumb brightness 0..1, dome height)."""
+    wu, wv = warp(u, v, 0.25 / scale, scale * 0.8, seed + 7)
+    f1, f2, cid = worley(wu * scale, wv * scale, seed)
+    rad = 0.22 + 0.22 * ((cid * 7.31) % 1.0)  # rounded lumps of different sizes with gaps between, not paving
+    inner = smoothstep(rad, rad * 0.45, f1) * smoothstep(0.0, 0.06, f2 - f1)
+    keep = (cid < density).astype(np.float64)
+    dome = np.sqrt(np.clip(1 - (f1 / rad) ** 2, 0, 1))
+    return inner * keep, cid, dome * keep * (0.5 + cid)
+
+
+def ground_hole(u, v, s, R, elong=1.25):
+    """The bullet's hole and the shallow bowl round it, a little longer downrange (+U). Returns (hole, bowl, r)."""
+    wu, wv = warp(u, v, 0.05, 3.0, s + 50)
+    r = np.sqrt(((wu - R * 0.3) / elong) ** 2 + wv ** 2)
+    hole = smoothstep(R * 1.05, R * 0.75, r)
+    bowl = smoothstep(R * 2.6, R * 1.1, r)
+    return hole, bowl, r
 
 
 def dirt_crater(k):
+    """Bare soil: a dark hole, a churned bowl of damp, darker soil, and loose crumbs thrown out mostly downrange."""
     u, v = frame_coords()
     s = 10000 + k * 17
-    r, th = polar(u, v)
-    R = 0.2 * (0.8 + 0.5 * angle_noise(th, 6, 4, s))
-    pit = smoothstep(R, R * 0.3, r)
-    rimw = R * 0.6
-    rim = np.exp(-((r - R * 1.15) / rimw) ** 2)
-    throw = rays(th, r, 18, (0.28, 0.55), (0.02, 0.05), s + 1, start=0.12, taper=1.2)
-    throw *= 0.5 + 0.5 * fbm(u * 8, v * 8, 3, 6, seed=s + 5)  # broken up, not painted strokes
-    crumbs = blobs(u, v, 140, 0.004, 0.018, 0.2, s + 2, cluster_r=R)
-    moist = fbm(u * 5, v * 5, 4, 6, seed=s + 3)
-    soil = col(SOIL, u.shape) * (0.7 + 0.6 * moist)[..., None]
-    # The hole itself is near black (a shadowed tunnel); the crater wall is churned, lighter, drier soil.
-    hole = smoothstep(R * 0.45, R * 0.2, r)
-    rgb = mix(soil * 1.25, soil * 0.5, pit)
-    rgb = mix(rgb, col((0.012, 0.009, 0.006), u.shape), hole)
-    rgb = mix(rgb, soil * 1.4, crumbs * 0.6 * (1 - pit))
-    alpha = np.clip(smoothstep(R * 1.5, R * 0.7, r) * 0.95 + throw * 0.35 + crumbs * 0.8, 0, 1)
-    alpha *= 0.6 + 0.4 * smoothstep(0.2, 0.6, fbm(u * 6, v * 6, 3, 6, seed=s + 4)) + 0.4 * pit
-    alpha = np.clip(alpha, 0, 1)
-    height = -pit * 0.08 - hole * 0.05 + rim * 0.03 + crumbs * 0.01
-    rough = 0.92 - hole * 0.1  # matte: a glossy mark mirrors the sky and turns blue
-    return rgb, alpha, height, rough, np.zeros_like(u)
+    g = np.random.default_rng(s)
+    R = 0.075 * g.uniform(0.85, 1.15)
+    hole, bowl, r = ground_hole(u, v, s, R)
+    # Where crumbs land: a blanket round the bowl, thinning out, pushed downrange, broken into patches.
+    du = u - 0.12
+    reach = np.sqrt((du / 1.5) ** 2 + v ** 2)
+    dens = smoothstep(0.55, 0.12, reach) * (0.35 + 0.9 * fbm(u * 4, v * 4, 3, 2, seed=s + 1))
+    fine, fid, fh = crumb_field(u, v, 18.0, s + 2, np.clip(dens * 1.3, 0, 0.95))
+    big, bid, bh = crumb_field(u, v, 8.0, s + 3, np.clip(dens * 0.7 - 0.05, 0, 0.6))
+    damp = 0.75 + 0.5 * fbm(u * 6, v * 6, 4, 6, seed=s + 4)
+    soil = col(SOIL, u.shape) * damp[..., None]
+    rgb = soil * 0.8
+    rgb = mix(rgb, soil * 0.55, bowl)                         # damp churned soil in the bowl
+    rgb = mix(rgb, col((0.016, 0.012, 0.009), u.shape), hole)  # the hole: a shadowed tunnel
+    rgb = mix(rgb, soil * (0.9 + 0.8 * fid)[..., None], fine * (1 - hole))
+    rgb = mix(rgb, soil * (1.0 + 0.7 * bid)[..., None], big * (1 - hole))
+    # Scraped patch: the top layer is pushed off round the bowl, a soft irregular edge.
+    scrape = smoothstep(0.2, 0.08, np.sqrt((warp(u, v, 0.06, 4, s + 5)[0] - 0.04) ** 2 / 1.3 + v ** 2))
+    alpha = np.maximum.reduce([bowl, scrape * 0.75, fine, big, hole])
+    height = -hole * 0.06 - bowl * 0.03 + fh * 0.012 + bh * 0.025
+    rough = 0.9 - bowl * 0.1
+    spec = 0.2 - hole * 0.17
+    return rgb, alpha, height, rough, np.zeros_like(u), spec
+
+
+def leaf_pieces(u, v, s, scale, dens, flip=0.3):
+    """Torn pieces of dead leaves: ragged shapes with veins, darker edges and the odd paler underside turned up.
+    Returns (rgb, mask, height)."""
+    wu, wv = warp(u, v, 0.4 / scale, scale * 1.5, s)
+    f1, f2, cid = worley(wu * scale, wv * scale, s + 1)
+    edge = f2 - f1
+    keep = (cid < dens).astype(np.float64)
+    rag = fbm(u * scale * 5, v * scale * 5, 3, 2, seed=s + 2)
+    m = smoothstep(0.03, 0.1, edge - 0.08 * rag) * keep
+    pal = np.array(DEAD_LEAVES)
+    idx = np.clip((cid / max(dens, 1e-3) * len(pal) * 7).astype(np.int64) % len(pal), 0, len(pal) - 1)
+    base = pal[idx]
+    under = ((cid * 13.7) % 1.0) < flip  # turned over: the underside is paler and duller
+    base = np.where(under[..., None], base * 1.15 + 0.015, base)
+    mottle = 0.75 + 0.5 * fbm(u * 25, v * 25, 3, 2, seed=s + 3)
+    # Veins: fine lines in one direction per piece.
+    ang = cid * 40.0
+    along = u * np.cos(ang) + v * np.sin(ang)
+    vein = smoothstep(0.93, 1.0, np.abs(np.sin(along * scale * 7.0))) * 0.15
+    rim = smoothstep(0.12, 0.03, edge)  # edges darker and a touch curled
+    rgb = base * mottle[..., None] * (1 - vein - rim * 0.35)[..., None]
+    height = m * (0.01 + rim * 0.02 + 0.006 * fbm(u * 12, v * 12, 3, 2, seed=s + 4))
+    return rgb, m, height
 
 
 def litter_strike(k):
+    """Leaf litter: the hole and a ring of bare damp soil where the leaves were blown aside, torn leaf pieces lying
+    round it (some flipped), crumbs of soil on top."""
     u, v = frame_coords()
     s = 11000 + k * 17
-    r, th = polar(u, v)
-    R = 0.16 * (0.8 + 0.6 * angle_noise(th, 5, 4, s))
-    hole = smoothstep(R, R * 0.4, r)
-    # Leaf pieces pushed aside, curled up edges show their lighter undersides.
-    pieces = np.zeros_like(u)
-    g = np.random.default_rng(s + 1)
-    for _ in range(18):
-        a = g.uniform(-math.pi, math.pi)
-        d = R * g.uniform(0.9, 2.2)
-        cx, cy = math.cos(a) * d, math.sin(a) * d
-        ang = g.uniform(0, math.pi)
-        du, dv = u - cx, v - cy
-        x = du * math.cos(ang) + dv * math.sin(ang)
-        y = -du * math.sin(ang) + dv * math.cos(ang)
-        L = g.uniform(0.04, 0.1)
-        leaf = np.clip(1 - (x / L) ** 2 - (y / (L * 0.45)) ** 2, 0, 1)
-        pieces = np.maximum(pieces, (leaf > 0) * g.uniform(0.6, 1.0))
-    soil = col(SOIL, u.shape) * (0.6 + 0.6 * fbm(u * 6, v * 6, 4, 6, seed=s + 2))[..., None]
-    rgb = mix(soil, soil * 0.5, hole * 0.7)
-    litter = col((0.2, 0.12, 0.055), u.shape) * (0.7 + 0.5 * fbm(u * 9, v * 9, 3, 6, seed=s + 3))[..., None]
-    rgb = mix(rgb, litter, pieces * (1 - hole))
-    crumbs = blobs(u, v, 60, 0.004, 0.012, 0.15, s + 4, cluster_r=R)
-    alpha = np.clip(smoothstep(R * 1.5, R * 0.7, r) + pieces * 0.9 + crumbs * 0.7, 0, 1)
-    height = -hole * 0.06 + pieces * 0.015
-    return rgb, alpha, height, np.full_like(u, 0.92) - hole * 0.05, np.zeros_like(u)
+    g = np.random.default_rng(s)
+    R = 0.07 * g.uniform(0.85, 1.15)
+    hole, bowl, r = ground_hole(u, v, s, R)
+    wu, wv = warp(u, v, 0.08, 3.5, s + 5)
+    bare = smoothstep(0.3, 0.18, np.sqrt(((wu - 0.05) / 1.25) ** 2 + wv ** 2))
+    # The floor already has leaves: the mark adds only the torn, displaced ones round the bare patch.
+    near = smoothstep(0.45, 0.2, np.sqrt(((u - 0.1) / 1.4) ** 2 + v ** 2)) * smoothstep(0.35, 0.65, fbm(u * 3, v * 3, 3, 2, seed=s + 6))
+    lrgb, lm, lh = leaf_pieces(u, v, s + 10, 9.0, 0.25)
+    lm = lm * near * (1 - bare)
+    srgb_, sm, sh = leaf_pieces(u, v, s + 20, 11.0, 0.35, flip=0.5)  # small shreds, also on the bare patch
+    sm = sm * near * (0.4 + 0.6 * (1 - bare))
+    soil = col(SOIL, u.shape) * (0.7 + 0.6 * fbm(u * 6, v * 6, 4, 6, seed=s + 2))[..., None]
+    rgb = mix(soil * 0.85, soil * 0.55, bowl)
+    rgb = mix(rgb, col((0.016, 0.012, 0.009), u.shape), hole)
+    crumbs, cid, ch = crumb_field(u, v, 20.0, s + 3, 0.5)
+    crumbs *= smoothstep(0.45, 0.15, r) * (1 - hole)
+    rgb = mix(rgb, soil * (1 + 0.6 * cid)[..., None], crumbs)
+    rgb = mix(rgb, lrgb, lm)
+    rgb = mix(rgb, srgb_, sm * (1 - lm))
+    alpha = np.maximum.reduce([bare * 0.95, bowl, hole, lm, sm * 0.9, crumbs])
+    height = -hole * 0.06 - bowl * 0.02 + lh + sh * 0.6 + ch * 0.01
+    spec = np.where(lm + sm > 0.3, 0.3, 0.2) - hole * 0.17
+    return rgb, alpha, height, np.full_like(u, 0.88) - lm * 0.1, np.zeros_like(u), spec
 
 
 def stone_chip(k):
-    """A bullet strike on rock: a small crushed crater of fresh, lighter stone with a dark shadowed centre, a thin
-    halo of rock powder and a few short crack and chip lines. Fresh stone is only a little lighter than weathered,
-    so it reads as a pale scar, not a white glow."""
+    """Rock (8-9): a small crushed scar of fresh, slightly paler stone, a dark pit, a few hairline cracks and a thin
+    granular halo of rock powder blown downrange. Gravel (10-11): stones knocked out of place leave a dark pit of fines
+    and damp soil ringed by displaced pebbles."""
     u, v = frame_coords()
     s = 12000 + k * 17
-    r, th = polar(u, v)
-    R = 0.18 * (0.8 + 0.5 * angle_noise(th, 8, 4, s))
-    pit = smoothstep(R, R * 0.3, r)
-    centre = smoothstep(R * 0.45, 0.0, r)
-    powder = smoothstep(0.42, 0.08, r) * (0.3 + 0.7 * fbm(u * 5, v * 5, 4, 6, seed=s + 1))
-    streak = rays(th, r, 14, (0.22, 0.4), (0.006, 0.016), s + 2, start=0.13)
-    flakes = blobs(u, v, 24, 0.01, 0.03, 0.12, s + 3, cluster_r=R)
-    lead = smoothstep(R * 0.6, 0.0, r) * (k % 2 == 0)
+    g = np.random.default_rng(s)
     gravel = k >= 10
-    if gravel:
-        # Gravel: stones knocked out of place leave a dark pit of fines and damp soil, a few bright fresh breaks.
-        fresh = col((0.06, 0.05, 0.04), u.shape) * (0.8 + 0.4 * fbm(u * 8, v * 8, 3, 6, seed=s + 4))[..., None]
-        rgb = mix(fresh, fresh * 0.5, centre)
-        rgb = mix(rgb, col((0.2, 0.19, 0.17), u.shape), flakes * 0.6)
-        powder = powder * 0.4
-    else:
-        # Rock: a crushed crater of fresh, lighter stone, a dark shadowed centre, powder blown round it.
-        fresh = col((0.25, 0.245, 0.23), u.shape) * (0.85 + 0.3 * fbm(u * 8, v * 8, 3, 6, seed=s + 4))[..., None]
-        rgb = mix(fresh, fresh * 0.35, centre * 0.9)
-        rgb = mix(rgb, col((0.12, 0.12, 0.125), u.shape), lead * 0.6)
-        powder = powder * 1.1
-    alpha = np.maximum(np.maximum(pit * 0.95, powder * 0.35), np.maximum(streak * 0.5, flakes * 0.75))
-    alpha = np.clip(alpha, 0, 1)
-    height = -pit * 0.05 - flakes * 0.01
-    return rgb, alpha, height, np.full_like(u, 0.9), lead * 0.4
+    wu, wv = warp(u, v, 0.06, 4.0, s + 1)
+    r = np.sqrt(wu * wu + wv * wv)
+    if not gravel:
+        R = 0.1 * g.uniform(0.85, 1.15)
+        scar = smoothstep(R * 1.5, R * 0.6, r) * (0.6 + 0.4 * fbm(u * 14, v * 14, 3, 2, seed=s + 12))
+        pit = smoothstep(R * 0.5, R * 0.2, r * (0.8 + 0.4 * fbm(u * 10, v * 10, 3, 2, seed=s + 2)))
+        grains, gid, _ = crumb_field(u, v, 40.0, s + 3, 1.0)
+        fresh = col((0.19, 0.185, 0.175), u.shape) * (0.75 + 0.4 * gid * grains)[..., None]
+        f1, f2, _ = worley(wu * 4.0 + 3.1, wv * 4.0, s + 4)
+        crack = smoothstep(0.035, 0.0, f2 - f1) * smoothstep(R * 3.2, R * 0.8, r) * (fbm(u * 3, v * 3, 3, 2, seed=s + 5) > 0.45)
+        halo_r = np.sqrt(((u - 0.12) / 1.6) ** 2 + v ** 2)
+        halo = smoothstep(0.5, 0.1, halo_r) * smoothstep(0.3, 0.75, fbm(u * 5, v * 5, 4, 2, seed=s + 6))
+        halo_g, hid, _ = crumb_field(u, v, 70.0, s + 7, 0.6)
+        lead = smoothstep(R * 1.6, R * 0.3, np.sqrt(((u - R) / 1.8) ** 2 + v ** 2)) * (k % 2 == 0)
+        rgb = mix(col((0.17, 0.165, 0.158), u.shape), fresh, scar)
+        rgb = mix(rgb, col((0.05, 0.048, 0.045), u.shape), pit)
+        rgb = mix(rgb, col((0.11, 0.11, 0.115), u.shape), lead * 0.5 * (1 - pit))
+        rgb = mix(rgb, col((0.04, 0.04, 0.04), u.shape), crack * 0.8)
+        alpha = np.maximum.reduce([scar * 0.95, pit, crack * 0.7, halo * halo_g * 0.45, lead * 0.5])
+        height = -scar * 0.012 - pit * 0.03 - crack * 0.006 + scar * grains * 0.004
+        return rgb, alpha, height, np.full_like(u, 0.85) - lead * 0.3, lead * 0.5, 0.35 - pit * 0.3
+    # gravel
+    R = 0.14 * g.uniform(0.85, 1.15)
+    pit = smoothstep(R * 1.05, R * 0.7, np.sqrt(((wu - 0.03) / 1.25) ** 2 + wv ** 2))
+    deep = smoothstep(R * 0.5, R * 0.2, r)
+    fines, fid, fh = crumb_field(u, v, 45.0, s + 2, 0.7)
+    stones, sid, sh = crumb_field(u, v, 7.0, s + 3, 1.0)
+    ring = smoothstep(R * 0.9, R * 1.2, r) * smoothstep(R * 2.6, R * 1.4, r)
+    stones = stones * ring * (sid < 0.75)
+    stone_col = np.stack([0.08 + 0.1 * sid, 0.075 + 0.09 * sid, 0.065 + 0.08 * sid], -1)
+    stone_col = stone_col * (0.85 + 0.3 * fbm(u * 20, v * 20, 3, 2, seed=s + 4))[..., None]
+    dark = col((0.055, 0.045, 0.035), u.shape)
+    rgb = mix(dark, dark * (0.8 + 0.8 * fid)[..., None], fines)
+    rgb = mix(rgb, col((0.02, 0.016, 0.012), u.shape), deep)
+    rgb = mix(rgb, stone_col, stones)
+    alpha = np.maximum.reduce([pit, stones])
+    height = -pit * 0.03 - deep * 0.03 + fh * pit * 0.004 + sh * stones * 0.06
+    return rgb, alpha, height, np.full_like(u, 0.85), np.zeros_like(u), 0.3 - pit * 0.2
 
 
 def turf_tear(k):
+    """Grass (12-13): torn, crushed blades lying every which way round a ragged hole of soil, crumbs on top.
+    Moss (14-15): the mat torn open, ragged edges, shreds turned over showing their brown undersides."""
     u, v = frame_coords()
     s = 13000 + k * 17
-    r, th = polar(u, v)
-    R = 0.17 * (0.8 + 0.5 * angle_noise(th, 6, 4, s))
-    hole = smoothstep(R, R * 0.35, r)
-    soil = col(SOIL, u.shape) * (0.6 + 0.6 * fbm(u * 6, v * 6, 4, 6, seed=s + 1))[..., None]
-    g = np.random.default_rng(s + 2)
-    bits = np.zeros_like(u)
-    for i in range(10):  # short cut blades (grass) or torn moss tufts, each its own way
-        bits = np.maximum(bits, blobs(u, v, 3, 0.006, 0.012, R * 0.8, s + 20 + i, cluster_r=R * 1.1,
-                                      aspect=(5.0 if k < 14 else 1.6), angle=g.uniform(0, math.pi)))
-    bits *= smoothstep(0.3, 0.6, fbm(u * 7, v * 7, 3, 6, seed=s + 5))
-    green = col((0.035, 0.05, 0.016) if k < 14 else (0.04, 0.055, 0.02), u.shape)  # torn, crushed, in shadow
-    hole_dark = smoothstep(R * 0.5, R * 0.2, r)
-    rgb = mix(soil * 1.2, soil * 0.5, hole * 0.7)
-    rgb = mix(rgb, col((0.012, 0.009, 0.006), u.shape), hole_dark)
-    rgb = mix(rgb, green * (0.6 + 0.6 * fbm(u * 9, v * 9, 3, 6, seed=s + 3))[..., None], bits * (1 - hole))
-    crumbs = blobs(u, v, 50, 0.004, 0.012, 0.12, s + 4, cluster_r=R)
-    edge = smoothstep(R * 1.35, R * 0.85, r) * (0.6 + 0.4 * angle_noise(th, 9, 3, s + 6))
-    alpha = np.clip(np.maximum(edge, hole) + bits * 0.6 + crumbs * 0.6, 0, 1)
-    height = -hole * 0.06 - hole_dark * 0.04 + bits * 0.008
-    return rgb, alpha, height, np.full_like(u, 0.92), np.zeros_like(u)
+    g = np.random.default_rng(s)
+    moss = k >= 14
+    R = 0.075 * g.uniform(0.85, 1.15)
+    hole, bowl, r = ground_hole(u, v, s, R)
+    wu, wv = warp(u, v, 0.1, 3.0, s + 5)
+    torn = smoothstep(0.24, 0.16, np.sqrt(((wu - 0.05) / 1.3) ** 2 + wv ** 2))  # sod torn away: bare soil
+    soil = col(SOIL, u.shape) * (0.7 + 0.6 * fbm(u * 6, v * 6, 4, 6, seed=s + 2))[..., None]
+    rgb = mix(soil * 0.85, soil * 0.55, bowl)
+    rgb = mix(rgb, col((0.016, 0.012, 0.009), u.shape), hole)
+    crumbs, cid, ch = crumb_field(u, v, 20.0, s + 3, 0.55)
+    crumbs *= smoothstep(0.5, 0.12, np.sqrt(((u - 0.1) / 1.4) ** 2 + v ** 2)) * (1 - hole)
+    rgb = mix(rgb, soil * (1 + 0.6 * cid)[..., None], crumbs)
+    if not moss:
+        bl, bv = strokes(u, v, 70, s + 6, centre=(0.06, 0.0), reach=0.42, length=(0.08, 0.2), width=(0.006, 0.012), bias=0.1)
+        bl *= 1 - hole
+        greens = np.stack([0.05 + 0.08 * bv, 0.08 + 0.07 * bv, 0.02 + 0.02 * bv], -1)  # crushed green to straw yellow
+        rgb = mix(rgb, greens, bl)
+        alpha = np.maximum.reduce([torn * 0.95, bowl, hole, bl, crumbs])
+        height = -hole * 0.06 - bowl * 0.02 + bl * 0.01 + ch * 0.01
+        return rgb, alpha, height, np.full_like(u, 0.85), np.zeros_like(u), 0.25 - hole * 0.2
+    # Moss: ragged mat edge round the tear, shreds scattered downrange.
+    mrgb_base = col((0.07, 0.1, 0.03), u.shape) * (0.7 + 0.6 * fbm(u * 30, v * 30, 3, 2, seed=s + 7))[..., None]
+    lip = smoothstep(0.16, 0.24, np.sqrt(((wu - 0.05) / 1.3) ** 2 + wv ** 2)) * smoothstep(0.36, 0.24, np.sqrt(((wu - 0.05) / 1.3) ** 2 + wv ** 2))
+    lip *= smoothstep(0.35, 0.6, fbm(u * 8, v * 8, 3, 2, seed=s + 8))  # crushed, darker moss lifted at the tear
+    mu, mv = warp(u, v, 0.02, 12, s + 9)
+    f1, f2, cid2 = worley(mu * 16, mv * 16, s + 10)
+    shreds = smoothstep(0.42, 0.2, f1 + 0.15 * fbm(u * 50, v * 50, 2, 2, seed=s + 11))  # ragged little tufts
+    shreds *= (cid2 < 0.35) * smoothstep(0.55, 0.2, np.sqrt(((u - 0.15) / 1.5) ** 2 + v ** 2)) * (1 - torn)
+    under = (cid2 * 9.1) % 1.0 < 0.4
+    shred_col = np.where(under[..., None], col((0.1, 0.075, 0.045), u.shape), mrgb_base * 1.2)
+    rgb = mix(rgb, mrgb_base * 0.6, lip)
+    rgb = mix(rgb, shred_col, shreds)
+    alpha = np.maximum.reduce([torn * 0.95, bowl, hole, lip * 0.8, shreds, crumbs])
+    height = -hole * 0.06 - bowl * 0.02 + lip * 0.02 + shreds * 0.015 + ch * 0.01
+    return rgb, alpha, height, np.full_like(u, 0.9), np.zeros_like(u), 0.2 - hole * 0.15
 
 
 def build_ground():
-    at = DecalAtlas()
+    at = DecalAtlas(spec=0.2)
     for k in range(4):
         at.put(k, *dirt_crater(k))
         at.put(4 + k, *litter_strike(4 + k))
@@ -661,11 +830,11 @@ def bits_frame(k):
             rgb = col(SOIL, u.shape) * (0.8 + 0.7 * fbm(u * 6, v * 6, 4, 6, seed=s + 1))[..., None] * 1.3
             h = dome * 0.25 + fbm(u * 8, v * 8, 3, 6, seed=s + 2) * 0.06
         elif k == 10:
-            rgb = col((0.34, 0.33, 0.3), u.shape) * (0.8 + 0.4 * fbm(u * 5, v * 5, 4, 6, seed=s + 1))[..., None]
+            rgb = col((0.2, 0.18, 0.15), u.shape) * (0.75 + 0.5 * fbm(u * 5, v * 5, 4, 6, seed=s + 1))[..., None]
             h = dome * 0.3
         else:
             facets = np.floor(fbm(u * 2, v * 2, 2, 3, seed=s + 1) * 5) / 5
-            rgb = col((0.7, 0.69, 0.66), u.shape) * (0.8 + 0.3 * facets)[..., None]
+            rgb = col((0.36, 0.34, 0.31), u.shape) * (0.8 + 0.3 * facets)[..., None]  # fresh stone, not chalk
             h = facets * 0.08
     elif k == 12:
         a = rays(th, r, 9, (0.5, 0.95), (0.03, 0.06), s, start=0.0, taper=0.6, bend=0.3)
@@ -673,10 +842,13 @@ def bits_frame(k):
         rgb = col((0.14, 0.24, 0.06), u.shape) * (0.7 + 0.5 * fbm(u * 4, v * 4, 3, 5, seed=s + 1))[..., None]
         h = a * 0.02
     elif k == 13:
-        R = 0.55 * (0.7 + 0.6 * fbm(u * 8, v * 8, 3, 5, seed=s))
-        a = (r < R).astype(np.float64)
-        rgb = col((0.1, 0.17, 0.04), u.shape) * (0.6 + 0.7 * fbm(u * 14, v * 14, 3, 6, seed=s + 1))[..., None]
-        h = fbm(u * 14, v * 14, 3, 6, seed=s + 2) * 0.1
+        # A torn moss tuft: a ragged clump of fine stems and leaflets, see-through at its edges, brown stems below.
+        st, sv = strokes(u, v, 90, s, reach=0.45, length=(0.15, 0.45), width=(0.015, 0.035))
+        core = smoothstep(0.5, 0.2, r * (0.8 + 0.5 * fbm(u * 5, v * 5, 3, 2, seed=s + 3)))
+        a = (np.maximum(st, core * (fbm(u * 25, v * 25, 3, 2, seed=s + 4) > 0.45)) > 0.35).astype(np.float64)
+        rgb = col((0.15, 0.24, 0.06), u.shape) * (0.6 + 0.7 * fbm(u * 14, v * 14, 3, 6, seed=s + 1))[..., None]
+        rgb = mix(rgb, col((0.16, 0.12, 0.07), u.shape), (sv < 0.3) * st)
+        h = a * 0.02
     elif k == 14:
         R = 0.5 * (0.8 + 0.5 * angle_noise(th, 9, 3, s))
         a = (r < R).astype(np.float64)
@@ -726,7 +898,7 @@ def dust_frame(k):
             d = np.maximum(d, np.clip(1 - ((wu - cx) ** 2 + (wv - cy) ** 2) / rad ** 2, 0, 1))
         turb = fbm(u * 3, v * 3, 5, 3, seed=s + 1)
         dens = smoothstep(0.05, 0.9, d ** 1.5 * (0.4 + 1.0 * turb))
-        dens *= 0.5 + 0.5 * fbm(u * 8, v * 8, 4, 6, seed=s + 2)
+        dens *= 0.6 + 0.4 * fbm(u * 5, v * 5, 3, 2, seed=s + 2)
     elif k < 12:
         # Jet of soil thrown up from the bottom centre: a fan of streaks, dense near the ground.
         x, y = u, v + 0.95

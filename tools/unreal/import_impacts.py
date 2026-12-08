@@ -123,7 +123,8 @@ return float2(P.y / 100.0 + 0.5, 0.5 - P.x / 100.0);"""
 def card_uv(mat, x, y):
     """Texture coordinates from the card's own local position (falls back to the mesh UVs if that fails)."""
     try:
-        pos = expr(mat, unreal.MaterialExpressionPreSkinnedLocalPosition, x - 300, y)
+        cls = getattr(unreal, "MaterialExpressionPreSkinnedPosition", None) or getattr(unreal, "MaterialExpressionLocalPosition")
+        pos = expr(mat, cls, x - 300, y)
         interp = expr(mat, unreal.MaterialExpressionVertexInterpolator, x - 150, y)
         if not mel.connect_material_expressions(pos, "", interp, ""):
             raise RuntimeError("interpolator input")
@@ -197,8 +198,8 @@ def build_mark_material():
     mel.connect_material_property(nm, "RGB", MP.MP_NORMAL)
     mel.connect_material_property(mk, "R", MP.MP_ROUGHNESS)
     mel.connect_material_property(mk, "G", MP.MP_METALLIC)
-    spec = expr(mat, unreal.MaterialExpressionConstant, -100, 700, r=0.5)
-    mel.connect_material_property(spec, "", MP.MP_SPECULAR)
+    # Specular from the mask's blue channel: low on soil and in holes, so they stay dark instead of mirroring the sky.
+    mel.connect_material_property(mk, "B", MP.MP_SPECULAR)
     mel.recompile_material(mat)
     eal.save_loaded_asset(mat)
     log("built M_ImpactMark")
@@ -263,9 +264,9 @@ def build_dust_material():
     instanced(mat)
     setp(mat, "blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     setp(mat, "two_sided", True)
-    # Lit per pixel like a surface, so dust in the shade of the trees is shaded too (volumetric lighting missed the
-    # canopy's shadow and made puffs glow).
-    mode = getattr(unreal.TranslucencyLightingMode, "TLM_SURFACE_PER_PIXEL_LIGHTING", None)
+    # Volumetric, per vertex: soft lighting with no hard edges (per-pixel surface lighting gave the puffs blocky,
+    # straight-edged patches in round 4). Shade under the canopy comes from the darker colours the game passes in.
+    mode = getattr(unreal.TranslucencyLightingMode, "TLM_VOLUMETRIC_PER_VERTEX_DIRECTIONAL", None)
     setp(mat, "translucency_lighting_mode", mode if mode is not None else unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_NON_DIRECTIONAL)
     frame = custom_data(mat, 0, -900, 0)
     opacity = custom_data(mat, 1, -400, 300, 0.3)
@@ -337,7 +338,7 @@ def build_spark_material():
     link(gain, "", m3a, "B")
     # Fade where the flash card cuts into the plate, so it never ends in a straight edge.
     soft = expr(mat, unreal.MaterialExpressionDepthFade, -250, 250)
-    setp(soft, "fade_distance_default", 3.0)
+    setp(soft, "fade_distance_default", 1.5)
     m3 = expr(mat, unreal.MaterialExpressionMultiply, -50, 120)
     link(m3a, "", m3, "A")
     link(soft, "", m3, "B")

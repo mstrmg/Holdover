@@ -623,7 +623,8 @@ void UHoldoverImpactSubsystem::ImpactSteel(const FHitResult& Hit, const FVector&
 		// Flash where the jacket vaporises: one bright card, a frame or two.
 		if (FParticle* P = Grab(EKind::Spark))
 		{
-			P->Pos = Hit.ImpactPoint + N * 1.f;
+			// 3 cm off the plate, so the glow sits on the strike instead of half sinking into the steel.
+			P->Pos = Hit.ImpactPoint + N * 3.f;
 			P->Vel = FVector::ZeroVector;
 			P->Life = Rand(0.012f, 0.025f);
 			P->Size0 = FVector2D(4.f, 4.f) * FMath::Sqrt(S);
@@ -721,10 +722,11 @@ void UHoldoverImpactSubsystem::ImpactGround(const FHitResult& Hit, const FVector
 	const float Stretch = FMath::Clamp(1.f / SinA, 1.f, 2.2f);
 
 	int32 Frame0 = 0;
-	FLinearColor Soil(0.12f, 0.08f, 0.05f), DryDust(0.2f, 0.15f, 0.1f);
+	// Greyer browns (round 4: the soil spray read orange).
+	FLinearColor Soil(0.1f, 0.08f, 0.062f), DryDust(0.18f, 0.155f, 0.13f);
 	switch (Surface)
 	{
-	case EHoldoverImpactSurface::Litter: Frame0 = 4; DryDust = FLinearColor(0.2f, 0.15f, 0.1f); break;
+	case EHoldoverImpactSurface::Litter: Frame0 = 4; DryDust = FLinearColor(0.17f, 0.145f, 0.115f); break;
 	case EHoldoverImpactSurface::Grass: Frame0 = 12; break;
 	case EHoldoverImpactSurface::Moss: Frame0 = 14; Soil = FLinearColor(0.12f, 0.1f, 0.07f); break;
 	default: break;
@@ -745,9 +747,9 @@ void UHoldoverImpactSubsystem::ImpactGround(const FHitResult& Hit, const FVector
 	for (int32 i = 0; i < Puffs; ++i)
 	{
 		SpawnDust(Hit.ImpactPoint + N * 3.f, RandomInCone(Throw, 30.f) * Rand(120.f, 320.f) * FMath::Sqrt(S), Rand(6.f, 10.f) * S, Rand(25.f, 45.f) * S,
-			Rand(1.8f, 3.2f), Rand(0.16f, 0.26f) * DustAmount, DryDust, 0, 7, 12.f, 2.5f, Rand(0.f, 0.04f));
+			Rand(1.8f, 3.2f), Rand(0.28f, 0.42f) * DustAmount, DryDust, 0, 7, 12.f, 2.5f, Rand(0.f, 0.04f));
 	}
-	SpawnDust(Hit.ImpactPoint + N * 10.f, Throw * 60.f, 20.f * S, 80.f * S, Rand(4.f, 6.f), 0.06f * DustAmount, DryDust, 12, 15, 6.f, 1.5f, 0.15f);
+	SpawnDust(Hit.ImpactPoint + N * 10.f, Throw * 60.f, 20.f * S, 80.f * S, Rand(4.f, 6.f), 0.1f * DustAmount, DryDust, 12, 15, 6.f, 1.5f, 0.15f);
 
 	const FParticle Floor = MakeFloor(Hit, true);
 	FBitSpec Clods;
@@ -781,6 +783,7 @@ void UHoldoverImpactSubsystem::ImpactGround(const FHitResult& Hit, const FVector
 		Green.Speed = FVector2D(150.f, 500.f);
 		Green.ConeDeg = 35.f;
 		Green.bFlutter = Surface == EHoldoverImpactSurface::Grass;
+		Green.Brightness = Surface == EHoldoverImpactSurface::Moss ? 1.4f : 1.f;  // moss tufts read black in shade
 		Green.Life = 6.f;
 		SpawnBits(Green, Hit.ImpactPoint + N * 2.f, Throw, Floor, 1.f);
 	}
