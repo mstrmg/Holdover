@@ -80,6 +80,11 @@ namespace Woods
 		{ TEXT("10_overview"), -10.f, 0.f, 18.f, -20.f, 0.f, false },
 		{ TEXT("11_lane_edge"), 32.f, -6.f, 1.65f, -6.f, -65.f, false },
 		{ TEXT("12_canopy_up"), 60.f, -40.f, 1.65f, 58.f, 20.f, false },
+		// Looking down at the ground: the lane at the bench, the lane, its edge and the forest floor.
+		{ TEXT("13_ground_bench"), 1.f, -1.5f, 1.65f, -50.f, 0.f, false },
+		{ TEXT("14_ground_lane"), 12.f, 0.f, 1.65f, -35.f, 0.f, false },
+		{ TEXT("15_ground_edge"), 32.f, -6.f, 1.65f, -40.f, -65.f, false },
+		{ TEXT("16_ground_forest"), 42.f, -26.f, 1.65f, -40.f, -95.f, false },
 	};
 
 	const int32 SignDistances[] = { 5, 10, 25, 50, 75, 100, 150 };

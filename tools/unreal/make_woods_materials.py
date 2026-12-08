@@ -160,7 +160,8 @@ def ground_master():
     metres = g.op(unreal.MaterialExpressionDivide, wp, x=-3000, y=-1600, cb=100.0)
 
     def noise(scale, levels, y):
-        n = g.e(unreal.MaterialExpressionNoise, -2700, y, scale=1.0 / scale, levels=levels, output_min=0.0, output_max=1.0, quality=1)
+        n = g.e(unreal.MaterialExpressionNoise, -2700, y, scale=1.0 / scale, levels=levels, output_min=0.0, output_max=1.0, quality=1,
+                 turbulence=False)   # turbulence folds the noise into thin dark "veins" of litter
         g.c(metres, "", n, "World Position")
         return n
 
@@ -276,7 +277,7 @@ float Lowf = 0.0, Amp = 0.65;
     Amp = o == 0 ? 0.35 : (o == 1 ? 0.12 : 0.06);   // the small octaves fray the puddles' edges
 }
 float Low = Lowf + 0.0 * Macro;
-float Pd = smoothstep(1.0 - Pud * 0.4, 1.0 - Pud * 0.4 + 0.02, Low) * saturate(Soil * 1.6 + 0.1) * (1.0 - Under);
+float Pd = smoothstep(1.0 - Pud * 0.4, 1.0 - Pud * 0.4 + 0.05, Low) * saturate(Soil * 1.6 + 0.1) * (1.0 - Under);
 return float2(W, Pd);
 """
 
@@ -291,10 +292,11 @@ def wet_ground(g, col, rough, nrm, nrm_out, macro_n, vc):
                     x - 300, 1000, out=unreal.CustomMaterialOutputType.CMOT_FLOAT2)
     dark = g.scalar("WetDarkening", 0.42, x - 300, 1150)
     # Puddle water is muddy: dark and brown, not a mirror.
-    col = g.custom("float3 C = Col * lerp(1.0, 1.0 - Dark, M.x); return lerp(C, C * float3(0.3, 0.27, 0.22), M.y);",
+    col = g.custom("float3 C = Col * lerp(1.0, 1.0 - Dark, M.x); return lerp(C, C * float3(0.24, 0.21, 0.17), M.y);",
                    [("Col", col, ""), ("M", mask, ""), ("Dark", dark, "")], x + 100, -500)
-    # Wet litter and soil go satin, not mirror: only the puddles shine like water.
-    rough = g.custom("float R = lerp(Rough, Rough * 0.8, M.x); return lerp(R, 0.14, M.y);",
+    # Wet litter and soil go satin, not mirror. Puddles are muddy water: glossy but not a clean mirror of the bright sky
+    # (at 0.14 they read pale and milky from the bench, like ice).
+    rough = g.custom("float R = lerp(Rough, Rough * 0.8, M.x); return lerp(R, 0.3, M.y);",
                      [("Rough", rough, ""), ("M", mask, "")], x + 100, 0, out=unreal.CustomMaterialOutputType.CMOT_FLOAT1)
     tm = g.e(unreal.MaterialExpressionTime, x - 300, 1300)
     ripples = """
