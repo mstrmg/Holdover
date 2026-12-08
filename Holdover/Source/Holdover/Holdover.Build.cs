@@ -25,7 +25,7 @@ public class Holdover : ModuleRules
 			"StaticMeshDescription",
 			"AudioMixer",              // the environment check records what you hear (holdover.EnvShots)
 			"UMG",                     // the scoring monitor's screen (a world-space widget)
-			"Slate",
+			"Slate",                   // the pause and settings menus are Slate widgets made in code
 			"SlateCore",
 		});
 	}
