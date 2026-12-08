@@ -184,6 +184,7 @@ private:
 	UDecalComponent* AddMark(EAtlas Atlas, int32 Frame, const FHitResult& Hit, const FVector& Point, const FVector& Normal,
 		float WidthCm, float HeightCm, float DepthCm, float RollDeg, const FLinearColor& Tint);
 	float GrainRoll(const FHitResult& Hit, const FVector& Normal) const;
+	FLinearColor MarkTint(float Bright) const;
 	float AlongRoll(const FVector& Normal, const FVector& Dir) const;
 
 	// ---------------------------------------------------------------- per surface

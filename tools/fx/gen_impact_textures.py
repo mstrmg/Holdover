@@ -689,20 +689,21 @@ def stone_chip(k):
         scar = smoothstep(R * 1.5, R * 0.6, r) * (0.6 + 0.4 * fbm(u * 14, v * 14, 3, 2, seed=s + 12))
         pit = smoothstep(R * 0.35, R * 0.12, r * (0.8 + 0.4 * fbm(u * 10, v * 10, 3, 2, seed=s + 2)))
         grains, gid, _ = crumb_field(u, v, 40.0, s + 3, 1.0)
-        fresh = col((0.32, 0.31, 0.29), u.shape) * (0.8 + 0.35 * gid * grains)[..., None]  # fresh broken stone is paler
+        fresh = col((0.45, 0.43, 0.4), u.shape) * (0.8 + 0.3 * gid * grains)[..., None]  # fresh broken stone is paler
         f1, f2, _ = worley(wu * 4.0 + 3.1, wv * 4.0, s + 4)
-        crack = smoothstep(0.035, 0.0, f2 - f1) * smoothstep(R * 3.2, R * 0.8, r) * (fbm(u * 3, v * 3, 3, 2, seed=s + 5) > 0.45)
+        crack = smoothstep(0.05, 0.0, f2 - f1) * smoothstep(R * 3.2, R * 0.8, r) * (fbm(u * 3, v * 3, 3, 2, seed=s + 5) > 0.45)
         halo_r = np.sqrt(((u - 0.12) / 1.6) ** 2 + v ** 2)
         halo = smoothstep(0.5, 0.1, halo_r) * smoothstep(0.3, 0.75, fbm(u * 5, v * 5, 4, 2, seed=s + 6))
         halo_g, hid, _ = crumb_field(u, v, 70.0, s + 7, 0.6)
         lead = smoothstep(R * 1.6, R * 0.3, np.sqrt(((u - R) / 1.8) ** 2 + v ** 2)) * (k % 2 == 0)
-        rgb = mix(col((0.3, 0.29, 0.27), u.shape), fresh, scar)  # outside the scar: pale rock powder
+        rgb = mix(col((0.42, 0.4, 0.37), u.shape), fresh, scar)  # outside the scar: pale rock powder
         rgb = mix(rgb, col((0.07, 0.066, 0.06), u.shape), pit * 0.85)
         rgb = mix(rgb, col((0.11, 0.11, 0.115), u.shape), lead * 0.5 * (1 - pit))
-        rgb = mix(rgb, col((0.04, 0.04, 0.04), u.shape), crack * 0.8)
-        alpha = np.maximum.reduce([scar * 0.95, pit, crack * 0.7, halo * halo_g * 0.45, lead * 0.5])
+        rgb = mix(rgb, col((0.035, 0.033, 0.03), u.shape), crack)
+        # The powder halo only as fine grains (no smooth film: a faint flat film reads as a blue sheen on the rock).
+        alpha = np.maximum.reduce([scar * 0.95, pit, crack * 0.9, halo * halo_g * 0.3, lead * 0.5])
         height = -scar * 0.012 - pit * 0.03 - crack * 0.006 + scar * grains * 0.004
-        return rgb, alpha, height, np.full_like(u, 0.9) - lead * 0.3, lead * 0.5, 0.25 - pit * 0.2
+        return rgb, alpha, height, np.full_like(u, 0.95) - lead * 0.3, lead * 0.5, 0.15 - pit * 0.1
     # gravel
     R = 0.14 * g.uniform(0.85, 1.15)
     pit = smoothstep(R * 1.05, R * 0.7, np.sqrt(((wu - 0.03) / 1.25) ** 2 + wv ** 2))
@@ -818,7 +819,7 @@ def bits_frame(k):
         rgb = col(FRESH, u.shape) * tex[..., None]
         h = (w - np.abs(v - jag)) * 0.5
     elif k in (5, 6):
-        R = 0.6 * (0.75 + 0.5 * angle_noise(th, 6, 4, s))
+        R = 0.6 * (0.75 + 0.5 * angle_noise(th, 6, 2, s))
         a = (r < R).astype(np.float64)
         if k == 5:
             tex = 0.6 + 0.6 * fbm(u * 3, v * 14, 4, 4, seed=s + 1)
@@ -829,7 +830,7 @@ def bits_frame(k):
             rgb = col(SAP, u.shape) * tex[..., None]
             h = (R - r) * 0.05
     elif k in (8, 9, 10, 11):
-        R = (0.7 if k != 9 else 0.45) * (0.75 + 0.5 * angle_noise(th, 7, 4, s))
+        R = (0.7 if k != 9 else 0.45) * (0.75 + 0.5 * angle_noise(th, 7, 2, s))
         a = (r < R).astype(np.float64)
         dome = np.sqrt(np.clip(1 - (r / np.maximum(R, 1e-3)) ** 2, 0, 1))
         if k in (8, 9):
@@ -856,14 +857,14 @@ def bits_frame(k):
         rgb = mix(rgb, col((0.16, 0.12, 0.07), u.shape), (sv < 0.3) * st)
         h = a * 0.02
     elif k == 14:
-        R = 0.5 * (0.8 + 0.5 * angle_noise(th, 9, 3, s))
+        R = 0.5 * (0.8 + 0.5 * angle_noise(th, 9, 2, s))
         a = (r < R).astype(np.float64)
         rgb = col((0.85, 0.84, 0.8), u.shape)
         ink = (u + v * 0.3) < -0.1
         rgb = mix(rgb, col((0.03, 0.03, 0.03), u.shape), ink.astype(np.float64))
         h = a * 0.01
     else:
-        R = 0.55 * (0.8 + 0.5 * angle_noise(th, 6, 3, s))
+        R = 0.55 * (0.8 + 0.5 * angle_noise(th, 6, 2, s))
         a = (r < R).astype(np.float64)
         rgb = col((0.5, 0.39, 0.26), u.shape) * (0.8 + 0.4 * fbm(u * 3, v * 12, 3, 5, seed=s + 1))[..., None]
         h = a * 0.02

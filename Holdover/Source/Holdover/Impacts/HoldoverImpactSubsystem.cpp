@@ -462,6 +462,13 @@ UDecalComponent* UHoldoverImpactSubsystem::AddMark(EAtlas Atlas, int32 Frame, co
 	return D;
 }
 
+FLinearColor UHoldoverImpactSubsystem::MarkTint(float Bright) const
+{
+	const float B = Bright * Rand(0.88f, 1.08f);
+	const float Warm = Rand(0.f, 0.04f);
+	return FLinearColor(B * (1.f + Warm), B, B * (1.f - Warm), 1.f);
+}
+
 float UHoldoverImpactSubsystem::AlongRoll(const FVector& Normal, const FVector& Dir) const
 {
 	// Roll that lines the mark's +U axis (the decal box's local Z) up with Dir as it lies on the surface.
@@ -569,8 +576,8 @@ void UHoldoverImpactSubsystem::ImpactSteel(const FHitResult& Hit, const FVector&
 	if (SinA < 0.34f)
 	{
 		// Glancing: lead and paint wiped along the plate.
-		const float L = 16.f * Cal * Rand(0.85f, 1.2f);
-		AddMark(EAtlas::Steel, 6 + FMath::RandRange(0, 1), Hit, Hit.ImpactPoint, N, L, L * 0.35f, 4.f, AlongRoll(N, Dir), FLinearColor::White);
+		const float L = 11.f * Cal * Rand(0.85f, 1.15f);
+		AddMark(EAtlas::Steel, 6 + FMath::RandRange(0, 1), Hit, Hit.ImpactPoint, N, L, L * 0.45f, 4.f, AlongRoll(N, Dir), FLinearColor::White);
 	}
 	else if (bRifle)
 	{
@@ -668,7 +675,9 @@ void UHoldoverImpactSubsystem::ImpactWood(const FHitResult& Hit, const FVector& 
 	const float Roll = GrainRoll(Hit, N);
 	// Trunk colliders are simple cylinders: the visible bark can sit a few cm off them, so bark marks project deeper.
 	const float Depth = bBark ? 40.f : 4.f;
-	const FLinearColor Tint(Rand(0.85f, 1.1f), Rand(0.85f, 1.05f), Rand(0.8f, 1.f), 1.f);
+	// Darker on bark: fresh wood in a shaded trunk or log shouldn't glow. One brightness for all channels and only a
+	// slight warm shift, so the browns never drift to pink.
+	const FLinearColor Tint = MarkTint(bBark ? 0.8f : 1.f);
 	if (bBark)
 	{
 		const float W = 8.f * FMath::Sqrt(S) * Rand(0.8f, 1.2f);
@@ -730,7 +739,7 @@ void UHoldoverImpactSubsystem::ImpactGround(const FHitResult& Hit, const FVector
 	const FVector R = Dir - 2.f * FVector::DotProduct(Dir, N) * N;
 	// Earth is thrown up and on in the bullet's direction: more along the ground the flatter it came in.
 	const FVector Throw = (N * (0.4f + 0.6f * SinA) + R * (1.1f - SinA)).GetSafeNormal();
-	const float Stretch = FMath::Clamp(1.f / SinA, 1.f, 2.2f);
+	const float Stretch = FMath::Clamp(1.f / SinA, 1.f, 1.5f);  // the textures already reach further downrange
 
 	int32 Frame0 = 0;
 	// Greyer browns (round 4: the soil spray read orange).
@@ -738,16 +747,16 @@ void UHoldoverImpactSubsystem::ImpactGround(const FHitResult& Hit, const FVector
 	float PuffGain = 1.f;  // leaves and moss throw up fine debris that reads faint against the dark floor: more of it
 	switch (Surface)
 	{
-	case EHoldoverImpactSurface::Litter: Frame0 = 4; DryDust = FLinearColor(0.2f, 0.17f, 0.13f); PuffGain = 1.7f; break;
+	case EHoldoverImpactSurface::Litter: Frame0 = 4; DryDust = FLinearColor(0.26f, 0.22f, 0.17f); PuffGain = 1.8f; break;
 	case EHoldoverImpactSurface::Grass: Frame0 = 12; break;
-	case EHoldoverImpactSurface::Moss: Frame0 = 14; Soil = FLinearColor(0.11f, 0.1f, 0.075f); DryDust = FLinearColor(0.19f, 0.18f, 0.14f); PuffGain = 1.8f; break;
+	case EHoldoverImpactSurface::Moss: Frame0 = 14; Soil = FLinearColor(0.11f, 0.1f, 0.075f); DryDust = FLinearColor(0.3f, 0.27f, 0.22f); PuffGain = 1.6f; break;  // pale grey-brown: reads against green
 	default: break;
 	}
 	const int32 FrameSpan = (Surface == EHoldoverImpactSurface::Grass || Surface == EHoldoverImpactSurface::Moss) ? 1 : 3;
 	// The crater fills about a fifth of the decal's width; the thrown earth and torn litter reach most of the way out.
 	const float W = Rand(16.f, 22.f) * S;
 	AddMark(EAtlas::Ground, Frame0 + FMath::RandRange(0, FrameSpan), Hit, Hit.ImpactPoint, N, W * Stretch, W, 14.f, AlongRoll(N, Dir),
-		FLinearColor(Rand(0.85f, 1.1f), Rand(0.85f, 1.05f), Rand(0.85f, 1.f), 1.f));
+		MarkTint(1.f));
 
 	// A jet of soil spraying out of the strike, then the puff it leaves hanging, then a thin haze that drifts away.
 	SpawnJet(Hit.ImpactPoint, Throw, 9.f * S, 40.f * S, Rand(0.35f, 0.6f), 0.85f * DustAmount, Soil);
@@ -820,7 +829,7 @@ void UHoldoverImpactSubsystem::ImpactHard(const FHitResult& Hit, const FVector& 
 
 	const float W = (bGravel ? Rand(12.f, 16.f) : Rand(9.f, 13.f)) * S;
 	AddMark(EAtlas::Ground, (bGravel ? 10 : 8) + FMath::RandRange(0, 1), Hit, Hit.ImpactPoint, N, W * FMath::Clamp(1.f / SinA, 1.f, 1.8f), W, 10.f, AlongRoll(N, Dir),
-		FLinearColor(Rand(0.9f, 1.05f), Rand(0.9f, 1.05f), Rand(0.9f, 1.05f), 1.f));
+		MarkTint(1.f));
 
 	const FLinearColor Powder = bGravel ? FLinearColor(0.22f, 0.2f, 0.17f) : FLinearColor(0.3f, 0.29f, 0.27f);
 	SpawnJet(Hit.ImpactPoint, Throw, 5.f * S, 26.f * S, Rand(0.15f, 0.3f), 0.6f * DustAmount, Powder);
