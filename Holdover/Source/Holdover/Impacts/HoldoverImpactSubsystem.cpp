@@ -433,9 +433,11 @@ UDecalComponent* UHoldoverImpactSubsystem::AddMark(EAtlas Atlas, int32 Frame, co
 		Parent = Holder->GetRootComponent();
 	}
 
-	// A decal projects along its X: point X into the surface, then turn it about that axis.
+	// A decal projects along its X: point X into the surface, then turn it about that axis. The decal shader reads
+	// its texture with U along the box's local Z and V along local -Y (DeferredDecal.usf swizzles the position .zyx),
+	// so the mark's width (U) is the box's Z size and its height (V) the Y size.
 	const FRotator Rot = (FRotationMatrix::MakeFromX(-Normal).ToQuat() * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(RollDeg + MarkRollOffset))).Rotator();
-	const FVector Size(DepthCm * 0.5f, WidthCm * 0.5f, HeightCm * 0.5f);
+	const FVector Size(DepthCm * 0.5f, HeightCm * 0.5f, WidthCm * 0.5f);
 	UDecalComponent* D = UGameplayStatics::SpawnDecalAttached(Mat, Size, Parent, NAME_None, Point, Rot, EAttachLocation::KeepWorldPosition, 0.f);
 	if (!D)
 	{
@@ -462,7 +464,7 @@ UDecalComponent* UHoldoverImpactSubsystem::AddMark(EAtlas Atlas, int32 Frame, co
 
 float UHoldoverImpactSubsystem::AlongRoll(const FVector& Normal, const FVector& Dir) const
 {
-	// Roll that lines the mark's +U axis up with Dir as it lies on the surface.
+	// Roll that lines the mark's +U axis (the decal box's local Z) up with Dir as it lies on the surface.
 	const FQuat Base = FRotationMatrix::MakeFromX(-Normal).ToQuat();
 	FVector T = Dir - Normal * FVector::DotProduct(Dir, Normal);
 	if (!T.Normalize())
@@ -471,7 +473,8 @@ float UHoldoverImpactSubsystem::AlongRoll(const FVector& Normal, const FVector& 
 	}
 	const FVector Y = Base.GetAxisY();
 	const FVector Z = Base.GetAxisZ();
-	return FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(T, Z), FVector::DotProduct(T, Y)));
+	// Turning by A about X takes local Y to angle A; local Z sits 90 degrees on from Y, hence the -90.
+	return FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(T, Z), FVector::DotProduct(T, Y))) - 90.f;
 }
 
 float UHoldoverImpactSubsystem::GrainRoll(const FHitResult& Hit, const FVector& Normal) const
@@ -515,7 +518,9 @@ void UHoldoverImpactSubsystem::ImpactPaper(const FHitResult& Hit, const FVector&
 	const float Roll = bTumbling ? Rand(0.f, 360.f) : AlongRoll(N, Dir);
 	const int32 Frame = bCardOnly ? 12 + FMath::RandRange(0, 3) : (bRifle ? 4 : 0) + FMath::RandRange(0, 3);
 	// Centred in front of the face so it covers the printed rings but never reaches the back of the board.
-	AddMark(EAtlas::Paper, Frame, Hit, Hit.ImpactPoint + N * 0.9f, N, W / Cos, W, 1.9f, Roll, FLinearColor::White);
+	// The box reaches 1.7 cm out and 0.9 cm in (the shader fades the outer quarter of its depth), so it covers a printed
+	// face standing proud of the board and bare board alike, without reaching the back of a 1.2 cm backer.
+	AddMark(EAtlas::Paper, Frame, Hit, Hit.ImpactPoint + N * 0.4f, N, W / Cos, W, 2.6f, Roll, FLinearColor::White);
 
 	// Exit on the back of the backer: find the back face along the bullet's path.
 	FVector ExitP = Hit.ImpactPoint + Dir * 1.2f;
@@ -531,7 +536,7 @@ void UHoldoverImpactSubsystem::ImpactPaper(const FHitResult& Hit, const FVector&
 		}
 	}
 	const float WE = W * Rand(1.0f, 1.3f);
-	AddMark(EAtlas::Paper, 8 + FMath::RandRange(0, 3), Hit, ExitP + ExitN * 0.9f, ExitN, WE / Cos, WE, 1.9f, Rand(0.f, 360.f), FLinearColor::White);
+	AddMark(EAtlas::Paper, 8 + FMath::RandRange(0, 3), Hit, ExitP + ExitN * 0.2f, ExitN, WE / Cos, WE, 1.9f, Rand(0.f, 360.f), FLinearColor::White);
 
 	// Paper confetti and cardboard flakes blown out of the back, a whisper of fibre dust both sides.
 	const FParticle Floor = MakeFloor(Hit, false);
@@ -623,8 +628,14 @@ void UHoldoverImpactSubsystem::ImpactSteel(const FHitResult& Hit, const FVector&
 		// Flash where the jacket vaporises: one bright card, a frame or two.
 		if (FParticle* P = Grab(EKind::Spark))
 		{
-			// 3 cm off the plate, so the glow sits on the strike instead of half sinking into the steel.
-			P->Pos = Hit.ImpactPoint + N * 3.f;
+			// 3 cm toward the eye, so the glow sits over the strike from any angle and doesn't sink into the steel.
+			FVector ToEye = N;
+			const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+			if (PC && PC->PlayerCameraManager)
+			{
+				ToEye = (PC->PlayerCameraManager->GetCameraLocation() - Hit.ImpactPoint).GetSafeNormal(UE_SMALL_NUMBER, N);
+			}
+			P->Pos = Hit.ImpactPoint + ToEye * 3.f;
 			P->Vel = FVector::ZeroVector;
 			P->Life = Rand(0.012f, 0.025f);
 			P->Size0 = FVector2D(4.f, 4.f) * FMath::Sqrt(S);
@@ -723,12 +734,13 @@ void UHoldoverImpactSubsystem::ImpactGround(const FHitResult& Hit, const FVector
 
 	int32 Frame0 = 0;
 	// Greyer browns (round 4: the soil spray read orange).
-	FLinearColor Soil(0.1f, 0.08f, 0.062f), DryDust(0.18f, 0.155f, 0.13f);
+	FLinearColor Soil(0.095f, 0.082f, 0.07f), DryDust(0.18f, 0.16f, 0.14f);
+	float PuffGain = 1.f;  // leaves and moss throw up fine debris that reads faint against the dark floor: more of it
 	switch (Surface)
 	{
-	case EHoldoverImpactSurface::Litter: Frame0 = 4; DryDust = FLinearColor(0.17f, 0.145f, 0.115f); break;
+	case EHoldoverImpactSurface::Litter: Frame0 = 4; DryDust = FLinearColor(0.2f, 0.17f, 0.13f); PuffGain = 1.7f; break;
 	case EHoldoverImpactSurface::Grass: Frame0 = 12; break;
-	case EHoldoverImpactSurface::Moss: Frame0 = 14; Soil = FLinearColor(0.12f, 0.1f, 0.07f); break;
+	case EHoldoverImpactSurface::Moss: Frame0 = 14; Soil = FLinearColor(0.11f, 0.1f, 0.075f); DryDust = FLinearColor(0.19f, 0.18f, 0.14f); PuffGain = 1.8f; break;
 	default: break;
 	}
 	const int32 FrameSpan = (Surface == EHoldoverImpactSurface::Grass || Surface == EHoldoverImpactSurface::Moss) ? 1 : 3;
@@ -747,9 +759,9 @@ void UHoldoverImpactSubsystem::ImpactGround(const FHitResult& Hit, const FVector
 	for (int32 i = 0; i < Puffs; ++i)
 	{
 		SpawnDust(Hit.ImpactPoint + N * 3.f, RandomInCone(Throw, 30.f) * Rand(120.f, 320.f) * FMath::Sqrt(S), Rand(6.f, 10.f) * S, Rand(25.f, 45.f) * S,
-			Rand(1.8f, 3.2f), Rand(0.28f, 0.42f) * DustAmount, DryDust, 0, 7, 12.f, 2.5f, Rand(0.f, 0.04f));
+			Rand(1.8f, 3.2f), FMath::Min(Rand(0.28f, 0.42f) * PuffGain, 0.7f) * DustAmount, DryDust, 0, 7, 12.f, 2.5f, Rand(0.f, 0.04f));
 	}
-	SpawnDust(Hit.ImpactPoint + N * 10.f, Throw * 60.f, 20.f * S, 80.f * S, Rand(4.f, 6.f), 0.1f * DustAmount, DryDust, 12, 15, 6.f, 1.5f, 0.15f);
+	SpawnDust(Hit.ImpactPoint + N * 10.f, Throw * 60.f, 20.f * S, 80.f * S, Rand(4.f, 6.f), 0.1f * PuffGain * DustAmount, DryDust, 12, 15, 6.f, 1.5f, 0.15f);
 
 	const FParticle Floor = MakeFloor(Hit, true);
 	FBitSpec Clods;

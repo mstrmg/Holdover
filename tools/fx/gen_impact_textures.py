@@ -476,8 +476,8 @@ def build_steel():
 
 
 # =============================================================== wood
-FRESH = (0.4, 0.29, 0.17)
-SAP = (0.4, 0.31, 0.19)  # round 4: the paler wood glowed almost white on a shaded log
+FRESH = (0.34, 0.25, 0.15)
+SAP = (0.3, 0.23, 0.14)  # round 4: the paler wood glowed almost white on a shaded log
 
 
 def wood_entry(k, exit_side=False):
@@ -652,10 +652,11 @@ def litter_strike(k):
     R = 0.07 * g.uniform(0.85, 1.15)
     hole, bowl, r = ground_hole(u, v, s, R)
     wu, wv = warp(u, v, 0.08, 3.5, s + 5)
-    bare = smoothstep(0.3, 0.18, np.sqrt(((wu - 0.05) / 1.25) ** 2 + wv ** 2))
+    bare = smoothstep(0.22, 0.13, np.sqrt(((wu - 0.05) / 1.25) ** 2 + wv ** 2))
     # The floor already has leaves: the mark adds only the torn, displaced ones round the bare patch.
-    near = smoothstep(0.45, 0.2, np.sqrt(((u - 0.1) / 1.4) ** 2 + v ** 2)) * smoothstep(0.35, 0.65, fbm(u * 3, v * 3, 3, 2, seed=s + 6))
-    lrgb, lm, lh = leaf_pieces(u, v, s + 10, 9.0, 0.25)
+    near = smoothstep(0.55, 0.25, np.sqrt(((u - 0.1) / 1.4) ** 2 + v ** 2)) * smoothstep(0.25, 0.5, fbm(u * 3, v * 3, 3, 2, seed=s + 6))
+    lrgb, lm, lh = leaf_pieces(u, v, s + 10, 7.0, 0.5)
+    lm = smoothstep(0.3, 0.6, lm)  # crisp edges: whole torn pieces, not faded smudges
     lm = lm * near * (1 - bare)
     srgb_, sm, sh = leaf_pieces(u, v, s + 20, 11.0, 0.35, flip=0.5)  # small shreds, also on the bare patch
     sm = sm * near * (0.4 + 0.6 * (1 - bare))
@@ -686,22 +687,22 @@ def stone_chip(k):
     if not gravel:
         R = 0.1 * g.uniform(0.85, 1.15)
         scar = smoothstep(R * 1.5, R * 0.6, r) * (0.6 + 0.4 * fbm(u * 14, v * 14, 3, 2, seed=s + 12))
-        pit = smoothstep(R * 0.5, R * 0.2, r * (0.8 + 0.4 * fbm(u * 10, v * 10, 3, 2, seed=s + 2)))
+        pit = smoothstep(R * 0.35, R * 0.12, r * (0.8 + 0.4 * fbm(u * 10, v * 10, 3, 2, seed=s + 2)))
         grains, gid, _ = crumb_field(u, v, 40.0, s + 3, 1.0)
-        fresh = col((0.19, 0.185, 0.175), u.shape) * (0.75 + 0.4 * gid * grains)[..., None]
+        fresh = col((0.32, 0.31, 0.29), u.shape) * (0.8 + 0.35 * gid * grains)[..., None]  # fresh broken stone is paler
         f1, f2, _ = worley(wu * 4.0 + 3.1, wv * 4.0, s + 4)
         crack = smoothstep(0.035, 0.0, f2 - f1) * smoothstep(R * 3.2, R * 0.8, r) * (fbm(u * 3, v * 3, 3, 2, seed=s + 5) > 0.45)
         halo_r = np.sqrt(((u - 0.12) / 1.6) ** 2 + v ** 2)
         halo = smoothstep(0.5, 0.1, halo_r) * smoothstep(0.3, 0.75, fbm(u * 5, v * 5, 4, 2, seed=s + 6))
         halo_g, hid, _ = crumb_field(u, v, 70.0, s + 7, 0.6)
         lead = smoothstep(R * 1.6, R * 0.3, np.sqrt(((u - R) / 1.8) ** 2 + v ** 2)) * (k % 2 == 0)
-        rgb = mix(col((0.17, 0.165, 0.158), u.shape), fresh, scar)
-        rgb = mix(rgb, col((0.05, 0.048, 0.045), u.shape), pit)
+        rgb = mix(col((0.3, 0.29, 0.27), u.shape), fresh, scar)  # outside the scar: pale rock powder
+        rgb = mix(rgb, col((0.07, 0.066, 0.06), u.shape), pit * 0.85)
         rgb = mix(rgb, col((0.11, 0.11, 0.115), u.shape), lead * 0.5 * (1 - pit))
         rgb = mix(rgb, col((0.04, 0.04, 0.04), u.shape), crack * 0.8)
         alpha = np.maximum.reduce([scar * 0.95, pit, crack * 0.7, halo * halo_g * 0.45, lead * 0.5])
         height = -scar * 0.012 - pit * 0.03 - crack * 0.006 + scar * grains * 0.004
-        return rgb, alpha, height, np.full_like(u, 0.85) - lead * 0.3, lead * 0.5, 0.35 - pit * 0.3
+        return rgb, alpha, height, np.full_like(u, 0.9) - lead * 0.3, lead * 0.5, 0.25 - pit * 0.2
     # gravel
     R = 0.14 * g.uniform(0.85, 1.15)
     pit = smoothstep(R * 1.05, R * 0.7, np.sqrt(((wu - 0.03) / 1.25) ** 2 + wv ** 2))
@@ -792,7 +793,12 @@ def leaf_shape(u, v, s, lobed, length=0.8, width=0.42, torn=True):
 def bits_frame(k):
     u, v = frame_coords()
     s = 14000 + k * 19
-    r, th = polar(u, v)
+    # Chips, clods and flakes: an irregular, faceted outline (warped, with a few straight-ish broken edges), not a
+    # round blob with a stair-stepped rim.
+    wu, wv = warp(u, v, 0.07, 1.2, s + 90)
+    r, th = polar(wu * (1.0 + 0.25 * ((k * 7) % 3)), wv)
+    f1, f2, _ = worley(u * 2.2 + k, v * 2.2, s + 91)
+    r = r + 0.18 * smoothstep(0.0, 0.5, f1) * 0.5
     h = np.zeros_like(u)
     if k in (0, 1, 2, 3):
         lobed = k == 0
@@ -846,7 +852,7 @@ def bits_frame(k):
         st, sv = strokes(u, v, 90, s, reach=0.45, length=(0.15, 0.45), width=(0.015, 0.035))
         core = smoothstep(0.5, 0.2, r * (0.8 + 0.5 * fbm(u * 5, v * 5, 3, 2, seed=s + 3)))
         a = (np.maximum(st, core * (fbm(u * 25, v * 25, 3, 2, seed=s + 4) > 0.45)) > 0.35).astype(np.float64)
-        rgb = col((0.15, 0.24, 0.06), u.shape) * (0.6 + 0.7 * fbm(u * 14, v * 14, 3, 6, seed=s + 1))[..., None]
+        rgb = col((0.085, 0.13, 0.035), u.shape) * (0.6 + 0.7 * fbm(u * 14, v * 14, 3, 6, seed=s + 1))[..., None]
         rgb = mix(rgb, col((0.16, 0.12, 0.07), u.shape), (sv < 0.3) * st)
         h = a * 0.02
     elif k == 14:
