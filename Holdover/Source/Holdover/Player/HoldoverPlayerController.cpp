@@ -87,6 +87,16 @@ bool AHoldoverPlayerController::TickMenuShots(float DeltaTime)
 	{
 		return true;
 	}
+	// The picture is taken a frame after it is asked for, so a setting changed for it is put back one step later.
+	if (bShotsAssistOn && ShotsStep % 2 == 0)
+	{
+		bShotsAssistOn = false;
+		if (UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get())
+		{
+			Settings->bAssistedMode = false; // the test never leaves a setting changed
+			Settings->NotifyChanged();
+		}
+	}
 	const int32 Index = ShotsStep / 2;
 	if (Index >= NumShots)
 	{
@@ -99,6 +109,7 @@ bool AHoldoverPlayerController::TickMenuShots(float DeltaTime)
 	if (ShotsStep % 2 == 0)
 	{
 		OpenMenu();
+		SetMouseLocation(8, 8); // keep the cursor off the settings so the help column shows the page's own intro
 		if (Menu.IsValid())
 		{
 			if (Shot.Tab < 0)
@@ -113,6 +124,7 @@ bool AHoldoverPlayerController::TickMenuShots(float DeltaTime)
 					{
 						Settings->bAssistedMode = true;
 						Settings->NotifyChanged();
+						bShotsAssistOn = true;
 					}
 				}
 				Menu->OpenPage(TEXT("Settings"));
@@ -129,14 +141,6 @@ bool AHoldoverPlayerController::TickMenuShots(float DeltaTime)
 		const FString File = FPaths::ProjectSavedDir() / TEXT("Screenshots/menu") / FString::Printf(TEXT("%s.png"), Shot.Name);
 		FScreenshotRequest::RequestScreenshot(File, true, false);
 		UE_LOG(LogHoldover, Log, TEXT("[MenuShots] %s"), *File);
-		if (Shot.Tab == 99)
-		{
-			if (UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get())
-			{
-				Settings->bAssistedMode = false; // the test never leaves a setting changed
-				Settings->NotifyChanged();
-			}
-		}
 		ShotsNextAt = FPlatformTime::Seconds() + 1.0;
 	}
 	++ShotsStep;

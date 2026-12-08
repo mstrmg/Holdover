@@ -121,7 +121,7 @@ TSharedRef<SWidget> SHoldoverPauseMenu::MakeNavColumn()
 	return SNew(SVerticalBox)
 		+ SVerticalBox::Slot().AutoHeight()
 		[
-			SNew(STextBlock).Text(LOCTEXT("Title", "HOLDOVER")).Font(S::Font(38, TEXT("Bold"), 420)).ColorAndOpacity(S::Text())
+			SNew(STextBlock).Text(LOCTEXT("Title", "HOLDOVER")).Font(S::Font(30, TEXT("Bold"), 240)).ColorAndOpacity(S::Text())
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(2.f, 6.f, 0.f, 0.f)
 		[
@@ -160,7 +160,7 @@ TSharedRef<SWidget> SHoldoverPauseMenu::MakeNavColumn()
 					: LOCTEXT("ResumeHint", "Esc to go back");
 			})
 			.Font(S::Font(13))
-			.ColorAndOpacity(S::Faint())
+			.ColorAndOpacity(S::Muted())
 		]
 		+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 4.f, 0.f, 0.f)
 		[
@@ -321,7 +321,7 @@ TSharedRef<SWidget> SHoldoverPauseMenu::MakeQuickReference()
 			]
 			+ SVerticalBox::Slot().FillHeight(1.f).Padding(0.f, 6.f, 0.f, 0.f)
 			[
-				SNew(SScrollBox)
+				SNew(SScrollBox).Style(&S::ScrollBox())
 				.ScrollBarStyle(&S::ScrollBar())
 				+ SScrollBox::Slot()
 				[

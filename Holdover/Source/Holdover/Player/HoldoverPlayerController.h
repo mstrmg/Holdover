@@ -40,5 +40,6 @@ private:
 	FTSTicker::FDelegateHandle ShotsTicker;
 	int32 ShotsStep = -1;
 	double ShotsNextAt = 0.0;
+	bool bShotsAssistOn = false; // assisted mode switched on for the picture, put back once the picture is saved
 	bool TickMenuShots(float DeltaTime);
 };

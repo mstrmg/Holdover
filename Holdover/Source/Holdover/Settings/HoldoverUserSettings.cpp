@@ -135,24 +135,24 @@ FHoldoverQualityLevels UHoldoverUserSettings::PresetLevels(EHoldoverGraphicsPres
 	switch (Preset)
 	{
 	case EHoldoverGraphicsPreset::Low:
-		// Every level at its lowest: no Lumen (flat sky light), short draw distance, thin forest, 67% render scale.
+		// Every level at its lowest: no Lumen (flat sky light), short draw distance, thin forest, 50% render scale.
 		L.ViewDistance = 0; L.AntiAliasing = 0; L.Shadows = 0; L.GlobalIllumination = 0; L.Reflections = 0;
-		L.PostProcess = 0; L.Textures = 0; L.Effects = 0; L.Foliage = 0; L.Shading = 0; L.RenderScale = 67.f;
+		L.PostProcess = 0; L.Textures = 0; L.Effects = 0; L.Foliage = 0; L.Shading = 0; L.RenderScale = 50.f;
 		break;
 	case EHoldoverGraphicsPreset::Medium:
-		// Medium levels, but Lumen kept at High (without it the forest goes flat) and High textures; 83% render scale.
+		// Medium levels, but Lumen kept at High (without it the forest goes flat) and High textures; 67% render scale.
 		L.ViewDistance = 1; L.AntiAliasing = 1; L.Shadows = 1; L.GlobalIllumination = 2; L.Reflections = 1;
-		L.PostProcess = 1; L.Textures = 2; L.Effects = 1; L.Foliage = 1; L.Shading = 1; L.RenderScale = 83.f;
+		L.PostProcess = 1; L.Textures = 2; L.Effects = 1; L.Foliage = 1; L.Shading = 1; L.RenderScale = 67.f;
 		break;
 	case EHoldoverGraphicsPreset::High:
-		// High levels with full textures, native 1080p.
+		// High levels with full textures, render scale left to Unreal (Auto) like Ultra.
 		L.ViewDistance = 2; L.AntiAliasing = 2; L.Shadows = 2; L.GlobalIllumination = 2; L.Reflections = 2;
-		L.PostProcess = 2; L.Textures = 3; L.Effects = 2; L.Foliage = 2; L.Shading = 2; L.RenderScale = 100.f;
+		L.PostProcess = 2; L.Textures = 3; L.Effects = 2; L.Foliage = 2; L.Shading = 2; L.RenderScale = 0.f;
 		break;
 	case EHoldoverGraphicsPreset::Ultra:
 	case EHoldoverGraphicsPreset::Custom:
 	default:
-		break; // everything at 3, full 1080p
+		break; // everything at 3, render scale Auto: exactly how the game has always looked
 	}
 	return L;
 }
@@ -218,11 +218,22 @@ float UHoldoverUserSettings::GetRenderScale() const
 {
 	float Normalized = 1.f, Value = 100.f, MinValue = 0.f, MaxValue = 100.f;
 	const_cast<UHoldoverUserSettings*>(this)->GetResolutionScaleInformationEx(Normalized, Value, MinValue, MaxValue);
-	return Value;
+	// 0 (what a fresh install stores) is Auto: Unreal picks the share itself (about 73% at 1080p, upscaled by TSR).
+	return Value > 1.f ? FMath::Clamp(Value, 50.f, 100.f) : 0.f;
 }
 
 void UHoldoverUserSettings::SetRenderScale(float Percent)
 {
+	if (Percent <= 1.f)
+	{
+		// Back to Auto: store 0 like a fresh install and hand the screen percentage back to Unreal's own default.
+		ScalabilityQuality.ResolutionQuality = 0.f;
+		if (IConsoleVariable* CVar = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage")))
+		{
+			CVar->Set(0.f, ECVF_SetByScalability);
+		}
+		return;
+	}
 	SetResolutionScaleValueEx(FMath::Clamp(Percent, 50.f, 100.f));
 }
 
@@ -266,7 +277,7 @@ const TArray<FHoldoverBindingInfo>& UHoldoverUserSettings::BindingInfos()
 	Infos.Add(Bind(TEXT("Gun4"), Guns, LOCTEXT("Gun4", "7.62x51 battle rifle"), LOCTEXT("Gun4D", "Switch to the 7.62x51 battle rifle."), EKeys::Four));
 	Infos.Add(Bind(TEXT("Gun5"), Guns, LOCTEXT("Gun5", "5.56 carbine"), LOCTEXT("Gun5D", "Switch to the 5.56 carbine."), EKeys::Five));
 	Infos.Add(Bind(TEXT("Gun6"), Guns, LOCTEXT("Gun6", "5.56 rifle, carry handle"), LOCTEXT("Gun6D", "Switch to the 5.56 rifle with the carry handle."), EKeys::Six));
-	Infos.Add(Bind(TEXT("ResetRange"), Guns, LOCTEXT("ResetRange", "Reset the range"), LOCTEXT("ResetRangeD", "Refill the pouches, a fresh magazine in each gun with an empty chamber, clear the targets and the brass."), EKeys::BackSpace));
+	Infos.Add(Bind(TEXT("ResetRange"), Guns, LOCTEXT("ResetRange", "Reset the range"), LOCTEXT("ResetRangeD", "Refill the pouches, a fresh magazine in each gun with an empty chamber, fresh paper, fallen steel stood back up, the score cleared and the brass picked up."), EKeys::BackSpace));
 
 	FHoldoverBindingInfo MenuInfo = Bind(TEXT("Menu"), Guns, LOCTEXT("Menu", "Open this menu"), LOCTEXT("MenuD", "Esc always opens the menu. You can set a second key; Tab is there by default because Esc stops the game when you play inside the Unreal editor."), EKeys::Escape, EKeys::Tab);
 	MenuInfo.bPrimaryLocked = true;
