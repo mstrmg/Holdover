@@ -23,6 +23,31 @@ struct FHoldoverFingerCurl
 	FHoldoverFingerCurl(float A, float B, float C) : J1(A), J2(B), J3(C) {}
 };
 
+/**
+ * A separate skinned mesh that copies another poseable mesh bone by bone: each bone with the same name makes the same
+ * move from its reference pose (component space). Used for the clothed body (tools/body/), which is skinned to Manny's
+ * skeleton like the realistic arms. Bone scale is not copied, so bones the source shrinks to hide them don't crush the skin.
+ */
+struct FHoldoverFollowSkin
+{
+	TWeakObjectPtr<UPoseableMeshComponent> Skin;
+	TWeakObjectPtr<UPoseableMeshComponent> Source;
+	const class USkinnedAsset* CachedFor = nullptr;
+	const class USkinnedAsset* CachedSource = nullptr;
+	bool bReady = false;
+	TArray<int32> ToSource;            // per skin bone: the source bone with the same name, or INDEX_NONE
+	TArray<int32> Parents;
+	TArray<int32> SourceParents;
+	TArray<FTransform> RefLocal;
+	TArray<FTransform> RefCS;
+	TArray<FTransform> SourceRefCSInv;
+
+	/** (Re)build the bone map when either mesh asset changed. Returns whether the skin can follow. */
+	bool Cache(const TCHAR* Label);
+	/** Pose the skin from the source's current bones. */
+	void Update();
+};
+
 /** A whole-hand finger pose: thumb, index, middle, ring, pinky. */
 USTRUCT(BlueprintType)
 struct FHoldoverHandPose
@@ -70,6 +95,15 @@ public:
 	 */
 	void SetupArmsSkin(UPoseableMeshComponent* InSkin);
 	bool HasArmsSkin() const { return bSkinReady; }
+
+	/**
+	 * Clothed body (T-shirt, trousers, boots): InUpper follows the first-person arms mesh (its chest and shoulders),
+	 * InLower follows the walking body (hips and legs). Either may be null. When a piece is ready the character stops
+	 * drawing the mannequin part it replaces.
+	 */
+	void SetupBodySkins(UPoseableMeshComponent* InUpper, UPoseableMeshComponent* InLower);
+	bool HasUpperBodySkin() const { return UpperSkin.bReady; }
+	bool HasLowerBodySkin() const { return LowerSkin.bReady; }
 
 	/** Bones (and everything below them) not drawn on the mannequin arms while the realistic skin is shown. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms")
@@ -136,6 +170,31 @@ public:
 	/** How much the first-person arms' body tilts with the view up and down (0 = stays upright like a real torso, 1 = tilts fully). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1"))
 	float ArmsBodyPitchFollow = 0.f;
+
+	/** Looking down, the arms (from the shoulders out) turn down with the view about the eyes, while the torso stays
+	 *  upright (1 = fully: the hands and gun look exactly as they do looking straight ahead). Without it the gun, which
+	 *  stays in front of the eyes, was pulled into the chest and the arms crossed and went into each other. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1"))
+	float ArmsDownPitchFollow = 1.f;
+
+	/** While holding the gun, keep the two arms apart: an elbow may not swing in past its hand much further than the
+	 *  hand-made pose has it, nor out much further, and the left arm keeps clear of the right. Fixes the arms crossing
+	 *  under the view at the ready (pistols). Fades out while a gun action moves the support hand. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms")
+	bool bKeepArmsApart = true;
+	/** How far (cm) an elbow may go further in past its hand than in the hand-made pose. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "20"))
+	float ElbowInwardMargin = 4.f;
+	/** How far (cm) an elbow may go further out from its shoulder than in the hand-made pose before it starts to cost. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "30"))
+	float ElbowOutwardMargin = 3.f;
+	/** Least distance (cm) between the two upper arm bones (X) and the two forearm bones (Y) of the first-person arms. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms")
+	FVector2D ArmsApartClearance = FVector2D(10.5f, 8.5f);
+	/** Cost of lifting an elbow above the shoulder-hand line while holding (it was 40, too weak to stop a support
+	 *  elbow rising across the chest at the ready). Gun actions keep 40. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0"))
+	float ElbowRaiseCost = 1500.f;
 
 	/** Arms reach at most this fraction of their full length (1 = arm locked straight). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0.8", ClampMax = "1"))
@@ -384,6 +443,15 @@ private:
 	bool bHaveLastJoints = false;
 
 	bool bElbowFromHand = false; // set while solving the first-person arms
+	// Set while solving the first-person arms in a hold (see bKeepArmsApart, ArmsDownPitchFollow).
+	bool bHaveSolveFrame = false;
+	FQuat SolveFrame = FQuat::Identity;  // world: forward, right, up of the (leaned) arms
+	float ApartWeight = 0.f;             // 0..1, how much the keep-apart rules count
+	float PosedInward = 0.f;             // cm, the hand-made pose's elbow in past its hand
+	float PosedOutward = 0.f;            // cm, the hand-made pose's elbow out from its shoulder
+	bool bHaveOtherArm = false;
+	FVector OtherArm[3];                 // the arm solved first: shoulder, elbow, wrist (world)
+	FVector LastSolved[3];               // the arm just solved: shoulder, elbow, wrist (world)
 	float ElbowFromHandWeight = 1.f; // with bElbowFromHand: 1 = elbow fully from the hand, 0 = the down-and-out hint
 	TWeakObjectPtr<USkeletalMeshComponent> ArmsDriver;
 	TWeakObjectPtr<UPoseableMeshComponent> Arms;
@@ -402,6 +470,11 @@ private:
 	FTransform SkinAlign;           // skin component space -> arms component space (identity when the export is right)
 	bool CacheArmsSkin();
 	void UpdateArmsSkin();
+
+	// Clothed body (SetupBodySkins)
+	FHoldoverFollowSkin UpperSkin;
+	FHoldoverFollowSkin LowerSkin;
+	void UpdateBodySkins();
 	TWeakObjectPtr<USkeletalMeshComponent> Driver;
 	TWeakObjectPtr<UPoseableMeshComponent> Visible;
 	TWeakObjectPtr<UPoseableMeshComponent> Shadow;

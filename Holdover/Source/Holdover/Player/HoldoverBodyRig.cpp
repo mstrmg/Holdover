@@ -257,6 +257,132 @@ void UHoldoverBodyRig::UpdateArmsSkin()
 	Skin->RefreshBoneTransforms();
 }
 
+// =====================================================================
+// Clothed body: skins that copy the mannequin pieces bone by bone
+// =====================================================================
+
+void UHoldoverBodyRig::SetupBodySkins(UPoseableMeshComponent* InUpper, UPoseableMeshComponent* InLower)
+{
+	UpperSkin = FHoldoverFollowSkin();
+	UpperSkin.Skin = InUpper;
+	UpperSkin.Source = Arms;
+	UpperSkin.bReady = UpperSkin.Cache(TEXT("upper body (follows the first-person arms mesh)"));
+	LowerSkin = FHoldoverFollowSkin();
+	LowerSkin.Skin = InLower;
+	LowerSkin.Source = Visible;
+	LowerSkin.bReady = LowerSkin.Cache(TEXT("lower body (follows the walking body)"));
+}
+
+bool FHoldoverFollowSkin::Cache(const TCHAR* Label)
+{
+	UPoseableMeshComponent* S = Skin.Get();
+	UPoseableMeshComponent* Src = Source.Get();
+	const USkinnedAsset* SA = S ? S->GetSkinnedAsset() : nullptr;
+	const USkinnedAsset* AA = Src ? Src->GetSkinnedAsset() : nullptr;
+	if (!SA || !AA)
+	{
+		return false;
+	}
+	if (SA == CachedFor && AA == CachedSource)
+	{
+		return bReady;
+	}
+	CachedFor = SA;
+	CachedSource = AA;
+	const FReferenceSkeleton& SRef = SA->GetRefSkeleton();
+	const FReferenceSkeleton& ARef = AA->GetRefSkeleton();
+	TArray<FTransform> SrcLocal, SrcCS;
+	RefComponentSpace(SRef, Parents, RefLocal, RefCS);
+	RefComponentSpace(ARef, SourceParents, SrcLocal, SrcCS);
+	SourceRefCSInv.SetNum(SrcCS.Num());
+	for (int32 i = 0; i < SrcCS.Num(); ++i)
+	{
+		SourceRefCSInv[i] = SrcCS[i].Inverse();
+	}
+	ToSource.Init(INDEX_NONE, RefCS.Num());
+	int32 Matched = 0;
+	double Worst = 0.0;
+	FName WorstName;
+	for (int32 i = 0; i < RefCS.Num(); ++i)
+	{
+		const FName Name = SRef.GetBoneName(i);
+		const int32 A = ARef.FindBoneIndex(Name);
+		if (A == INDEX_NONE)
+		{
+			continue;
+		}
+		ToSource[i] = A;
+		++Matched;
+		const double D = FVector::Dist(RefCS[i].GetLocation(), SrcCS[A].GetLocation());
+		if (D > Worst)
+		{
+			Worst = D;
+			WorstName = Name;
+		}
+	}
+	// The skins are exported on Manny's own skeleton, so the reference poses should match to well under a centimetre.
+	UE_LOG(LogHoldover, Log, TEXT("[Body] realistic %s: %d of %d bones matched, worst bone %s %.2f cm off the mannequin."),
+		Label, Matched, RefCS.Num(), *WorstName.ToString(), Worst);
+	if (Worst > 2.0 || Matched < 10)
+	{
+		UE_LOG(LogHoldover, Warning, TEXT("[Body] the realistic %s does not line up with the mannequin skeleton: showing the mannequin."), Label);
+		return false;
+	}
+	return true;
+}
+
+void FHoldoverFollowSkin::Update()
+{
+	UPoseableMeshComponent* S = Skin.Get();
+	UPoseableMeshComponent* Src = Source.Get();
+	if (!bReady || !S || !Src || !S->IsVisible() || S->BoneSpaceTransforms.Num() != RefCS.Num()
+		|| Src->BoneSpaceTransforms.Num() != SourceRefCSInv.Num())
+	{
+		return;
+	}
+	const TArray<FTransform>& AL = Src->BoneSpaceTransforms;
+	TArray<FTransform> SrcCS;
+	SrcCS.SetNum(AL.Num());
+	for (int32 i = 0; i < AL.Num(); ++i)
+	{
+		const int32 P = SourceParents[i];
+		SrcCS[i] = P == INDEX_NONE ? AL[i] : AL[i] * SrcCS[P];
+	}
+	const int32 N = RefCS.Num();
+	TArray<FTransform> CS;
+	CS.SetNum(N);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const int32 A = ToSource[i];
+		const int32 P = Parents[i];
+		if (A != INDEX_NONE)
+		{
+			FTransform Move = SourceRefCSInv[A] * SrcCS[A];
+			Move.SetScale3D(FVector::OneVector);   // hidden (shrunk) bones of the source must not crush the skin
+			CS[i] = RefCS[i] * Move;
+			CS[i].SetScale3D(FVector::OneVector);
+		}
+		else
+		{
+			CS[i] = P == INDEX_NONE ? RefCS[i] : RefLocal[i] * CS[P];
+		}
+		S->BoneSpaceTransforms[i] = P == INDEX_NONE ? CS[i] : CS[i].GetRelativeTransform(CS[P]);
+	}
+	S->RefreshBoneTransforms();
+}
+
+void UHoldoverBodyRig::UpdateBodySkins()
+{
+	for (FHoldoverFollowSkin* F : { &UpperSkin, &LowerSkin })
+	{
+		if (F->Skin.IsValid())
+		{
+			F->bReady = F->Cache(F == &UpperSkin ? TEXT("upper body") : TEXT("lower body"));
+			F->Update();
+		}
+	}
+}
+
 void UHoldoverBodyRig::ScaleBonesToNothing(UPoseableMeshComponent* Mesh, const TArray<FName>& Bones) const
 {
 	const USkinnedAsset* Asset = Mesh ? Mesh->GetSkinnedAsset() : nullptr;
@@ -527,6 +653,21 @@ void UHoldoverBodyRig::SolveArm(UPoseableMeshComponent* Mesh, const FArmBones& A
 	SolveArmTo(Mesh, Arm, Wrist, HandRot, bLeft, TargetWorld);
 }
 
+namespace
+{
+	/** Closest distance between two line segments (sampled; plenty for arm bones). */
+	float SegmentGap(const FVector& A, const FVector& B, const FVector& C, const FVector& D)
+	{
+		float Best = TNumericLimits<float>::Max();
+		constexpr int32 Steps = 8;
+		for (int32 i = 0; i <= Steps; ++i)
+		{
+			Best = FMath::Min(Best, float(FMath::PointDistToSegment(FMath::Lerp(A, B, float(i) / Steps), C, D)));
+		}
+		return Best;
+	}
+}
+
 void UHoldoverBodyRig::SolveArmTo(UPoseableMeshComponent* Mesh, const FArmBones& Arm, const FVector& Wrist, const FQuat& HandRot, bool bLeft,
 	const FTransform& DebugTarget)
 {
@@ -558,9 +699,13 @@ void UHoldoverBodyRig::SolveArmTo(UPoseableMeshComponent* Mesh, const FArmBones&
 	const float D = FMath::Clamp(Reach, FMath::Abs(L1 - L2) + 0.1f, L1 + L2 - 0.01f);
 
 	const AActor* Owner = GetOwner();
-	const FVector Right = Owner ? Owner->GetActorRightVector() : FVector::RightVector;
-	const FVector Fwd = Owner ? Owner->GetActorForwardVector() : FVector::ForwardVector;
-	const FVector DefaultHint = FVector(0.f, 0.f, -1.f) + Right * (bLeft ? -ElbowOutward : ElbowOutward) - Fwd * 0.2f;
+	// The arms' own frame: the actor's, or while holding, the arms' (turned down with the view when looking down, so
+	// the elbows land where they do looking straight ahead).
+	const bool bFrame = bElbowFromHand && bHaveSolveFrame;
+	const FVector Right = bFrame ? SolveFrame.GetRightVector() : (Owner ? Owner->GetActorRightVector() : FVector::RightVector);
+	const FVector Fwd = bFrame ? SolveFrame.GetForwardVector() : (Owner ? Owner->GetActorForwardVector() : FVector::ForwardVector);
+	const FVector Down = bFrame ? -SolveFrame.GetUpVector() : FVector(0.f, 0.f, -1.f);
+	const FVector DefaultHint = Down + Right * (bLeft ? -ElbowOutward : ElbowOutward) - Fwd * 0.2f;
 	FVector Hint = DefaultHint;
 	if (bElbowFromHand)
 	{
@@ -624,12 +769,19 @@ void UHoldoverBodyRig::SolveArmTo(UPoseableMeshComponent* Mesh, const FArmBones&
 		const FVector Palm = HandRot.RotateVector(Arm.LocalPalm).GetSafeNormal();
 		const FVector Side = FVector::CrossProduct(Palm, Fingers).GetSafeNormal();
 		const FVector Swing = FVector::CrossProduct(U, N).GetSafeNormal();
-		const FVector Up = Owner ? Owner->GetActorUpVector() : FVector::UpVector;
+		const FVector Up = bFrame ? SolveFrame.GetUpVector() : (Owner ? Owner->GetActorUpVector() : FVector::UpVector);
 		const bool bEyeCheck = Camera.IsValid() && ArmEyeClearance > 0.f;
 		const FVector EyePos = bEyeCheck ? Camera->GetComponentLocation() : FVector::ZeroVector;
+		// Keep the arms apart while holding (see bKeepArmsApart): toward the body's middle for this arm.
+		const float Apart = (bFrame && bKeepArmsApart) ? ApartWeight : 0.f;
+		const FVector Inward = bLeft ? Right : -Right;
+		const float RaiseCost = FMath::Lerp(40.f, FMath::Max(ElbowRaiseCost, 40.f), Apart);
+		// With the keep-apart rules on, look all the way round the circle: the place that keeps the arms apart can
+		// be more than a quarter turn from the hand-made direction.
+		const int32 Span = Apart > 0.f ? 72 : 36;
 		float BestCost = TNumericLimits<float>::Max();
 		FVector BestN = N;
-		for (int32 K = -36; K <= 36; ++K)
+		for (int32 K = -Span; K <= Span; ++K)
 		{
 			const float Deg = 2.5f * K;
 			const float Ang = FMath::DegreesToRadians(Deg);
@@ -640,7 +792,23 @@ void UHoldoverBodyRig::SolveArmTo(UPoseableMeshComponent* Mesh, const FArmBones&
 			const float Bend = FMath::RadiansToDegrees(FMath::Abs(FMath::Atan2(FVector::DotProduct(F, Palm), Along)));
 			const float Sway = FMath::RadiansToDegrees(FMath::Abs(FMath::Atan2(FVector::DotProduct(F, Side), Along)));
 			const float Over = FMath::Square(FMath::Max(0.f, Bend - WristBendLimit)) + FMath::Square(FMath::Max(0.f, Sway - WristSideLimit));
-			float Cost = Over + 40.f * FMath::Max(0.f, FVector::DotProduct(Cand, Up)) + 0.002f * FMath::Square(Deg);
+			float Cost = Over + RaiseCost * FMath::Max(0.f, FVector::DotProduct(Cand, Up)) + 0.002f * FMath::Square(Deg);
+			if (Apart > 0.f)
+			{
+				// No further in past the hand, or out from the shoulder, than the hand-made pose (plus a margin)...
+				const float In = float(FVector::DotProduct(E - HandPos, Inward)) - FMath::Max(PosedInward, 0.f) - ElbowInwardMargin;
+				const float Out = float(FVector::DotProduct(E - A, -Inward)) - PosedOutward - ElbowOutwardMargin;
+				float Keep = 2000.f * FMath::Square(FMath::Max(0.f, In)) + 50.f * FMath::Square(FMath::Max(0.f, Out));
+				// ...and clear of the other arm.
+				if (bHaveOtherArm)
+				{
+					const float GapUpper = SegmentGap(A, E, OtherArm[0], OtherArm[1]);
+					const float GapLower = SegmentGap(E, HandPos, OtherArm[1], OtherArm[2]);
+					Keep += 2000.f * (FMath::Square(FMath::Max(0.f, float(ArmsApartClearance.X) - GapUpper))
+						+ FMath::Square(FMath::Max(0.f, float(ArmsApartClearance.Y) - GapLower)));
+				}
+				Cost += Apart * Keep;
+			}
 			if (bHavePrev)
 			{
 				const float FromPrev = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Cand, PrevN), -1.f, 1.f)));
@@ -691,6 +859,9 @@ void UHoldoverBodyRig::SolveArmTo(UPoseableMeshComponent* Mesh, const FArmBones&
 	Mem.N = CompTM.InverseTransformVectorNoScale(N);
 	Mem.Time = Now;
 	const FVector Elbow = A + U * (L1 * CosA) + N * (L1 * SinA);
+	LastSolved[0] = A;
+	LastSolved[1] = Elbow;
+	LastSolved[2] = HandPos;
 
 	const FQuat D1 = FQuat::FindBetweenNormals((B - A).GetSafeNormal(), (Elbow - A).GetSafeNormal());
 	const FQuat D2 = FQuat::FindBetweenNormals(D1.RotateVector(C - B).GetSafeNormal(), (HandPos - Elbow).GetSafeNormal());
@@ -885,6 +1056,7 @@ void UHoldoverBodyRig::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 
 	UpdateArms(CamTM);
 	UpdateArmsSkin();
+	UpdateBodySkins();
 }
 
 // =====================================================================
@@ -1268,9 +1440,35 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 
 	// Body upright and facing where the eyes look (mesh forward is +Y), with the pose's eye at the camera.
 	const FRotator ViewRot = CamTM.Rotator();
-	const FQuat UprightView = FRotator(ViewRot.Pitch * ArmsBodyPitchFollow, ViewRot.Yaw, 0.f).Quaternion();
+	const float BodyPitch = ViewRot.Pitch * ArmsBodyPitchFollow;
+	const FQuat UprightView = FRotator(BodyPitch, ViewRot.Yaw, 0.f).Quaternion();
 	const FQuat ArmsRot = UprightView * FRotator(0.f, -90.f, 0.f).Quaternion();
 	FVector ArmsLoc = CamTM.GetLocation() - ArmsRot.RotateVector(Hold.Eye);
+
+	// Looking down: the arms turn down with the view about the eyes (the torso stays upright), so the hands and the
+	// gun keep the shape they have looking straight ahead instead of being pushed into the chest.
+	const float ArmsPitch = BodyPitch + FMath::Min(ViewRot.Pitch - BodyPitch, 0.f) * FMath::Clamp(ArmsDownPitchFollow, 0.f, 1.f);
+	const FQuat ArmsView = FRotator(ArmsPitch, ViewRot.Yaw, 0.f).Quaternion();
+	if (ArmsPitch < BodyPitch - 0.01f)
+	{
+		const FQuat LeanCS = (ArmsRot.Inverse() * (ArmsView * UprightView.Inverse()) * ArmsRot).GetNormalized();
+		for (const FArmBones* Arm : { &RightArm, &LeftArm })
+		{
+			const int32 Bone = Arm->Upper;
+			const int32 Parent = Parents.IsValidIndex(Bone) ? Parents[Bone] : INDEX_NONE;
+			if (!CS.IsValidIndex(Bone) || !CS.IsValidIndex(Parent))
+			{
+				continue;
+			}
+			FTransform Leaned = CS[Bone];
+			Leaned.SetRotation((LeanCS * Leaned.GetRotation()).GetNormalized());
+			Leaned.SetLocation(Hold.Eye + LeanCS.RotateVector(Leaned.GetLocation() - Hold.Eye));
+			FTransform L = Leaned.GetRelativeTransform(CS[Parent]);
+			L.SetScale3D(ArmsMesh->BoneSpaceTransforms[Bone].GetScale3D());
+			ArmsMesh->BoneSpaceTransforms[Bone] = L;
+		}
+		ComputeComponentSpace(ArmsMesh, CS);
+	}
 
 	// Both hands exactly where the pose has them on the gun.
 	const FTransform GunTM = Gun->GetMeshWorldTransform();
@@ -1343,8 +1541,26 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 	SlideToReach(RightArm, HandRWorld.GetLocation());
 	ArmsMesh->SetWorldTransform(FTransform(ArmsRot, ArmsLoc));
 
+	// The hand-made pose's elbows, for keeping the arms apart (component space: +X is the body's left).
+	auto PosedElbow = [&CS](const FArmBones& Arm, bool bLeft, float& OutIn, float& OutOut)
+	{
+		const FVector Inward(bLeft ? -1.f : 1.f, 0.f, 0.f);
+		OutIn = float(FVector::DotProduct(CS[Arm.Lower].GetLocation() - CS[Arm.Hand].GetLocation(), Inward));
+		OutOut = float(FVector::DotProduct(CS[Arm.Lower].GetLocation() - CS[Arm.Upper].GetLocation(), -Inward));
+	};
+	bHaveSolveFrame = true;
+	SolveFrame = ArmsView;
+	ApartWeight = 1.f - Away;
+	bHaveOtherArm = false;
+	PosedElbow(RightArm, false, PosedInward, PosedOutward);
+
 	bElbowFromHand = true;
 	SolveArmTo(ArmsMesh, RightArm, HandRWorld.GetLocation(), HandRWorld.GetRotation(), false, HandRWorld);
+	OtherArm[0] = LastSolved[0];
+	OtherArm[1] = LastSolved[1];
+	OtherArm[2] = LastSolved[2];
+	bHaveOtherArm = true;
+	PosedElbow(LeftArm, true, PosedInward, PosedOutward);
 	const float SavedOutward = ElbowOutward;
 	ElbowOutward = ArmsLeftElbowOutward;
 	ElbowFromHandWeight = FMath::Lerp(1.f, TimelineElbowFromHand, Away);
@@ -1352,6 +1568,8 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 	ElbowFromHandWeight = 1.f;
 	ElbowOutward = SavedOutward;
 	bElbowFromHand = false;
+	bHaveSolveFrame = false;
+	bHaveOtherArm = false;
 
 	// Fingers: the hand-made grip, blended toward the timeline's finger pose as the hand leaves.
 	if (Away > 0.f && bLeftHandCurlFromTimeline && LeftArm.Fingers.Num() == 15)

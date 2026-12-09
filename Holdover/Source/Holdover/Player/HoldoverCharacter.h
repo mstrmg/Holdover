@@ -230,6 +230,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	bool bRealisticArms = true;
 
+	/** Clothed body skins (T-shirt; trousers, belt and boots), fitted to Manny's skeleton by tools/body/. Missing = mannequin. */
+	UPROPERTY(EditAnywhere, Category = "Body")
+	TSoftObjectPtr<USkeletalMesh> BodyUpperSkinMesh;
+	UPROPERTY(EditAnywhere, Category = "Body")
+	TSoftObjectPtr<USkeletalMesh> BodyLowerSkinMesh;
+
+	/** Show the clothed body instead of the gray mannequin (it follows the mannequin bone by bone). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
+	bool bRealisticBody = true;
+
 	/** First-person arms: idle hold animation looped while holding a pistol (Manny skeleton). */
 	UPROPERTY(Config, EditAnywhere, Category = "Body")
 	TSoftObjectPtr<UAnimSequence> PistolArmsIdle;
@@ -434,6 +444,14 @@ private:
 	/** Realistic arms and hands drawn in place of ArmsMesh, posed from it every frame. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UPoseableMeshComponent> ArmsSkin;
+
+	/** Clothed upper body (T-shirt) drawn in place of ArmsMesh's chest and shoulders, posed from it every frame. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UPoseableMeshComponent> BodyUpperSkin;
+
+	/** Clothed lower body (trousers, belt, boots) drawn in place of BodyVisible, posed from it every frame. */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UPoseableMeshComponent> BodyLowerSkin;
 
 	void UpdateArmsAnimation();
 
