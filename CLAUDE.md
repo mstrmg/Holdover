@@ -55,6 +55,7 @@ Explain everything to Miles in plain language. When he must do something on his 
 - `docs/CONTROLS.md`: the key layout.
 - `docs/ROADMAP.md`: the ordered coding backlog with status.
 - `docs/DECISIONS.md`: gameplay choices made without Miles's yes, for him to review.
+- `docs/ENVIRONMENT.md`: time of day, weather and the sounds of the woods (keys, tuning, asset pipeline).
 - `docs/maps/WOODS_RANGE.md`: the forest map (the woods range): layout, how it is built, tuning, and the PC pipeline for its art.
 
 ## Plan

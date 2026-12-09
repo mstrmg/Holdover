@@ -80,6 +80,11 @@ namespace Woods
 		{ TEXT("10_overview"), -10.f, 0.f, 18.f, -20.f, 0.f, false },
 		{ TEXT("11_lane_edge"), 32.f, -6.f, 1.65f, -6.f, -65.f, false },
 		{ TEXT("12_canopy_up"), 60.f, -40.f, 1.65f, 58.f, 20.f, false },
+		// Looking down at the ground: the lane at the bench, the lane, its edge and the forest floor.
+		{ TEXT("13_ground_bench"), 1.f, -1.5f, 1.65f, -50.f, 0.f, false },
+		{ TEXT("14_ground_lane"), 12.f, 0.f, 1.65f, -35.f, 0.f, false },
+		{ TEXT("15_ground_edge"), 32.f, -6.f, 1.65f, -40.f, -65.f, false },
+		{ TEXT("16_ground_forest"), 42.f, -26.f, 1.65f, -40.f, -95.f, false },
 	};
 
 	const int32 SignDistances[] = { 5, 10, 25, 50, 75, 100, 150 };
@@ -94,6 +99,16 @@ AHoldoverWoodsRange::AHoldoverWoodsRange()
 	MonitorBrightness = 450.f; // about a 450-nit outdoor panel under the real-strength sun
 	PrimaryActorTick.bCanEverTick = true; // only for holdover.RangeShots
 	PrimaryActorTick.TickInterval = 0.1f;
+}
+
+bool AHoldoverWoodsRange::GetShelterRoof(FBox& OutWorldBox) const
+{
+	// The timber shelter over the firing line (BuildShelter): boards from 60 cm behind the back posts to 70 cm past
+	// the front ones, 60 cm past the end posts, sloping from about 2.6 m at the back to 3 m at the front.
+	const float G = GroundHeight(0.f, 0.f);
+	const FBox Local(FVector(-530.f, -820.f, G + 200.f), FVector(130.f, 820.f, G + 330.f));
+	OutWorldBox = Local.TransformBy(GetActorTransform());
+	return true;
 }
 
 void AHoldoverWoodsRange::Tick(float DeltaSeconds)

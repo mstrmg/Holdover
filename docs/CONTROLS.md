@@ -28,6 +28,9 @@ These are the default keys. Every one can be changed in the menu (Esc or Tab, th
 | 6 | M16-style rifle |
 | Backspace | Reset: refill pouches, fresh mag in each gun, fresh paper, fallen steel stood back up, score and shot count cleared, brass picked up |
 | Esc or Tab | Pause menu and settings |
+| F7 | Next time of day (dawn, morning, midday, afternoon, evening, dusk, night) |
+| Shift + F7 | Let the clock run (an hour a minute) or stop it |
+| F8 | Next weather (clear, partly cloudy, overcast, fog, rain, thunderstorm) |
 
 Each gun starts with 4 full magazines in the pouch plus one in the gun.
 

@@ -41,6 +41,9 @@ public:
 private:
 	AHoldoverRangeBuilder* EnsureRange();
 
+	/** Spawns the time-of-day, weather and ambience actor unless the level already has one. */
+	void EnsureEnvironment();
+
 	UPROPERTY(Transient)
 	TObjectPtr<AHoldoverRangeBuilder> Range;
 };

@@ -61,6 +61,9 @@ public:
 	/** Fresh paper on every target, steel stood back up, score cleared. */
 	void ResetTargets();
 
+	/** World box under a roof at the firing line (rain stops under it, rain drums on it). False when the range has none. */
+	virtual bool GetShelterRoof(FBox& OutWorldBox) const { return false; }
+
 	/** Steel on this range. Empty uses the default layout for the range (DefaultSteelLayout). */
 	UPROPERTY(EditAnywhere, Category = "Range")
 	TArray<FHoldoverSteelPlacement> SteelLayout;

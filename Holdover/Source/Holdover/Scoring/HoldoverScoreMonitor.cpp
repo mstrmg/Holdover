@@ -523,8 +523,20 @@ void AHoldoverScoreMonitor::Build()
 	Screen->RegisterComponent();
 	AddInstanceComponent(Screen);
 	Screen->SetSlateWidget(ScreenWidget);
-	Screen->SetTintColorAndOpacity(FLinearColor(ScreenBrightness, ScreenBrightness, ScreenBrightness, 1.f));
+	SetAmbientScale(AmbientScale, SceneTint);
 	Redraw();
+}
+
+void AHoldoverScoreMonitor::SetAmbientScale(float InScale, const FLinearColor& InSceneTint)
+{
+	AmbientScale = FMath::Clamp(InScale, 0.0005f, 1.f);
+	SceneTint = InSceneTint;
+	if (Screen)
+	{
+		// A screen makes its own light: the twilight colour grading must not tint it, so divide that back out.
+		const float B = ScreenBrightness * AmbientScale;
+		Screen->SetTintColorAndOpacity(FLinearColor(B / FMath::Max(SceneTint.R, 0.1f), B / FMath::Max(SceneTint.G, 0.1f), B / FMath::Max(SceneTint.B, 0.1f), 1.f));
+	}
 }
 
 void AHoldoverScoreMonitor::Redraw()
