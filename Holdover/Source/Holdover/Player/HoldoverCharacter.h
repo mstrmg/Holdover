@@ -40,7 +40,7 @@ public:
 
 	AHoldoverGun* GetGun() const { return Gun; }
 
-	/** Switches to the gun in the given slot (0 = M9, 1 = AK, 2 = 1911, 3 = FAL, 4 = AR, 5 = M16, 6 = G17). */
+	/** Switches to the gun in the given slot (0 = M9, 1 = AK, 2 = 1911, 3 = FAL, 4 = AR, 5 = M16, 6 = G17, 7 = Mosin, 8 = SKS, 9 = lever). */
 	void SelectGun(int32 Slot);
 
 	/** Refills the pouches, puts a full mag in the gun with an empty chamber, clears the range. */
@@ -312,12 +312,20 @@ private:
 	void OnSelectAR();
 	void OnSelectM16();
 	void OnSelectG17();
+	void OnSelectMosin();
+	void OnSelectSKS();
+	void OnSelectLever();
 	void OnResetRange();
 	void OnMenu();
 
 	// Assisted mode: one key reloads. The steps (old mag out, new mag in, slide dropped) run one after the other.
 	void OnAssistedReload();
 	void RunAssistQueue();
+
+	/** Fixed magazines (Mosin, SKS, lever tube): a stripper clip or one round through the open action or the gate. */
+	void LoadFixedMagazine();
+	void LoadFromClip();
+	void LoadOneRound();
 	TArray<FName> AssistQueue;
 	TWeakObjectPtr<AHoldoverGun> AssistGun;
 

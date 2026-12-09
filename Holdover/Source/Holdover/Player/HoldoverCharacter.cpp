@@ -375,9 +375,21 @@ void AHoldoverCharacter::LoadGun(AHoldoverGun* InGun)
 	const UHoldoverGunData* Data = InGun->GetData();
 	TArray<FHoldoverMagazine>& P = Pouches.FindOrAdd(Data->GunId);
 	P.Reset();
-	for (int32 i = 0; i < Data->StartingMagazines; ++i)
+	if (Data->bFixedMagazine)
 	{
-		P.Add(FHoldoverMagazine(Data->MagazineCapacity, Data->MagazineCapacity, NextMagId++));
+		// The pouch holds stripper clips instead of magazines (none for a gun loaded one round at a time).
+		for (int32 i = 0; Data->ClipRounds > 0 && i < Data->StartingMagazines; ++i)
+		{
+			P.Add(FHoldoverMagazine(Data->ClipRounds, Data->ClipRounds, NextMagId++));
+		}
+		LooseRounds.FindOrAdd(Data->GunId) = Data->StartingLooseRounds;
+	}
+	else
+	{
+		for (int32 i = 0; i < Data->StartingMagazines; ++i)
+		{
+			P.Add(FHoldoverMagazine(Data->MagazineCapacity, Data->MagazineCapacity, NextMagId++));
+		}
 	}
 	const FHoldoverMagazine First(Data->MagazineCapacity, Data->MagazineCapacity, NextMagId++);
 	InGun->ResetState(&First);
@@ -577,6 +589,22 @@ void AHoldoverCharacter::OnAnimEvent(FName EventName)
 	else if (Name == TEXT("SafetyOn") || Name == TEXT("SafetyOff"))
 	{
 		Gun->CycleSelector();
+	}
+	else if (Name == TEXT("ActionClose"))
+	{
+		Gun->CloseAction(); // bolt pushed home and turned down, or lever closed
+	}
+	else if (Name == TEXT("ClipStrip"))
+	{
+		LoadFromClip();
+	}
+	else if (Name == TEXT("RoundIn"))
+	{
+		LoadOneRound();
+	}
+	else if (Name == TEXT("FloorPlateOpen"))
+	{
+		Gun->DumpMagazine();
 	}
 	else if (Name == TEXT("MagCheckView"))
 	{
@@ -1287,7 +1315,7 @@ void AHoldoverCharacter::UpdateAnimSweep(float DeltaSeconds)
 			PC->ConsoleCommand(TEXT("quit"));
 		}
 	};
-	static const TCHAR* SlotNames[] = { TEXT("m9"), TEXT("ak"), TEXT("1911"), TEXT("fal"), TEXT("ar"), TEXT("m16") };
+	static const TCHAR* SlotNames[] = { TEXT("m9"), TEXT("ak"), TEXT("1911"), TEXT("fal"), TEXT("ar"), TEXT("m16"), TEXT("g17"), TEXT("mosin"), TEXT("sks"), TEXT("lever") };
 	const FString GunName = (SweepSlot >= 0 && SweepSlot < static_cast<int32>(UE_ARRAY_COUNT(SlotNames))) ? SlotNames[SweepSlot] : TEXT("gun");
 	switch (SweepPhase)
 	{
@@ -2107,6 +2135,9 @@ void AHoldoverCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	EIC->BindAction(Inputs->SelectAR, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectAR);
 	EIC->BindAction(Inputs->SelectM16, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectM16);
 	EIC->BindAction(Inputs->SelectG17, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectG17);
+	EIC->BindAction(Inputs->SelectMosin, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectMosin);
+	EIC->BindAction(Inputs->SelectSKS, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectSKS);
+	EIC->BindAction(Inputs->SelectLever, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectLever);
 	EIC->BindAction(Inputs->ResetRange, ETriggerEvent::Started, this, &AHoldoverCharacter::OnResetRange);
 	EIC->BindAction(Inputs->Reload, ETriggerEvent::Started, this, &AHoldoverCharacter::OnAssistedReload);
 	EIC->BindAction(Inputs->Menu, ETriggerEvent::Started, this, &AHoldoverCharacter::OnMenu);
@@ -2171,6 +2202,28 @@ void AHoldoverCharacter::OnRackPressed()
 		// AK on safe: the selector lever closes the handle's slot. The hand tugs, the handle knocks against the lever
 		// and the bolt stays shut.
 		PlayAction(TEXT("ChargeBlocked"), false, NAME_None);
+		return;
+	}
+	const UHoldoverGunData* D = Gun->GetData();
+	if (D->bManualAction)
+	{
+		// Bolt or lever: one press opens it (and it stays open), the next press closes it.
+		const bool bLever = D->ActionType == EHoldoverActionType::LeverAction;
+		if (Gun->IsActionOpen())
+		{
+			if (!PlayAction(bLever ? FName(TEXT("LeverClose")) : FName(TEXT("BoltClose")), false, NAME_None))
+			{
+				Gun->CloseAction();
+			}
+			return;
+		}
+		if (PlayAction(bLever ? FName(TEXT("LeverOpen")) : FName(TEXT("BoltOpen")), false, NAME_None))
+		{
+			return;
+		}
+		// No timeline: hold the key to pull it open (let go early and it falls shut again).
+		Gun->BeginRack();
+		HoldKey = KeyRack;
 		return;
 	}
 	FName Action;
@@ -2239,6 +2292,15 @@ void AHoldoverCharacter::OnMagDrop()
 	{
 		return;
 	}
+	if (Gun->GetData()->bFixedMagazine)
+	{
+		// Mosin, SKS: the floor plate swings open and the rounds fall out (pick them up with the pick-up key).
+		if (Gun->GetData()->bFloorPlateDump && Gun->GetMagazine().Rounds > 0 && !PlayAction(TEXT("FloorPlateDump"), false, NAME_None))
+		{
+			Gun->DumpMagazine();
+		}
+		return;
+	}
 	if (!PlayAction(TEXT("MagDrop"), false, NAME_None))
 	{
 		Gun->DropMagazine();
@@ -2247,7 +2309,7 @@ void AHoldoverCharacter::OnMagDrop()
 
 void AHoldoverCharacter::OnMagStow()
 {
-	if (!Gun || !Gun->HasMagazine() || !CanStartAction())
+	if (!Gun || !Gun->HasMagazine() || !CanStartAction() || Gun->GetData()->bFixedMagazine)
 	{
 		return;
 	}
@@ -2263,6 +2325,11 @@ void AHoldoverCharacter::OnMagStow()
 
 void AHoldoverCharacter::OnMagInsert()
 {
+	if (Gun && Gun->GetData()->bFixedMagazine)
+	{
+		LoadFixedMagazine();
+		return;
+	}
 	if (!Gun || Gun->HasMagazine() || !CanStartAction() || Pouch().Num() == 0)
 	{
 		return;
@@ -2274,6 +2341,65 @@ void AHoldoverCharacter::OnMagInsert()
 		{
 			Gun->InsertMagazine(M);
 		}
+	}
+}
+
+void AHoldoverCharacter::LoadFixedMagazine()
+{
+	if (!Gun || !CanStartAction())
+	{
+		return;
+	}
+	const UHoldoverGunData* D = Gun->GetData();
+	if (Gun->GetMagazine().Rounds >= D->MagazineCapacity)
+	{
+		return; // full
+	}
+	if (!Gun->IsActionOpen() && !D->bLoadingGate)
+	{
+		return; // the bolt covers the top of the magazine: open it first
+	}
+	// A whole stripper clip when one is left and it fits; otherwise one round at a time from the loose ones.
+	if (D->ClipRounds > 0 && Pouch().Num() > 0)
+	{
+		if (!PlayAction(TEXT("ClipLoad"), false, NAME_None))
+		{
+			LoadFromClip();
+		}
+		return;
+	}
+	if (LooseRounds.FindRef(D->GunId) > 0 && !PlayAction(TEXT("RoundLoad"), false, NAME_None))
+	{
+		LoadOneRound();
+	}
+}
+
+void AHoldoverCharacter::LoadFromClip()
+{
+	FHoldoverMagazine Clip;
+	if (!Gun || !TakeMagFromPouch(Clip))
+	{
+		return;
+	}
+	// The thumb strips the rounds down into the magazine; any that don't fit stay loose in the pouch.
+	const int32 In = Gun->LoadRounds(Clip.Rounds);
+	const int32 Left = Clip.Rounds - In;
+	if (Left > 0)
+	{
+		LooseRounds.FindOrAdd(Gun->GetData()->GunId) += Left;
+	}
+}
+
+void AHoldoverCharacter::LoadOneRound()
+{
+	if (!Gun)
+	{
+		return;
+	}
+	int32& Loose = LooseRounds.FindOrAdd(Gun->GetData()->GunId);
+	if (Loose > 0 && Gun->LoadRounds(1) == 1)
+	{
+		--Loose;
 	}
 }
 
@@ -2433,6 +2559,9 @@ void AHoldoverCharacter::OnSelectFAL() { SelectGun(3); }
 void AHoldoverCharacter::OnSelectAR() { SelectGun(4); }
 void AHoldoverCharacter::OnSelectM16() { SelectGun(5); }
 void AHoldoverCharacter::OnSelectG17() { SelectGun(6); }
+void AHoldoverCharacter::OnSelectMosin() { SelectGun(7); }
+void AHoldoverCharacter::OnSelectSKS() { SelectGun(8); }
+void AHoldoverCharacter::OnSelectLever() { SelectGun(9); }
 void AHoldoverCharacter::OnResetRange() { ResetLoadout(); }
 
 void AHoldoverCharacter::OnMenu()
@@ -2447,13 +2576,31 @@ void AHoldoverCharacter::OnMenu()
 
 void AHoldoverCharacter::OnAssistedReload()
 {
-	if (!Gun || !CanStartAction() || Pouch().Num() == 0)
+	const bool bHasAmmo = Gun && (Pouch().Num() > 0 || (Gun->GetData()->bFixedMagazine && LooseRounds.FindRef(Gun->GetData()->GunId) > 0));
+	if (!Gun || !CanStartAction() || !bHasAmmo)
 	{
 		return; // busy, or nothing to reload with: the key does nothing, like reaching for an empty pouch
 	}
 	const UHoldoverUserSettings* Settings = UHoldoverUserSettings::Get();
 	AssistQueue.Reset();
 	AssistGun = Gun;
+	if (Gun->GetData()->bFixedMagazine)
+	{
+		// Open the action if it has to be, load, and (bolt or lever) close it again.
+		const UHoldoverGunData* D = Gun->GetData();
+		const bool bNeedOpen = !D->bLoadingGate && !Gun->IsActionOpen();
+		if (bNeedOpen && D->bManualAction)
+		{
+			AssistQueue.Add(TEXT("Rack"));
+		}
+		AssistQueue.Add(TEXT("Insert"));
+		if (D->bManualAction ? (bNeedOpen || Gun->IsActionOpen()) : Gun->IsActionOpen())
+		{
+			AssistQueue.Add(TEXT("Rack"));
+		}
+		RunAssistQueue();
+		return;
+	}
 	if (Gun->HasMagazine())
 	{
 		// An empty mag always goes on the ground; one with rounds left is kept or dropped as the player chose.
@@ -2490,4 +2637,12 @@ void AHoldoverCharacter::RunAssistQueue()
 	else if (Step == TEXT("Stow")) OnMagStow();
 	else if (Step == TEXT("Insert")) OnMagInsert();
 	else if (Step == TEXT("Release")) OnSlideStop();
+	else if (Step == TEXT("Rack"))
+	{
+		OnRackPressed();
+		if (HoldKey == KeyRack)
+		{
+			OnRackReleased(); // a tap, not a hold
+		}
+	}
 }

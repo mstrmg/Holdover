@@ -23,6 +23,9 @@ GUNS = {
     "Carbine_AR": ("carbine_ar", "556"),
     "Rifle_M16": ("rifle_m16", "556x45"),
     "Pistol_G17": ("pistol_g17", "9mm"),
+    "Rifle_Mosin": ("rifle_mosin", "762x54R"),
+    "Rifle_SKS": ("rifle_sks", "762x39"),
+    "Rifle_Lever": ("rifle_lever", "3030"),
 }
 REQUIRED_BONES = ["Muzzle", "GripHand", "SightRear", "SightFront"]
 MASTER = "/Game/Guns/M_Gun"

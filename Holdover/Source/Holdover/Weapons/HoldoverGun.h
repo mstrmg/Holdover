@@ -63,6 +63,19 @@ public:
 	/** Pushes a magazine into the well. Fails if one is already in. */
 	bool InsertMagazine(const FHoldoverMagazine& Mag);
 
+	/** Manual actions: closes an open bolt or lever (pushes it home, feeding a round from the magazine). */
+	void CloseAction();
+
+	/** Bolt or lever open (manual action), or slide/bolt held open on the stop or the follower. */
+	bool IsActionOpen() const { return bSlideLocked; }
+
+	/** Fixed magazines: pushes rounds in from a clip through the open action, or one through the gate. Returns how
+	 *  many went in (0 if the action is shut on a gun without a gate, or the magazine is full). */
+	int32 LoadRounds(int32 Count);
+
+	/** Fixed magazines with a floor plate: every round in it falls out. Returns how many. */
+	int32 DumpMagazine();
+
 	/** Moves the safety or selector to its next position. */
 	void CycleSelector();
 
@@ -262,6 +275,7 @@ private:
 	float HammerVisual = 0.f;
 	float SelectorVisual = 0.f;
 	float MagReleaseVisual = 0.f;
+	float FloorPlateVisual = 0.f;
 
 	/** Slide position where a stovepipe or double feed stops it. */
 	static constexpr float JamFraction = 0.28f;

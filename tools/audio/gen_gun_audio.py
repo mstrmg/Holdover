@@ -131,6 +131,9 @@ GUNS = {
     "Pistol_1911": dict(tplus=1.7e-3, boom=88, boom_tau=0.065, crack=1900, sonic=0.0, harsh=0.0, drive=2.6, tail=0.8, action="pistol_heavy", case="Pistol"),
     "Rifle_AK":    dict(tplus=2.2e-3, boom=72, boom_tau=0.09, crack=2300, sonic=1.0, harsh=0.6, drive=4.0, tail=1.0, action="ak", case="Rifle"),
     "Rifle_FAL":   dict(tplus=2.8e-3, boom=62, boom_tau=0.11, crack=2000, sonic=1.0, harsh=0.3, drive=4.5, tail=1.15, action="fal", case="Rifle"),
+    "Rifle_Mosin": dict(tplus=3.0e-3, boom=58, boom_tau=0.12, crack=1900, sonic=1.0, harsh=0.0, drive=4.6, tail=1.2, action="bolt", case="Rifle"),
+    "Rifle_SKS":   dict(tplus=2.1e-3, boom=74, boom_tau=0.09, crack=2200, sonic=1.0, harsh=0.0, drive=3.9, tail=1.0, action="sks", case="Rifle"),
+    "Rifle_Lever": dict(tplus=2.3e-3, boom=70, boom_tau=0.095, crack=2100, sonic=1.0, harsh=0.0, drive=4.0, tail=1.05, action="lever", case="Rifle"),
     "Rifle_M16":   dict(tplus=1.9e-3, boom=80, boom_tau=0.08, crack=3000, sonic=1.0, harsh=0.15, drive=4.2, tail=0.95, action="ar", case="Rifle"),
     "Carbine_AR":  dict(tplus=1.8e-3, boom=84, boom_tau=0.075, crack=3100, sonic=1.0, harsh=0.2, drive=4.0, tail=0.9, action="ar", case="Rifle"),
 }
@@ -245,10 +248,13 @@ def mech(g):
         add_at(y, metal_hit(0.15, 2300, 0.55, 0.03, bright=7000), back * rng.uniform(0.95, 1.05), 0.8)
         add_at(y, metal_hit(0.2, 1500 if not heavy else 1250, 0.5, 0.045, bright=5000), home * rng.uniform(0.97, 1.03), 1.0)
         add_at(y, lowpass(noise(int(0.02 * SR)) * np.exp(-np.arange(int(0.02 * SR)) / 200), 900), home, 0.6)
+    elif kind in ("bolt", "lever"):
+        # worked by hand: nothing cycles in the shot, only the striker or hammer falling and the gun ringing
+        add_at(y, metal_hit(0.12, 2000 if kind == "bolt" else 1600, 0.4, 0.02, bright=6000), 0.0, 0.35)
     else:
-        cycle = {"ak": 0.1, "fal": 0.09, "ar": 0.08}[kind]
+        cycle = {"ak": 0.1, "fal": 0.09, "ar": 0.08, "sks": 0.1}[kind]
         back = cycle * 0.5
-        home = back + {"ak": 0.06, "fal": 0.06, "ar": 0.055}[kind]
+        home = back + {"ak": 0.06, "fal": 0.06, "ar": 0.055, "sks": 0.06}[kind]
         add_at(y, metal_hit(0.2, 1700, 0.45, 0.04, bright=6000), 0.004, 0.5)          # unlock / carrier starts
         add_at(y, metal_hit(0.25, 1100, 0.5, 0.05, bright=4500), back, 0.9)           # carrier hits the rear
         add_at(y, metal_hit(0.3, 900, 0.5, 0.06, bright=4000), home, 1.0)             # slams home
@@ -331,6 +337,9 @@ HANDLE = {
     "pistol_heavy": dict(ring=1100, tau=0.038, body=180, btau=0.050, band=(1800, 6000), spring=2600, mass=1.15, stroke=0.095),
     "ak":           dict(ring=880, tau=0.055, body=150, btau=0.060, band=(1200, 5000), spring=1500, mass=1.35, stroke=0.13, rattle=1.0),
     "fal":          dict(ring=760, tau=0.050, body=130, btau=0.070, band=(1100, 4500), spring=1700, mass=1.45, stroke=0.14),
+    "sks":          dict(ring=900, tau=0.050, body=150, btau=0.060, band=(1200, 5000), spring=1600, mass=1.3, stroke=0.12),
+    "bolt":         dict(ring=950, tau=0.045, body=140, btau=0.060, band=(1000, 4500), spring=1800, mass=1.4, stroke=0.16),
+    "lever":        dict(ring=1050, tau=0.045, body=150, btau=0.055, band=(1200, 5000), spring=2000, mass=1.3, stroke=0.12),
     "ar":           dict(ring=1250, tau=0.040, body=170, btau=0.050, band=(1600, 6500), spring=2100, mass=1.2, stroke=0.12, buffer=1.0),
 }
 

@@ -278,6 +278,9 @@ const TArray<FHoldoverBindingInfo>& UHoldoverUserSettings::BindingInfos()
 	Infos.Add(Bind(TEXT("Gun5"), Guns, LOCTEXT("Gun5", "5.56 carbine"), LOCTEXT("Gun5D", "Switch to the 5.56 carbine."), EKeys::Five));
 	Infos.Add(Bind(TEXT("Gun6"), Guns, LOCTEXT("Gun6", "5.56 rifle, carry handle"), LOCTEXT("Gun6D", "Switch to the 5.56 rifle with the carry handle."), EKeys::Six));
 	Infos.Add(Bind(TEXT("Gun7"), Guns, LOCTEXT("Gun7", "9 mm striker pistol"), LOCTEXT("Gun7D", "Switch to the 9 mm striker-fired pistol: no hammer and no safety lever, a light trigger."), EKeys::Seven));
+	Infos.Add(Bind(TEXT("Gun8"), Guns, LOCTEXT("Gun8", "7.62x54R bolt-action rifle"), LOCTEXT("Gun8D", "Switch to the bolt-action rifle. Rack opens the bolt, rack again closes it; load clips with the bolt open."), EKeys::Eight));
+	Infos.Add(Bind(TEXT("Gun9"), Guns, LOCTEXT("Gun9", "7.62x39 carbine, clip-fed"), LOCTEXT("Gun9D", "Switch to the clip-fed carbine. Its magazine is fixed: load stripper clips with the bolt open."), EKeys::Nine));
+	Infos.Add(Bind(TEXT("Gun10"), Guns, LOCTEXT("Gun10", ".30-30 lever-action rifle"), LOCTEXT("Gun10D", "Switch to the lever-action rifle. Rack swings the lever down, rack again brings it up; rounds go in one at a time through the side gate."), EKeys::Zero));
 	Infos.Add(Bind(TEXT("ResetRange"), Guns, LOCTEXT("ResetRange", "Reset the range"), LOCTEXT("ResetRangeD", "Refill the pouches, a fresh magazine in each gun with an empty chamber, fresh paper, fallen steel stood back up, the score cleared and the brass picked up."), EKeys::BackSpace));
 
 	FHoldoverBindingInfo MenuInfo = Bind(TEXT("Menu"), Guns, LOCTEXT("Menu", "Open this menu"), LOCTEXT("MenuD", "Esc always opens the menu. You can set a second key; Tab is there by default because Esc stops the game when you play inside the Unreal editor."), EKeys::Escape, EKeys::Tab);
