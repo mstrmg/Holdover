@@ -100,3 +100,12 @@ Miles asked for the settings menu (assisted mode, key rebinding, graphics preset
 60. Volume groups: Master, Gunshots (shot, action, echo), Gun handling (racking, mags, safety, dry fire), Impacts and brass (bullet hits, brass and mags landing), Forest (ambience). Letting go of a slider plays a sample from your current gun.
 61. Look: dark warm-charcoal panels, off-white text, a muted range-flag amber for whatever is selected; Roboto, the engine's font. Every setting explains itself in a column on the right when the mouse is over it, with its default and, for graphics, a rough cost on the graphics card, processor and memory.
 
+## The desert range (2026-12-02)
+
+Miles asked for a second range, "detailed like I keep describing"; the pick of place and everything below were mine. Details: [maps/DESERT_RANGE.md](maps/DESERT_RANGE.md).
+
+62. Desert rather than a grassy long-range field, because it looks nothing like the forest, and a long range fits open desert. The look is the South African Karoo / Namaqualand semi-desert, because Poly Haven has a whole free scanned set from there (boulders, quiver trees, bushes, succulents, flowers), so every piece matches. An American-style desert (cactus, red mesas) would need Fab Megascans clicked in by hand and wouldn't match as well.
+63. Targets at 7, 10, 15, 25, 50, 100, 150, 200 and 300 m (the woods range stops at 150), backstop at about 322 m.
+64. Late-afternoon sun from behind-left, warm, with a few clouds; firing line under a corrugated iron shade roof on a concrete slab.
+65. The woods range stays the default range; the desert is picked in the settings file (or later in the menu).
+66. Desert paper is not evenly spaced sideways: near targets left, far ones right (up to 11 m right at 300 m), because with even spacing the 300 m target hid exactly behind the 150 m one. Desert steel: plate rack 10 m right, three poppers 20 m right, three hanging plates 50 m left, 12 inch plate 100 m left, 18 inch gong 200 m right, 24 inch gong 300 m left.

@@ -66,5 +66,6 @@ Legend: [x] done and tested in the game, [~] code written but not yet built or t
 ## Phase F: forest and polish (M5, M6)
 
 44. [~] Forest map, rebuilt 2026-11-27 as the woods range to match Miles's reference photo: baked Nanite ground in a valley, layered Megaplant forest with saplings, ferns, low plants, scanned logs, stumps, roots and rocks, timber shelter over the firing line, haze and grading; 60 fps. `Range/HoldoverWoodsRange`, see [maps/WOODS_RANGE.md](maps/WOODS_RANGE.md). The first forest range was removed.
+44b. [~] Desert range (second range), started 2026-12-02: long-distance range to 300 m in Namaqualand-style semi-desert, baked Nanite ground plus far mountains, granite boulder hills, quiver trees, bushes, succulents, dry wash, farm track, fences, power line, shade roof over a concrete firing line. `Range/HoldoverDesertRange`, see [maps/DESERT_RANGE.md](maps/DESERT_RANGE.md).
 45. [~] Assisted mode (2026-12-03): one reload key, manual racking and jam clearing kept; a setting in the menu.
 46. [ ] Performance pass to 60 fps at 1080p on the RX 9070 XT and Ryzen 5 3600.
