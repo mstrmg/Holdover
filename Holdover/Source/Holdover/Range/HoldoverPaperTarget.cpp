@@ -4,6 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/HoldoverDebug.h"
 #include "Core/HoldoverShapes.h"
+#include "Impacts/HoldoverImpactSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Scoring/HoldoverScoreSubsystem.h"
@@ -109,37 +110,8 @@ int32 AHoldoverPaperTarget::ScoreRadius(float RadiusCm, float BulletRadiusCm) co
 
 void AHoldoverPaperTarget::AddHole(const FVector& LocalOnFace, float DiameterCm)
 {
-	UStaticMesh* Cyl = HoldoverShapes::Cylinder();
-	const FRotator FaceX(90.f, 0.f, 0.f);
-	const FVector Size(DiameterCm, DiameterCm, 0.02f);
-
-	// Front hole just above the printed rings, back hole just behind the board.
-	const FVector Front(FaceFrontX + 0.03f, LocalOnFace.Y, LocalOnFace.Z);
-	const FVector Back(-BoardThickness - 0.03f, LocalOnFace.Y, LocalOnFace.Z);
-
-	for (const FVector& Pos : { Front, Back })
-	{
-		UStaticMeshComponent* Hole = nullptr;
-		if (Holes.Num() < MaxHoles * 2)
-		{
-			Hole = HoldoverShapes::AddShape(this, Root, Cyl, Pos, FaceX, Size, FLinearColor(0.02f, 0.015f, 0.01f), false);
-			if (Hole)
-			{
-				Holes.Add(Hole);
-			}
-		}
-		else
-		{
-			NextHole = NextHole % Holes.Num();
-			Hole = Holes[NextHole++];
-			if (Hole)
-			{
-				Hole->SetRelativeLocation(Pos);
-				Hole->SetRelativeScale3D(Size / 100.f);
-				Hole->SetVisibility(true);
-			}
-		}
-	}
+	// The holes themselves (torn edge, bullet wipe, the exit tear on the back of the backer, confetti) are drawn by the
+	// impact effects (Impacts/HoldoverImpactSubsystem), which sees every bullet contact; nothing to add here.
 }
 
 bool AHoldoverPaperTarget::ReceiveBulletHit(const FHoldoverBulletImpact& Impact, float& OutExitVelocityScale)
@@ -189,6 +161,7 @@ bool AHoldoverPaperTarget::ReceiveBulletHit(const FHoldoverBulletImpact& Impact,
 
 void AHoldoverPaperTarget::ResetPaper()
 {
+	UHoldoverImpactSubsystem::ClearMarksOn(this);
 	for (UStaticMeshComponent* Hole : Holes)
 	{
 		if (Hole)

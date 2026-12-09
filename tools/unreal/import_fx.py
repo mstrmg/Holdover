@@ -151,7 +151,7 @@ def build_flash_material(tex):
     out = m3
     try:
         eye = mel.create_material_expression(mat, unreal.MaterialExpressionEyeAdaptationInverse, 300, 200)
-        if mel.connect_material_expressions(m3, "", eye, "LightValueMultiplier"):
+        if mel.connect_material_expressions(m3, "", eye, ""):  # its one input (LightValueInput in 5.8)
             out = eye
         else:
             log("EyeAdaptationInverse input name not found; flash brightness is absolute")

@@ -410,7 +410,7 @@ void UHoldoverTargetShots::Fire(const FVector& Target, const FVector& From)
 		Ignore.Add(Pawn);
 	}
 	const FVector Dir = (Target - From).GetSafeNormal();
-	Ballistics->FireBullet(Spec, From, Dir * Spec.MuzzleVelocity * 100.f, Pawn, Ignore);
+	Ballistics->FireBullet(Spec, FHoldoverLaunch(), From, Dir * Spec.MuzzleVelocity * 100.f, Pawn, Ignore);
 }
 
 void UHoldoverTargetShots::Note(const FString& Line)
