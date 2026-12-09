@@ -88,6 +88,15 @@ Asked for on 2026-11-19 ("Go" on starting the map). Layout and look are in [maps
     - Poppers on sloping ground sit level on wooden sleepers instead of following the slope (a tilted base would change how hard they are to knock down).
     - Bug fix with it: the engine's empty map that the ranges are built in has a stray start point of its own, which put you half a metre past the firing line with the bench behind you. You now start where decision 21 says, standing behind the firing line with your bench in front and to the right.
 
+## Ballistics (2026-12-03)
+Miles asked for realistic, detailed ballistics per caliber (drop and wind). Choices made inside that, for review (details in docs/BALLISTICS.md):
+- Sights stay zeroed for each gun's default load on a standard day: hot weather or a different load moves the point of impact slightly, as on a real gun.
+- Default woods weather: 24 C, 65% humidity, wind 3 m/s in the open from your left, about half that in the lane under the trees, with gusts that travel downrange.
+- Four range wind flags (red-orange streamers on 3.2 m poles) next to the 25, 50, 100 and 150 m signs so the wind can be read. Delete the flag loop in AHoldoverWoodsRange::PlaceRangeProps to remove them.
+- Rocks and boulders now count as rock for bullets (glances), logs, stumps and roots as wood (penetrable); before, everything solid in the woods counted as dirt.
+- Ricochets and wood penetration are on for every bullet. A ricochet tumbles the bullet and slows it; it can still hit something downrange.
+- The 1911 has left-hand rifling (as the original): its bullets drift slightly left.
+
 ## Settings menu (2026-12-03)
 
 Miles asked for the settings menu (assisted mode, key rebinding, graphics presets for 1080p, volume), "detailed". The choices below are mine; each is easy to change.

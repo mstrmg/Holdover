@@ -276,8 +276,29 @@ public:
 
 	// ---------- Ballistics ----------
 
+	/**
+	 * The gun's default load, copied from the ammo library (Ballistics/HoldoverAmmo.h).
+	 * The sights are zeroed with this load at Bullet.ZeroDistanceMeters; firing another load
+	 * through the same sights hits a little higher or lower, as it does on a real gun.
+	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ballistics")
 	FHoldoverBulletSpec Bullet;
+
+	/** Barrel length in inches (longer barrel, faster bullet). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ballistics", meta = (ClampMin = "2", ClampMax = "40"))
+	float BarrelLengthInches = 4.9f;
+
+	/** Rifling twist: one full turn of the bullet per this many inches of barrel (lower spins faster). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ballistics", meta = (ClampMin = "3", ClampMax = "40"))
+	float TwistInches = 10.f;
+
+	/** Right-hand rifling spins the bullet clockwise seen from behind: it drifts right. The 1911 is left-hand. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ballistics")
+	bool bRightHandTwist = true;
+
+	/** How tightly the gun itself groups with perfect ammo, MOA (combined with the load's own spread). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ballistics", meta = (ClampMin = "0"))
+	float MechanicalAccuracyMOA = 2.f;
 
 	// ---------- Ejection ----------
 
