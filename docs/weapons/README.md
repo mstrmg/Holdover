@@ -44,3 +44,5 @@ Each gun has its own folder under `D:\Claude area\Holdover\art\weapons\<gun>\`:
 | FAL-style battle rifle | [rifle_fal.md](rifle_fal.md) | Done: modeled, textured, exported |
 | 1911-style pistol | [pistol_1911.md](pistol_1911.md) | Done: modeled, textured, exported |
 | AR-15-style carbine | [carbine_ar.md](carbine_ar.md) | Done: modeled, textured, exported |
+
+Plan for the next guns (candidates, order, what each needs): [NEW_GUNS_PLAN.md](NEW_GUNS_PLAN.md).
