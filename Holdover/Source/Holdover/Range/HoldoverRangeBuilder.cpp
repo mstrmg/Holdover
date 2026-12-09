@@ -1,5 +1,6 @@
 #include "Range/HoldoverRangeBuilder.h"
 
+#include "Ballistics/HoldoverAtmosphere.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SceneComponent.h"
@@ -39,9 +40,44 @@ void AHoldoverRangeBuilder::BeginPlay()
 		SpawnLightingIfMissing();
 	}
 	BuildGeometry();
+	ConfigureAtmosphere();
 	SpawnTargets();
 	SpawnSteel();
 	SpawnMonitor();
+}
+
+void AHoldoverRangeBuilder::ConfigureAtmosphere()
+{
+	UWorld* World = GetWorld();
+	UHoldoverAtmosphereSubsystem* Atmos = World ? World->GetSubsystem<UHoldoverAtmosphereSubsystem>() : nullptr;
+	if (!Atmos)
+	{
+		return;
+	}
+	FHoldoverSite Site = Atmos->GetSite();
+	Site.GroundZ = GetActorLocation().Z;
+	Site.CanopyShelter = CanopyShelter;
+	Site.CanopyHeightM = CanopyHeightM;
+	// Heading and latitude belong to the weather system (it knows where the sun is); only force them here when asked.
+	// World +X heading: the range's downrange heading, minus however the range actor is turned in the world.
+	if (bSetCompassHeading)
+	{
+		Site.WorldXHeadingDeg = DownrangeHeadingDeg - GetActorRotation().Yaw;
+	}
+	Atmos->SetSite(Site);
+
+	// Wind near the ground follows the terrain: give the air the range's ground height (world cm).
+	TWeakObjectPtr<AHoldoverRangeBuilder> Self(this);
+	Atmos->SetGroundHeightFunction([Self](float X, float Y) -> float
+	{
+		if (!Self.IsValid())
+		{
+			return 0.f;
+		}
+		const FTransform& T = Self->GetActorTransform();
+		const FVector Local = T.InverseTransformPosition(FVector(X, Y, 0.f));
+		return static_cast<float>(T.TransformPosition(FVector(Local.X, Local.Y, Self->TargetGroundZ(Local.X, Local.Y))).Z);
+	});
 }
 
 void AHoldoverRangeBuilder::EndPlay(const EEndPlayReason::Type Reason)

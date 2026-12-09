@@ -257,11 +257,11 @@ void UHoldoverMuzzleFX::Fire(const UHoldoverGunData* Data, const FTransform& Muz
 	{
 		Variant = static_cast<EHoldoverFlashVariant>(Forced);
 	}
-	else if (FMath::FRand() < Data->FlashFaintChance)
+	else if (ShotMods.bForceFaint || FMath::FRand() < Data->FlashFaintChance)
 	{
 		Variant = EHoldoverFlashVariant::Faint;
 	}
-	else if (FMath::FRand() < Data->FlashFireballChance)
+	else if (!ShotMods.bNoFireball && FMath::FRand() < Data->FlashFireballChance)
 	{
 		Variant = EHoldoverFlashVariant::Fireball;
 	}
@@ -269,6 +269,8 @@ void UHoldoverMuzzleFX::Fire(const UHoldoverGunData* Data, const FTransform& Muz
 
 	FTransform Muzzle = MuzzleWorld;
 	Muzzle.SetScale3D(FVector::OneVector);
+	// A suppressor: the gas comes out of the front of the can.
+	Muzzle.AddToTranslation(Muzzle.GetUnitAxis(EAxis::X) * ShotMods.ForwardCm);
 	BuildFlash(Data, Muzzle, Variant);
 	BuildSmoke(Data, Muzzle, PortWorld, Variant);
 
@@ -293,6 +295,7 @@ void UHoldoverMuzzleFX::Fire(const UHoldoverGunData* Data, const FTransform& Muz
 		Light->SetIntensity(LightPeak);
 		Light->SetVisibility(true);
 	}
+	ShotMods = FHoldoverMuzzleMods();
 }
 
 void UHoldoverMuzzleFX::BuildFlash(const UHoldoverGunData* Data, const FTransform& M, EHoldoverFlashVariant Variant)
@@ -308,9 +311,9 @@ void UHoldoverMuzzleFX::BuildFlash(const UHoldoverGunData* Data, const FTransfor
 	};
 
 	const bool bFaint = (Variant == EHoldoverFlashVariant::Faint);
-	float S = Data->FlashSize * R(0.75f, 1.3f);
-	float L = Data->FlashLength * R(0.6f, 1.4f);
-	float B = Data->FlashBrightness * R(0.7f, 1.3f) * CardBrightness;
+	float S = Data->FlashSize * R(0.75f, 1.3f) * ShotMods.SizeScale;
+	float L = Data->FlashLength * R(0.6f, 1.4f) * ShotMods.SizeScale;
+	float B = Data->FlashBrightness * R(0.7f, 1.3f) * CardBrightness * ShotMods.FlashScale;
 	// Most of a flash is over in a millisecond; what the eye keeps is one frame, sometimes a dimmer second or third.
 	const float Tau = R(0.005f, 0.016f);
 	float Life = R(0.016f, 0.05f);
@@ -479,7 +482,7 @@ void UHoldoverMuzzleFX::BuildFlash(const UHoldoverGunData* Data, const FTransfor
 	const float LightScale = bFaint ? 0.3f : (Variant == EHoldoverFlashVariant::Fireball ? 1.4f : 1.f);
 	// FlashLightIntensity is how bright the flash makes the hands (half a metre away) compared with the sun, so the light
 	// works the same on the gray test range and on a physically lit map: candela = fraction x sun lux x (0.5 m)^2.
-	LightPeak = Data->FlashLightIntensity * SunLux() * 0.25f * Data->FlashBrightness * R(0.7f, 1.3f) * LightScale;
+	LightPeak = Data->FlashLightIntensity * SunLux() * 0.25f * Data->FlashBrightness * R(0.7f, 1.3f) * LightScale * ShotMods.LightScale;
 	LightTau = Tau * 1.3f;
 	LightLife = Life + 0.01f;
 	LightAge = 0.f;
@@ -488,8 +491,10 @@ void UHoldoverMuzzleFX::BuildFlash(const UHoldoverGunData* Data, const FTransfor
 
 void UHoldoverMuzzleFX::BuildSmoke(const UHoldoverGunData* Data, const FTransform& M, const FVector& Port, EHoldoverFlashVariant Variant)
 {
-	const float Amount = Data->SmokeAmount * (Variant == EHoldoverFlashVariant::Faint ? 0.7f : 1.f);
-	if (Amount <= 0.f)
+	const bool bCan = ShotMods.ForwardCm > 0.f;
+	const float Amount = Data->SmokeAmount * (Variant == EHoldoverFlashVariant::Faint && !bCan ? 0.7f : 1.f) * ShotMods.SmokeScale;
+	const float PortAmount = Data->SmokeAmount * ShotMods.PortSmokeScale;
+	if (Amount <= 0.f && PortAmount <= 0.f)
 	{
 		return;
 	}
@@ -526,16 +531,43 @@ void UHoldoverMuzzleFX::BuildSmoke(const UHoldoverGunData* Data, const FTransfor
 	for (int32 i = 0; i < N; ++i)
 	{
 		const FVector Start = O + Fwd * (R(0.2f, 0.9f) * L);
-		const FVector Vel = Fwd * R(60.f, 260.f) + FMath::VRand() * R(10.f, 40.f) + FVector(0.f, 0.f, R(5.f, 20.f));
+		const FVector Vel = Fwd * R(60.f, 260.f) * ShotMods.SmokeSpeedScale + FMath::VRand() * R(10.f, 40.f) + FVector(0.f, 0.f, R(5.f, 20.f));
 		Puff(Start, Vel, S * R(0.6f, 1.f), S * R(4.f, 8.f), R(1.2f, 2.6f), R(0.12f, 0.26f) * FMath::Min(Amount, 1.5f), R(0.f, 0.02f), R(2.5f, 4.5f));
 	}
 
 	// A thin wisp leaking out of the ejection port as the action opens.
-	if (FMath::FRand() < 0.8f)
+	// With a suppressor the back pressure pushes much more gas out of the action: several puffs, some toward the face.
+	const int32 PortPuffs = (ShotMods.PortSmokeScale > 1.f) ? FMath::Clamp(FMath::RoundToInt(R(1.f, 1.6f) * ShotMods.PortSmokeScale), 1, 6)
+		: (FMath::FRand() < 0.8f ? 1 : 0);
+	for (int32 i = 0; i < PortPuffs; ++i)
 	{
-		const FVector Vel = FVector(0.f, 0.f, R(10.f, 30.f)) + Right * R(5.f, 20.f);
-		Puff(Port, Vel, 2.f, S * R(2.f, 3.5f), R(1.f, 2.f), 0.1f * FMath::Min(Amount, 1.5f), R(0.02f, 0.05f), 1.5f);
+		const FVector Back = (ShotMods.PortSmokeScale > 1.f) ? -Fwd * R(0.f, 25.f) : FVector::ZeroVector;
+		const FVector Vel = FVector(0.f, 0.f, R(10.f, 30.f)) + Right * R(5.f, 20.f) + Back;
+		Puff(Port, Vel, 2.f, S * R(2.f, 3.5f), R(1.f, 2.f), 0.1f * FMath::Min(FMath::Max(PortAmount, 0.f), 1.5f) * (i == 0 ? 1.f : R(0.5f, 1.f)),
+			R(0.02f, 0.05f) + i * R(0.01f, 0.04f), 1.5f);
 	}
+}
+
+void UHoldoverMuzzleFX::Wisp(const FVector& WorldPos, float Amount)
+{
+	EnsurePool();
+	FCardSpec Spec;
+	Spec.Mode = ECardMode::Facing;
+	Spec.Start = WorldPos + FMath::VRand() * 0.5f;
+	Spec.Velocity = FVector(FMath::FRandRange(-2.f, 2.f), FMath::FRandRange(-2.f, 2.f), FMath::FRandRange(6.f, 14.f));
+	Spec.Drag = 0.6f;
+	Spec.Rise = FMath::FRandRange(6.f, 14.f);
+	const float Size = FMath::FRandRange(1.f, 2.f);
+	Spec.Size0 = FVector2D(Size, Size);
+	Spec.Size1 = FVector2D(Size * 6.f, Size * 6.f);
+	Spec.Life = FMath::FRandRange(1.5f, 3.f);
+	Spec.Peak = FMath::Clamp(Amount, 0.f, 1.f) * FMath::FRandRange(0.05f, 0.1f);
+	Spec.Frame = FMath::RandRange(0, 15);
+	Spec.Spin = FMath::FRandRange(0.f, 360.f);
+	Spec.SpinRate = FMath::FRandRange(-20.f, 20.f);
+	const float Grey = FMath::FRandRange(0.75f, 0.88f);
+	Spec.Tint = FLinearColor(Grey, Grey, Grey);
+	Spawn(Spec, true);
 }
 
 // =====================================================================

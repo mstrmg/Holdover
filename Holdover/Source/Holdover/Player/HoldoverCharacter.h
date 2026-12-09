@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "Core/HoldoverTypes.h"
+#include "Weapons/HoldoverAttachmentCatalog.h"
 #include "HoldoverCharacter.generated.h"
 
 struct FHoldoverPlayTest;
@@ -39,6 +40,21 @@ public:
 	virtual void PawnClientRestart() override;
 
 	AHoldoverGun* GetGun() const { return Gun; }
+
+	/** Gun data of a slot (loads it if needed), for the gunsmith page. Null past the last slot. */
+	UHoldoverGunData* GetGunDataForSlot(int32 Slot);
+
+	/** The gun of a slot if it has been taken out already (null before). */
+	AHoldoverGun* GetGunInSlot(int32 Slot) const { return Guns.IsValidIndex(Slot) ? Guns[Slot].Get() : nullptr; }
+
+	/** Number of gun slots. */
+	int32 GetNumGunSlots() const;
+
+	/**
+	 * Fits an optic, suppressor and ammo to a gun and saves the choice. A new ammo choice refills that gun's
+	 * magazines with it (the gun is reloaded with an empty chamber, as after Reset range).
+	 */
+	void SetGunLoadout(int32 Slot, const FHoldoverGunLoadout& Loadout);
 
 	/** Switches to the gun in the given slot (0 = M9, 1 = AK, 2 = 1911, 3 = FAL, 4 = AR). */
 	void SelectGun(int32 Slot);
@@ -401,6 +417,17 @@ private:
 	int32 FilmView = 0;
 	float FilmWait = 0.f;
 	void LogArmDiagnostics(const FString& Label) const;
+	/** holdover.AttachShots 1: fits every optic and the suppressor to every gun in turn and photographs them from the
+	 *  eye (aimed), the side and close beside the gun, fires the suppressed gun (flash held still) and heats the can;
+	 *  pictures in Saved/Screenshots/attach, then the saved loadouts are put back and the game quits. */
+	void UpdateAttachShots(float DeltaSeconds);
+	struct FAttachShot { int32 Slot; FName Optic; FName Muzzle; FString Name; };
+	TArray<FAttachShot> AttachPlan;
+	TArray<TPair<FName, FHoldoverGunLoadout>> AttachSaved;
+	int32 AttachIndex = -1;
+	int32 AttachPhase = 0;
+	float AttachTime = 0.f;
+	int32 AttachShotsFired = 0;
 
 	UPROPERTY(Transient)
 	TObjectPtr<class ACameraActor> DebugCam;

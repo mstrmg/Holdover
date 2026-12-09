@@ -1,5 +1,6 @@
 #include "Weapons/HoldoverGunData.h"
 
+#include "Ballistics/HoldoverAmmo.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Holdover.h"
@@ -117,13 +118,13 @@ void UHoldoverGunData::ApplyPresetM9(UHoldoverGunData* D)
 	D->MagFollowerBone = TEXT("MagFollower");
 	D->FollowerOffsetPerRound = FVector(-0.119f, 0.f, -0.444f);
 
-	D->Bullet.MuzzleVelocity = 360.f;
-	D->Bullet.MassGrams = 8.0f;
-	D->Bullet.DiameterMm = 9.01f;
-	D->Bullet.DragCoefficient = 0.30f;
-	D->Bullet.AccuracyMOA = 3.0f;
+	// 4.9 inch barrel, 1:10 right-hand twist. Ball ammo, sights regulated at 25 m.
+	D->Bullet = HoldoverAmmo::GetLoad(TEXT("9x19_124_FMJ"));
 	D->Bullet.ZeroDistanceMeters = 25.f;
-	D->Bullet.MaxFlightTime = 4.f;
+	D->BarrelLengthInches = 4.9f;
+	D->TwistInches = 10.f;
+	D->bRightHandTwist = true;
+	D->MechanicalAccuracyMOA = 2.5f;
 
 	D->CaseEjectVelocity = FVector(-50.f, 380.f, 300.f); // right, up and a little back: lands 1 to 2 m away
 	D->CaseEjectRandom = 60.f;
@@ -210,13 +211,13 @@ void UHoldoverGunData::ApplyPresetAK(UHoldoverGunData* D)
 	D->MagFollowerBone = TEXT("MagFollower");
 	D->FollowerOffsetPerRound = FVector(0.15f, 0.f, -0.58f);
 
-	D->Bullet.MuzzleVelocity = 715.f;
-	D->Bullet.MassGrams = 7.97f;
-	D->Bullet.DiameterMm = 7.92f;
-	D->Bullet.DragCoefficient = 0.29f;
-	D->Bullet.AccuracyMOA = 4.0f;
+	// 415 mm (16.3 inch) chrome-lined barrel, 240 mm (1:9.45) right-hand twist.
+	D->Bullet = HoldoverAmmo::GetLoad(TEXT("762x39_123_FMJ"));
 	D->Bullet.ZeroDistanceMeters = 50.f;
-	D->Bullet.MaxFlightTime = 4.f;
+	D->BarrelLengthInches = 16.3f;
+	D->TwistInches = 9.45f;
+	D->bRightHandTwist = true;
+	D->MechanicalAccuracyMOA = 3.0f;
 
 	D->LiveRoundEjectScale = 0.3f;
 	D->CaseMassGrams = 6.6f;
@@ -291,12 +292,13 @@ void UHoldoverGunData::ApplyPreset1911(UHoldoverGunData* D)
 
 	D->SightRearNotchDepth = 0.14f; // the rear sight's notch is about 1.4 mm deep
 
-	D->Bullet.MuzzleVelocity = 255.f;  // 230 grain ball
-	D->Bullet.MassGrams = 14.9f;
-	D->Bullet.DiameterMm = 11.48f;
-	D->Bullet.DragCoefficient = 0.29f;
-	D->Bullet.AccuracyMOA = 3.5f;
+	// 5 inch barrel with the 1911's traditional 1:16 LEFT-hand twist: its bullets drift left, not right.
+	D->Bullet = HoldoverAmmo::GetLoad(TEXT("45ACP_230_FMJ"));
 	D->Bullet.ZeroDistanceMeters = 25.f;
+	D->BarrelLengthInches = 5.0f;
+	D->TwistInches = 16.f;
+	D->bRightHandTwist = false;
+	D->MechanicalAccuracyMOA = 2.5f;
 
 	D->CaseEjectVelocity = FVector(-60.f, 420.f, 300.f); // right and up, a little back
 	D->CaseEjectRandom = 70.f;
@@ -360,12 +362,13 @@ void UHoldoverGunData::ApplyPresetFAL(UHoldoverGunData* D)
 	D->MagazineSeatTime = 0.18f;
 	D->FollowerOffsetPerRound = FVector(0.f, 0.f, -0.6f);
 
-	D->Bullet.MuzzleVelocity = 840.f;
-	D->Bullet.MassGrams = 9.5f;
-	D->Bullet.DiameterMm = 7.82f;
-	D->Bullet.DragCoefficient = 0.27f;
-	D->Bullet.AccuracyMOA = 3.f;
+	// 533 mm (21 inch) barrel, 1:12 right-hand twist.
+	D->Bullet = HoldoverAmmo::GetLoad(TEXT("762x51_147_FMJBT"));
 	D->Bullet.ZeroDistanceMeters = 100.f;
+	D->BarrelLengthInches = 21.f;
+	D->TwistInches = 12.f;
+	D->bRightHandTwist = true;
+	D->MechanicalAccuracyMOA = 2.0f;
 
 	// Battle-rifle brass leaves violently, right and a little forward (5 m or more).
 	D->CaseEjectVelocity = FVector(120.f, 720.f, 160.f);
@@ -433,12 +436,13 @@ void UHoldoverGunData::ApplyPresetAR(UHoldoverGunData* D)
 	D->MagazineSeatTime = 0.12f;
 	D->FollowerOffsetPerRound = FVector(0.f, 0.f, -0.45f);
 
-	D->Bullet.MuzzleVelocity = 910.f; // 55 grain from a 16 inch barrel
-	D->Bullet.MassGrams = 3.56f;
-	D->Bullet.DiameterMm = 5.7f;
-	D->Bullet.DragCoefficient = 0.25f;
-	D->Bullet.AccuracyMOA = 2.5f;
+	// 16 inch barrel, 1:7 right-hand twist (spins the long 77 gr match bullet too).
+	D->Bullet = HoldoverAmmo::GetLoad(TEXT("556x45_55_FMJBT"));
 	D->Bullet.ZeroDistanceMeters = 50.f;
+	D->BarrelLengthInches = 16.f;
+	D->TwistInches = 7.f;
+	D->bRightHandTwist = true;
+	D->MechanicalAccuracyMOA = 1.8f;
 
 	// Off the brass deflector: right and a little back, about the 4 o'clock direction.
 	D->CaseEjectVelocity = FVector(-110.f, 470.f, 110.f);
@@ -482,10 +486,13 @@ void UHoldoverGunData::ApplyPresetM16(UHoldoverGunData* D)
 	D->MagazineCapacity = 30;
 	D->MagazineOutTravel = 18.f;
 
-	D->Bullet.MuzzleVelocity = 945.f; // 62 grain from a 20 inch barrel
-	D->Bullet.MassGrams = 4.0f;
-	D->Bullet.AccuracyMOA = 2.f;
+	// 20 inch A2 barrel, 1:7 right-hand twist, made for the 62 gr steel-core round.
+	D->Bullet = HoldoverAmmo::GetLoad(TEXT("556x45_62_M855"));
 	D->Bullet.ZeroDistanceMeters = 50.f;
+	D->BarrelLengthInches = 20.f;
+	D->TwistInches = 7.f;
+	D->bRightHandTwist = true;
+	D->MechanicalAccuracyMOA = 1.5f;
 
 	D->SwayWeight = 1.6f;   // longer and heavier than the carbine
 	D->AimEyeRelief = 60.f; // the carry handle's rear aperture sits further from the eye

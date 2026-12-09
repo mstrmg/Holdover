@@ -14,6 +14,7 @@ Legend: [x] done and tested in the game, [~] code written but not yet built or t
 6. [~] Racking as its own input: hold to pull the slide back, release to let it fly forward; racking a loaded chamber ejects a live round; slide stop locks or releases.
 7. [~] Magazines: drop (stays on the ground with its rounds), insert from the belt pouch, pick up dropped mags, each mag keeps its count.
 8. [~] Simulated bullets for every gun: gravity, air drag from bullet mass, diameter and drag coefficient, sights zeroed per gun, small random dispersion, pass-through on paper, impulses on physics objects.
+   - 2026-12-03: full rework (docs/BALLISTICS.md): G1/G7 drag curves with real ballistic coefficients, ammo library, barrel length and twist per gun, air density from weather, wind field with travelling gusts and range wind flags, spin drift, stability, velocity spread, wood penetration, ricochets, `OnBulletImpact` for effects.
 9. [~] Paper targets with real holes at the true hit point and ring scoring (10 down to 3).
 10. [x] Physical casing and live-round ejection, pooled with a cap. Cases leave the port at the moment the slide or bolt passes the ejector, in each gun's own direction, cartwheeling, and bounce with a clink per surface (`Weapons/HoldoverLoosePiece`).
 11. [~] Gray-box stand-in gun built from simple shapes, so everything works before any model is imported.
@@ -68,3 +69,4 @@ Legend: [x] done and tested in the game, [~] code written but not yet built or t
 44. [~] Forest map, rebuilt 2026-11-27 as the woods range to match Miles's reference photo: baked Nanite ground in a valley, layered Megaplant forest with saplings, ferns, low plants, scanned logs, stumps, roots and rocks, timber shelter over the firing line, haze and grading; 60 fps. `Range/HoldoverWoodsRange`, see [maps/WOODS_RANGE.md](maps/WOODS_RANGE.md). The first forest range was removed.
 45. [~] Assisted mode (2026-12-03): one reload key, manual racking and jam clearing kept; a setting in the menu.
 46. [ ] Performance pass to 60 fps at 1080p on the RX 9070 XT and Ryzen 5 3600.
+47. [~] Gun customization (2026-12-03): optics (pistol red dot, tube red dot, 4x prism), suppressors (sound, flash, first-round pop, heat, recoil, point of impact), ammo choice per gun, Gunsmith menu page. `Weapons/HoldoverAttachmentCatalog`, `Weapons/HoldoverGunAttachments`, `UI/SHoldoverGunsmithPage`, see [weapons/ATTACHMENTS.md](weapons/ATTACHMENTS.md). Not built on the PC yet.

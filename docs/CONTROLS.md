@@ -27,7 +27,7 @@ These are the default keys. Every one can be changed in the menu (Esc or Tab, th
 | 5 | AR-15-style carbine |
 | 6 | M16-style rifle |
 | Backspace | Reset: refill pouches, fresh mag in each gun, fresh paper, fallen steel stood back up, score and shot count cleared, brass picked up |
-| Esc or Tab | Pause menu and settings |
+| Esc or Tab | Pause menu and settings (the Gunsmith page there fits optics, suppressors and picks the ammo) |
 
 Each gun starts with 4 full magazines in the pouch plus one in the gun.
 

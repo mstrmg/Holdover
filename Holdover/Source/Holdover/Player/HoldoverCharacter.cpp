@@ -1,5 +1,8 @@
 #include "Player/HoldoverCharacter.h"
 
+#include "Weapons/HoldoverAttachmentCatalog.h"
+#include "Weapons/HoldoverGunAttachments.h"
+
 #include "Animation/AnimInstance.h"
 #include "Animation/HoldoverGunAnimator.h"
 #include "Camera/CameraComponent.h"
@@ -346,6 +349,10 @@ void AHoldoverCharacter::SpawnGun(int32 Slot)
 		}
 		NewGun->AttachToComponent(GunHold, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 		NewGun->InitGun(LoadGunData(Slot));
+		if (UHoldoverGunAttachments* Att = NewGun->GetAttachments())
+		{
+			Att->Apply(HoldoverAttachmentCatalog::LoadSaved(NewGun->GetData()->GunId));
+		}
 		NewGun->AddTickPrerequisiteActor(this);
 		NewGun->OnFired.AddUObject(this, &AHoldoverCharacter::OnGunFired);
 		NewGun->OnDryFire.AddUObject(this, &AHoldoverCharacter::OnGunDryFire);
@@ -372,15 +379,59 @@ void AHoldoverCharacter::SpawnGun(int32 Slot)
 void AHoldoverCharacter::LoadGun(AHoldoverGun* InGun)
 {
 	// Full pouches, a full magazine in the gun and an empty chamber: rack before the first shot.
+	// Every magazine is filled with the ammo chosen for this gun.
 	const UHoldoverGunData* Data = InGun->GetData();
+	const FName Load = InGun->GetAttachments() ? InGun->GetAttachments()->GetAmmoLoadId() : Data->Bullet.LoadId;
 	TArray<FHoldoverMagazine>& P = Pouches.FindOrAdd(Data->GunId);
 	P.Reset();
 	for (int32 i = 0; i < Data->StartingMagazines; ++i)
 	{
-		P.Add(FHoldoverMagazine(Data->MagazineCapacity, Data->MagazineCapacity, NextMagId++));
+		FHoldoverMagazine& M = P.Add_GetRef(FHoldoverMagazine(Data->MagazineCapacity, Data->MagazineCapacity, NextMagId++));
+		M.LoadId = Load;
 	}
-	const FHoldoverMagazine First(Data->MagazineCapacity, Data->MagazineCapacity, NextMagId++);
+	FHoldoverMagazine First(Data->MagazineCapacity, Data->MagazineCapacity, NextMagId++);
+	First.LoadId = Load;
 	InGun->ResetState(&First);
+}
+
+UHoldoverGunData* AHoldoverCharacter::GetGunDataForSlot(int32 Slot)
+{
+	return (Slot >= 0 && Slot < GetNumGunSlots()) ? LoadGunData(Slot) : nullptr;
+}
+
+int32 AHoldoverCharacter::GetNumGunSlots() const
+{
+	return FMath::Max(GunSlots.Num(), UHoldoverGunData::NumPresetSlots);
+}
+
+void AHoldoverCharacter::SetGunLoadout(int32 Slot, const FHoldoverGunLoadout& Loadout)
+{
+	UHoldoverGunData* Data = GetGunDataForSlot(Slot);
+	if (!Data)
+	{
+		return;
+	}
+	HoldoverAttachmentCatalog::Save(Data->GunId, Loadout);
+	AHoldoverGun* G = GetGunInSlot(Slot);
+	UHoldoverGunAttachments* Att = G ? G->GetAttachments() : nullptr;
+	if (!Att)
+	{
+		return; // fitted when the gun is first taken out
+	}
+	const FName OldAmmo = Att->GetAmmoLoadId();
+	Att->Apply(Loadout);
+	if (Att->GetAmmoLoadId() != OldAmmo)
+	{
+		if (G == Gun)
+		{
+			Animator->Stop();
+			if (Animator->bHandHasMag)
+			{
+				Animator->bHandHasMag = false;
+			}
+		}
+		LoadGun(G);
+	}
 }
 
 void AHoldoverCharacter::SelectGun(int32 Slot)
@@ -437,24 +488,26 @@ bool AHoldoverCharacter::TakeMagFromPouch(FHoldoverMagazine& Out)
 void AHoldoverCharacter::OnGunFired(AHoldoverGun* InGun)
 {
 	const UHoldoverGunData* D = InGun->GetData();
+	// Hotter loads kick harder; a suppressor softens it.
+	const float RS = InGun->GetLastShotRecoilScale();
 
 	// Roughly bell-shaped randomness: most shots near the average, the odd one well off it.
 	auto Bell = [](float Spread) { return (FMath::FRand() + FMath::FRand() + FMath::FRand() - 1.5f) * Spread * 1.15f; };
 
 	// The kick: never the same twice, and never straight up.
-	KickVel[0] += D->RecoilPitchImpulse * FMath::Max(0.3f, 1.f + Bell(D->RecoilPitchVariance));
-	KickVel[1] += D->RecoilYawBias + Bell(D->RecoilYawImpulse);
-	KickVel[2] += D->RecoilRollBias + Bell(D->RecoilRollImpulse);
-	KickVel[3] += D->RecoilBackImpulse * FMath::Max(0.3f, 1.f + Bell(0.15f));
-	KickVel[4] += D->RecoilRiseImpulse * FMath::Max(0.f, 1.f + Bell(0.3f));
-	KickVel[5] += Bell(D->RecoilSideImpulse);
+	KickVel[0] += RS * D->RecoilPitchImpulse * FMath::Max(0.3f, 1.f + Bell(D->RecoilPitchVariance));
+	KickVel[1] += RS * (D->RecoilYawBias + Bell(D->RecoilYawImpulse));
+	KickVel[2] += RS * (D->RecoilRollBias + Bell(D->RecoilRollImpulse));
+	KickVel[3] += RS * D->RecoilBackImpulse * FMath::Max(0.3f, 1.f + Bell(0.15f));
+	KickVel[4] += RS * D->RecoilRiseImpulse * FMath::Max(0.f, 1.f + Bell(0.3f));
+	KickVel[5] += RS * Bell(D->RecoilSideImpulse);
 
 	// The climb: the whole aim walks up and wanders sideways; quick strings stack up before the shooter catches it.
-	ClimbVel[0] += D->RecoilClimbImpulse * FMath::Max(0.2f, 1.f + Bell(0.35f));
-	ClimbVel[1] += D->RecoilWanderBias + Bell(D->RecoilWanderImpulse);
+	ClimbVel[0] += RS * D->RecoilClimbImpulse * FMath::Max(0.2f, 1.f + Bell(0.35f));
+	ClimbVel[1] += RS * (D->RecoilWanderBias + Bell(D->RecoilWanderImpulse));
 
 	// The blast's short tremor.
-	ShakeAmp = FMath::Max(ShakeAmp * FMath::Exp(-ShakeTime / 0.045f), D->RecoilShake * FMath::FRandRange(0.8f, 1.2f));
+	ShakeAmp = FMath::Max(ShakeAmp * FMath::Exp(-ShakeTime / 0.045f), D->RecoilShake * RS * FMath::FRandRange(0.8f, 1.2f));
 	ShakeTime = 0.f;
 	ShakePhase = FVector(FMath::FRandRange(0.f, 2.f * PI), FMath::FRandRange(0.f, 2.f * PI), FMath::FRandRange(0.f, 2.f * PI));
 
@@ -645,6 +698,7 @@ void AHoldoverCharacter::Tick(float DeltaSeconds)
 	UpdateHold(DeltaSeconds);
 	UpdateDebugView();
 	UpdateTestShots(DeltaSeconds);
+	UpdateAttachShots(DeltaSeconds);
 }
 
 // =====================================================================
@@ -1813,10 +1867,14 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 	// Low ready.
 	FTransform Ready(D->ReadyRotation, D->ReadyOffset);
 
-	// Aimed: rear sight on the eye line at the eye relief, sight line straight ahead.
+	// Aimed: rear sight on the eye line at the eye relief, sight line straight ahead. With an optic its axis is the
+	// sight line; the gun stays as far from the eye as with the irons (the hold pose was made there) unless the optic
+	// needs the eye at its eye relief.
 	FVector Rear, Front;
 	Gun->GetSightsLocal(Rear, Front);
-	const FVector SightDir = (Front - Rear).GetSafeNormal();
+	FVector AimRear, AimFront;
+	Gun->GetAimLineLocal(AimRear, AimFront);
+	const FVector SightDir = (AimFront - AimRear).GetSafeNormal();
 	const FQuat AimRot = SightDir.IsNearlyZero() ? FQuat::Identity : FQuat::FindBetweenNormals(SightDir, FVector::ForwardVector);
 	float EyeRelief = D->AimEyeRelief;
 
@@ -1836,7 +1894,20 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 	{
 		EyeRelief = HoldRelief;
 	}
-	const FTransform Aimed(AimRot, FVector(EyeRelief, 0.f, 0.f) - AimRot.RotateVector(Rear));
+	FVector AimedPos = FVector(EyeRelief, 0.f, 0.f) - AimRot.RotateVector(Rear);
+	const FVector AimRearRot = AimRot.RotateVector(AimRear);
+	AimedPos.Y = -AimRearRot.Y;
+	AimedPos.Z = -AimRearRot.Z;
+	if (const UHoldoverGunAttachments* Att = Gun->GetAttachments())
+	{
+		const float Need = Att->GetOpticEyeRelief();
+		if (Need > 0.f)
+		{
+			const float Now = AimedPos.X + AimRearRot.X;
+			AimedPos.X -= FMath::Clamp(Now - Need, -Att->MaxEyeReliefPull, Att->MaxEyeReliefPull);
+		}
+	}
+	const FTransform Aimed(AimRot, AimedPos);
 
 	FTransform Hold;
 	// Straight line from ready to the eye, bowed out by the arc (zero at both ends).

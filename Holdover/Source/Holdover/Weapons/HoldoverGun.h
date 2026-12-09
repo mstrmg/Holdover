@@ -11,6 +11,7 @@ class USceneComponent;
 class USoundBase;
 class AHoldoverGun;
 class UHoldoverMuzzleFX;
+class UHoldoverGunAttachments;
 struct FHoldoverBoneMotion;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FHoldoverGunSignal, AHoldoverGun*);
@@ -137,8 +138,24 @@ public:
 	/** Socket position in the gun's own space (cm, X forward). */
 	FVector GetSocketLocal(FName Socket) const;
 
-	/** Sight positions in gun space (rest pose, slide forward). */
+	/** Iron sight positions in gun space (rest pose, slide forward). */
 	void GetSightsLocal(FVector& OutRear, FVector& OutFront) const;
+
+	/** The line the shooter aims along: the fitted optic's axis, or the iron sights. Gun space, rest pose. */
+	void GetAimLineLocal(FVector& OutRear, FVector& OutFront) const;
+
+	/** Rest transform of a bone in the gun model's own (mesh component) space. False without the model or the bone. */
+	bool GetBoneRestMesh(FName Bone, FTransform& OutMeshSpace) const;
+
+	UPoseableMeshComponent* GetVisibleMesh() const { return Mesh; }
+	UPoseableMeshComponent* GetShadowMesh() const { return ShadowMesh; }
+	UHoldoverMuzzleFX* GetMuzzleFX() const { return MuzzleFX; }
+
+	/** Optic, suppressor and ammo fitted to this gun. */
+	UHoldoverGunAttachments* GetAttachments() const { return Attachments; }
+
+	/** How hard the last shot kicked compared with the gun's default load and no attachments (ammo and suppressor). */
+	float GetLastShotRecoilScale() const { return LastShotRecoilScale; }
 
 	// ---------- Events ----------
 
@@ -149,6 +166,13 @@ public:
 	FHoldoverGunSignal OnMagazineSeated;
 	FHoldoverGunSignal OnMalfunction;
 	FHoldoverGunSignal OnSelectorChanged;
+
+	/** What fitted attachments do to each shot (suppressor velocity gain, point-of-impact shift). Set by the attachment code. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gun|Ballistics")
+	FHoldoverShotModifiers ShotModifiers;
+
+	/** The load of the round being fired. The default load unless something (ammo choice, mixed mags) says otherwise. */
+	virtual const FHoldoverBulletSpec& GetChamberedLoad() const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -189,6 +213,17 @@ private:
 	/** Muzzle flash, smoke and the flash's light. */
 	UPROPERTY(VisibleAnywhere, Category = "Gun")
 	TObjectPtr<UHoldoverMuzzleFX> MuzzleFX;
+
+	/** Optic, suppressor and ammo. */
+	UPROPERTY(VisibleAnywhere, Category = "Gun")
+	TObjectPtr<UHoldoverGunAttachments> Attachments;
+
+	/** Load of the round in the chamber, and of the round on its way there. None = the gun's default load. */
+	FName ChamberLoadId;
+	FName FeedLoadId;
+	float LastShotRecoilScale = 1.f;
+	/** Ammo library lookups, cached per load id. */
+	mutable TMap<FName, FHoldoverBulletSpec> LoadCache;
 
 	/** Invisible copy that casts the gun's shadow into the world. */
 	UPROPERTY(VisibleAnywhere, Category = "Gun")
