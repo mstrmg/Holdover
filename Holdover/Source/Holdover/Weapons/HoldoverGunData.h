@@ -558,12 +558,13 @@ public:
 	static void ApplyPresetFAL(UHoldoverGunData* Data);
 	static void ApplyPresetAR(UHoldoverGunData* Data);
 	static void ApplyPresetM16(UHoldoverGunData* Data);
+	static void ApplyPresetG17(UHoldoverGunData* Data);
 
 	/** Built-in preset for a gun slot: 0 M9, 1 AK, 2 1911, 3 FAL, 4 AR. Returns false for an unknown slot. */
 	static bool ApplyPresetForSlot(UHoldoverGunData* Data, int32 Slot);
 
 	/** Number of built-in gun slots. */
-	static constexpr int32 NumPresetSlots = 6;
+	static constexpr int32 NumPresetSlots = 7;
 
 	/** Fills empty model slots from the imported Blender exports in /Game/Guns/<GunId>/, if they are there,
 	 *  and empty sound lists from /Game/Audio/Guns/<GunId>/. */

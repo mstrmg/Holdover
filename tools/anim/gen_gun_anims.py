@@ -134,6 +134,25 @@ GUNS = {
         recoil=dict(rotY=-9.0, tX=-16.0, rotZ=0.9, settle=0.26),
         mag_pouch=[140, 120, 40], holster=[40, -190, 40],
     ),
+    # Glock 17-style striker pistol (2026-12-09). Pivots are the real gun's; replace them with docs/weapons/pistol_g17.md
+    # once the model is built. No hammer (the striker is hidden in the slide), no safety lever.
+    "Pistol_G17": dict(
+        kind="pistol", da=False, decocker=False, grip_safety=False,
+        slide="Slide", slide_travel=58.0, slide_lock=56.0,
+        barrel=dict(follow=3.0, drop_tZ=-1.5, tilt_rotY=-1.8),
+        hammer=None, hammer_cocked=0.0,
+        trigger="Trigger", trigger_chan="rotY", trigger_sa=12.0, trigger_da=12.0,
+        safety=None, safety_on=0.0, safety_off=0.0, safety_side="frame",
+        slide_stop="SlideStop", slide_stop_up=7.0, slide_stop_pos=[64, 13.5, -17],
+        mag_release="MagRelease", mag_release_chan="tY", mag_release_push=-2.5, mag_release_pos=[43, 14, -55],
+        mag_view_yaw=0.0,
+        mag="Magazine", mag_pivot=[40, 0, -19], mag_rake=22.0, mag_clear=130.0, mag_len=125.0,
+        grip_socket="GripHand", grip_rake=22.0,
+        rear_serrations=[15, 0, 2], slide_top_z=9.0, slide_half_width=12.75,
+        ejection_port=[80, -9, 4],
+        recoil=dict(rotY=-7.5, tX=-14.0, rotZ=0.8, settle=0.22),
+        mag_pouch=[140, 120, 40], holster=[40, -190, 40],
+    ),
     "Rifle_AK": dict(
         kind="rifle", style="ak", hold_open=False, safety_blocks_action=True,
         carrier="BoltCarrier", carrier_travel=75.0, bolt="Bolt", bolt_chan="rotX", bolt_unlock=35.0, unlock_dist=8.0,
@@ -291,7 +310,8 @@ def pistol_actions(g):
     # dry fire (hammer cocked, nothing in the chamber)
     a = Action(0.25)
     a.bone(trig, tch, [K(0, 0, "easeIn"), K(0.07, g["trigger_sa"], "easeOut"), K(0.20, 0)])
-    a.bone(g["hammer"], "rotY", [K(0.068, g["hammer_cocked"], "lin"), K(0.072, 0)])
+    if g["hammer"]:
+        a.bone(g["hammer"], "rotY", [K(0.068, g["hammer_cocked"], "lin"), K(0.072, 0)])
     a.fingers("R", "IndexTrigger", [K(0, 0.7), K(0.07, 1), K(0.2, 0.7)])
     a.ev(0.072, "HammerDrop").ev(0.072, "Sound:DryFire")
     A["DryFire"] = a.out()
@@ -351,7 +371,8 @@ def pistol_actions(g):
             if b["tilt_rotY"]:
                 a.bone("Barrel", "rotY", [K(0.374, b["tilt_rotY"], "lin"), K(0.381, 0)])
             a.bone(g["slide_stop"], "rotY", [K(0.30, g["slide_stop_up"]), K(0.32, 0)])
-        a.bone(g["hammer"], "rotY", [K(grab, CUR, "lin"), K(grab + 0.05, g["hammer_cocked"])])
+        if g["hammer"]:
+            a.bone(g["hammer"], "rotY", [K(grab, CUR, "lin"), K(grab + 0.05, g["hammer_cocked"])])
         a.ev(grab + 0.02, "Sound:SlideBack").ev(pulled - 0.03, "SlideToRear").ev(grab + 0.05, "HammerCock")
         if not lock_open:
             a.ev(0.38, "InBattery").ev(0.385, "Sound:SlideForward")
@@ -532,8 +553,9 @@ def pistol_actions(g):
         if on and g["decocker"]:   # the M9 lever also drops the hammer safely
             a.bone(g["hammer"], "rotY", [K(0.19, CUR, "lin"), K(0.21, 0)]).ev(0.21, "HammerDrop").ev(0.21, "Sound:Decock")
         return a.out()
-    A["SafetyOn"] = safety(True)
-    A["SafetyOff"] = safety(False)
+    if g["safety"]:   # striker pistols have no safety lever
+        A["SafetyOn"] = safety(True)
+        A["SafetyOff"] = safety(False)
     if g["decocker"]:
         A["Decock"] = merge(A["SafetyOn"], safety(False), 0.40)
 
@@ -599,10 +621,12 @@ def pistol_actions(g):
     states = {
         "SlideHome": {g["slide"]: {"tX": 0}, "Barrel": {"tX": 0, "tZ": 0}, g["slide_stop"]: {"rotY": 0}},
         "SlideLocked": {g["slide"]: {"tX": -g["slide_lock"]}, "Barrel": dict({"tX": -g["barrel"]["follow"], "tZ": g["barrel"]["drop_tZ"]}, **({"rotY": g["barrel"]["tilt_rotY"]} if g["barrel"]["tilt_rotY"] else {})), g["slide_stop"]: {"rotY": g["slide_stop_up"]}},
-        "HammerDown": {g["hammer"]: {"rotY": 0}}, "HammerCocked": {g["hammer"]: {"rotY": g["hammer_cocked"]}},
-        "SafetyOn": {g["safety"]: {"rotY": g["safety_on"]}}, "SafetyOff": {g["safety"]: {"rotY": g["safety_off"]}},
         "MagIn": {g["mag"]: {"tX": 0, "tZ": 0}}, "MagOut": {g["mag"]: {"tX": ax[0] * 400, "tZ": ax[2] * 400}},
     }
+    if g["hammer"]:
+        states["HammerDown"] = {g["hammer"]: {"rotY": 0}}; states["HammerCocked"] = {g["hammer"]: {"rotY": g["hammer_cocked"]}}
+    if g["safety"]:
+        states["SafetyOn"] = {g["safety"]: {"rotY": g["safety_on"]}}; states["SafetyOff"] = {g["safety"]: {"rotY": g["safety_off"]}}
     if g["grip_safety"]:
         states["GripSafetyPressed"] = {"GripSafety": {"rotY": -6}}; states["GripSafetyReleased"] = {"GripSafety": {"rotY": 0}}
     return A, states, {"handR": grip_hold(g), "handL": support_hold(g), "fingersR": {"Grip": 1, "IndexTrigger": 0}, "fingersL": {"SupportWrap": 1}}
@@ -1134,6 +1158,7 @@ def check(gun, data):
 SOCKETS = {   # socket bones used as hand anchors (gun space, mm), from docs/weapons/<gun>.md
     "Pistol_M9":   {"GripHand": [18, 0, -80]},
     "Pistol_1911": {"GripHand": [16.5, 0, -80]},
+    "Pistol_G17":  {"GripHand": [12, 0, -80]},
     "Rifle_AK":    {"GripHand": [-183.6, 0, -84], "SupportHand": [130, 0, -12]},
     "Rifle_FAL":   {"GripHand": [-196.7, 0, -84], "SupportHand": [190, 0, -10]},
     "Rifle_M16":   {"GripHand": [-154.4, 0, -84], "SupportHand": [170, 0, -18]},

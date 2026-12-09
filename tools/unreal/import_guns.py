@@ -22,6 +22,7 @@ GUNS = {
     "Rifle_FAL": ("rifle_fal", "762x51"),
     "Carbine_AR": ("carbine_ar", "556"),
     "Rifle_M16": ("rifle_m16", "556x45"),
+    "Pistol_G17": ("pistol_g17", "9mm"),
 }
 REQUIRED_BONES = ["Muzzle", "GripHand", "SightRear", "SightFront"]
 MASTER = "/Game/Guns/M_Gun"
@@ -286,6 +287,14 @@ def import_gun(gun):
 
     for name in ("SM_%s_Mag" % gun, "SM_Round_%s" % cal, "SM_Casing_%s" % cal):
         f = os.path.join(src, name + ".fbx")
+        if not os.path.isfile(f) and not name.endswith("_Mag"):
+            # a newer gun can share its round and casing with an older gun of the same caliber
+            for other, (ofolder, ocal) in GUNS.items():
+                alt = os.path.join(ART_ROOT, ofolder, "export", name + ".fbx")
+                if other != gun and ocal == cal and os.path.isfile(alt):
+                    log("%s: using %s's %s" % (gun, other, name))
+                    f = alt
+                    break
         if not os.path.isfile(f):
             log("WARNING missing file " + f)
             continue

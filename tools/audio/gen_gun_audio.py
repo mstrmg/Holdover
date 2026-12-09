@@ -127,6 +127,7 @@ GUNS = {
     #               blast positive phase, thump Hz, thump decay, crack centre, supersonic, harshness (brake),
     #               level, tail strength, action kind
     "Pistol_M9":   dict(tplus=1.3e-3, boom=105, boom_tau=0.055, crack=2600, sonic=0.35, harsh=0.0, drive=3.0, tail=0.75, action="pistol", case="Pistol"),
+    "Pistol_G17":  dict(tplus=1.25e-3, boom=108, boom_tau=0.052, crack=2700, sonic=0.35, harsh=0.0, drive=3.05, tail=0.75, action="pistol", case="Pistol"),
     "Pistol_1911": dict(tplus=1.7e-3, boom=88, boom_tau=0.065, crack=1900, sonic=0.0, harsh=0.0, drive=2.6, tail=0.8, action="pistol_heavy", case="Pistol"),
     "Rifle_AK":    dict(tplus=2.2e-3, boom=72, boom_tau=0.09, crack=2300, sonic=1.0, harsh=0.6, drive=4.0, tail=1.0, action="ak", case="Rifle"),
     "Rifle_FAL":   dict(tplus=2.8e-3, boom=62, boom_tau=0.11, crack=2000, sonic=1.0, harsh=0.3, drive=4.5, tail=1.15, action="fal", case="Rifle"),

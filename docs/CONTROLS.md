@@ -26,6 +26,7 @@ These are the default keys. Every one can be changed in the menu (Esc or Tab, th
 | 4 | FAL-style battle rifle |
 | 5 | AR-15-style carbine |
 | 6 | M16-style rifle |
+| 7 | Striker-fired 9 mm pistol (Glock-style; no hammer, no safety lever) |
 | Backspace | Reset: refill pouches, fresh mag in each gun, fresh paper, fallen steel stood back up, score and shot count cleared, brass picked up |
 | Esc or Tab | Pause menu and settings |
 
@@ -54,6 +55,6 @@ Settings, Gameplay, Controls mode: Assisted. Then **E** does the whole reload: t
 - `holdover.DebugShots 1`: score and distance for each paper hit, and the momentum each steel hit gave the plate.
 - `holdover.FlashVariant 0/1/2`: force the muzzle flash kind (faint, normal, with a fireball); `-1` is the normal random mix.
 - `holdover.FlashFreeze 1`: hold the muzzle flash on screen to look at it.
-- `holdover.Gun 0-4`: switch guns (same as keys 1 to 5).
+- `holdover.Gun 0-6`: switch guns (same as keys 1 to 7).
 - `holdover.TestShots 2`: fires every gun and saves pictures of the flash kinds, the case leaving the port in slow motion and the smoke to `Saved/Screenshots/test/fire_*.png`, then quits (`3` = only the M9 and AK).
 - `holdover.TargetShots 1`: shoots every steel target and the 10 m paper with test bullets, photographs the steel swinging and falling, the scoring monitor, and everything again after a reset, into `Saved/Screenshots/targets` with a `report.txt`, then quits (`2` = stays).

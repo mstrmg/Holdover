@@ -48,6 +48,7 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SelectFAL;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SelectAR;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SelectM16;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> SelectG17;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ResetRange;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Reload; // assisted mode only
 	UPROPERTY(Transient) TObjectPtr<UInputAction> Menu;

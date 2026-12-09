@@ -40,7 +40,7 @@ public:
 
 	AHoldoverGun* GetGun() const { return Gun; }
 
-	/** Switches to the gun in the given slot (0 = M9, 1 = AK, 2 = 1911, 3 = FAL, 4 = AR). */
+	/** Switches to the gun in the given slot (0 = M9, 1 = AK, 2 = 1911, 3 = FAL, 4 = AR, 5 = M16, 6 = G17). */
 	void SelectGun(int32 Slot);
 
 	/** Refills the pouches, puts a full mag in the gun with an empty chamber, clears the range. */
@@ -311,6 +311,7 @@ private:
 	void OnSelectFAL();
 	void OnSelectAR();
 	void OnSelectM16();
+	void OnSelectG17();
 	void OnResetRange();
 	void OnMenu();
 

@@ -499,6 +499,67 @@ void UHoldoverGunData::ApplyPresetM16(UHoldoverGunData* D)
 		/*Light*/ 0.45f, /*Smoke*/ 0.8f);
 }
 
+// Glock 17-style striker pistol (Miles picked it 2026-12-09). Numbers from docs/weapons/pistol_g17.md once the model is
+// built; until then the real gun's sizes. Striker fired: no hammer, no safety lever, no second strike on a dud (the slide
+// has to be racked to reset the striker), a short light trigger. The trigger blade safety is part of the trigger pull.
+void UHoldoverGunData::ApplyPresetG17(UHoldoverGunData* D)
+{
+	ApplyPresetM9(D);
+
+	D->GunId = TEXT("Pistol_G17");
+	D->DisplayName = NSLOCTEXT("Holdover", "GunG17", "9 mm striker pistol");
+	D->bIsPistol = true;
+
+	D->FallbackMagazineSize = FVector(3.0f, 2.3f, 12.f);
+
+	D->ActionType = EHoldoverActionType::PistolSlide;
+	D->SlideMotion = MakeMove(TEXT("Slide"), FVector(-5.8f, 0.f, 0.f));
+	D->LockedBackFraction = 0.96f;
+	D->EjectFraction = 0.85f;
+	D->bLastRoundHoldOpen = true;
+	D->bHasSlideStop = true;
+	D->CycleTime = 0.065f;      // light slide, stiff spring
+	D->HandPullTime = 0.17f;
+	D->SpringReturnTime = 0.045f;
+	// Tilting barrel: rides back about 3 mm with the slide, then its rear drops on the locking block cam.
+	D->LockingMotion = MakeTurn(TEXT("Barrel"), FVector(0.f, 1.f, 0.f), -1.8f, FVector(-0.3f, 0.f, -0.15f));
+	D->LockingTravelFraction = 0.12f;
+	// The striker sits inside the slide; it is pulled back as the slide returns (cosmetic, hidden in the slide).
+	D->HammerCockMotion = MakeMove(TEXT("Striker"), FVector(-0.5f, 0.f, 0.f));
+	D->TriggerPullMotion = MakeTurn(TEXT("Trigger"), FVector(0.f, 1.f, 0.f), 12.f);
+	D->SlideStopUpMotion = MakeTurn(TEXT("SlideStop"), FVector(0.f, 1.f, 0.f), -7.f);
+	D->MagReleaseMotion = MakeMove(TEXT("MagRelease"), FVector(0.f, 0.25f, 0.f));
+	D->SafetyMotion = FHoldoverBoneMotion();
+	D->SelectorSafeFraction = 0.f;
+	D->SelectorSemiFraction = 0.f;
+	D->SelectorAutoFraction = 0.f;
+	D->bHasSafety = false;
+	D->bSafetyDecocks = false;
+	D->bSafetyBlocksAction = false;
+	D->bDoubleAction = false;   // a dud needs a tap-rack: the trigger cannot strike twice
+	D->bHasFullAuto = false;
+
+	D->MagazineCapacity = 17;
+	D->MagazineOutDirection = FVector(-0.375f, 0.f, -0.927f); // grip raked about 22 degrees
+	D->MagazineOutTravel = 12.f;
+	D->FollowerOffsetPerRound = FVector(-0.154f, 0.f, -0.38f);
+
+	D->Bullet.MuzzleVelocity = 355.f; // 124 grain from a 114 mm barrel
+	D->Bullet.MassGrams = 8.0f;
+	D->Bullet.AccuracyMOA = 3.0f;
+	D->Bullet.ZeroDistanceMeters = 25.f;
+
+	D->CaseEjectVelocity = FVector(-40.f, 400.f, 320.f);
+	D->CaseEjectRandom = 70.f;
+
+	D->SwayWeight = 0.9f;   // lighter than the steel-framed pistols
+
+	// Light polymer gun, low bore: a quick snap, a touch more flip than the steel 9 mm, settles fast.
+	SetRecoil(D, /*Pitch*/ 320.f, 0.2f, /*Yaw*/ 40.f, 5.f, /*Roll*/ 25.f, 6.f, /*Back, rise, side*/ 90.f, 25.f, 6.f,
+		/*Stiffness, damping*/ 310.f, 27.f, /*Pivot*/ 6.f, /*Climb*/ 15.f, /*Wander*/ 5.f, 1.f, /*Recovery*/ 42.f, 13.f,
+		/*Head follow, push, shake*/ 0.04f, 0.04f, 0.10f);
+}
+
 bool UHoldoverGunData::ApplyPresetForSlot(UHoldoverGunData* D, int32 Slot)
 {
 	switch (Slot)
@@ -509,6 +570,7 @@ bool UHoldoverGunData::ApplyPresetForSlot(UHoldoverGunData* D, int32 Slot)
 	case 3: ApplyPresetFAL(D); return true;
 	case 4: ApplyPresetAR(D); return true;
 	case 5: ApplyPresetM16(D); return true;
+	case 6: ApplyPresetG17(D); return true;
 	default: return false;
 	}
 }
@@ -527,6 +589,7 @@ void UHoldoverGunData::LoadImportedArt(UHoldoverGunData* D)
 		{TEXT("Rifle_FAL"), TEXT("762x51")},
 		{TEXT("Carbine_AR"), TEXT("556")},
 		{TEXT("Rifle_M16"), TEXT("556x45")},
+		{TEXT("Pistol_G17"), TEXT("9mm")},
 	};
 	const FString Id = D->GunId.ToString();
 	const FString Folder = FString::Printf(TEXT("/Game/Guns/%s/"), *Id);

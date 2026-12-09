@@ -2106,6 +2106,7 @@ void AHoldoverCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	EIC->BindAction(Inputs->SelectFAL, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectFAL);
 	EIC->BindAction(Inputs->SelectAR, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectAR);
 	EIC->BindAction(Inputs->SelectM16, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectM16);
+	EIC->BindAction(Inputs->SelectG17, ETriggerEvent::Started, this, &AHoldoverCharacter::OnSelectG17);
 	EIC->BindAction(Inputs->ResetRange, ETriggerEvent::Started, this, &AHoldoverCharacter::OnResetRange);
 	EIC->BindAction(Inputs->Reload, ETriggerEvent::Started, this, &AHoldoverCharacter::OnAssistedReload);
 	EIC->BindAction(Inputs->Menu, ETriggerEvent::Started, this, &AHoldoverCharacter::OnMenu);
@@ -2431,6 +2432,7 @@ void AHoldoverCharacter::OnSelect1911() { SelectGun(2); }
 void AHoldoverCharacter::OnSelectFAL() { SelectGun(3); }
 void AHoldoverCharacter::OnSelectAR() { SelectGun(4); }
 void AHoldoverCharacter::OnSelectM16() { SelectGun(5); }
+void AHoldoverCharacter::OnSelectG17() { SelectGun(6); }
 void AHoldoverCharacter::OnResetRange() { ResetLoadout(); }
 
 void AHoldoverCharacter::OnMenu()
