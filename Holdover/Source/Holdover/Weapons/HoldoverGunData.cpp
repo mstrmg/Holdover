@@ -513,22 +513,23 @@ void UHoldoverGunData::ApplyPresetG17(UHoldoverGunData* D)
 	D->FallbackMagazineSize = FVector(3.0f, 2.3f, 12.f);
 
 	D->ActionType = EHoldoverActionType::PistolSlide;
-	D->SlideMotion = MakeMove(TEXT("Slide"), FVector(-5.8f, 0.f, 0.f));
-	D->LockedBackFraction = 0.96f;
+	D->SlideMotion = MakeMove(TEXT("Slide"), FVector(-6.2f, 0.f, 0.f)); // measured on the model: 62 mm to the frame stop
+	D->LockedBackFraction = 0.935f;  // the slide stop holds it at about 58 mm
 	D->EjectFraction = 0.85f;
 	D->bLastRoundHoldOpen = true;
 	D->bHasSlideStop = true;
 	D->CycleTime = 0.065f;      // light slide, stiff spring
 	D->HandPullTime = 0.17f;
 	D->SpringReturnTime = 0.045f;
-	// Tilting barrel: rides back about 3 mm with the slide, then its rear drops on the locking block cam.
-	D->LockingMotion = MakeTurn(TEXT("Barrel"), FVector(0.f, 1.f, 0.f), -1.8f, FVector(-0.3f, 0.f, -0.15f));
+	// Tilting barrel: rides back about 3 mm with the slide, then tips about 2.5 degrees on the locking block cam.
+	// The Barrel bone sits at the muzzle (176 mm), so the tip alone drops the chamber end about 4.5 mm.
+	D->LockingMotion = MakeTurn(TEXT("Barrel"), FVector(0.f, 1.f, 0.f), -2.5f, FVector(-0.3f, 0.f, 0.f));
 	D->LockingTravelFraction = 0.12f;
-	// The striker sits inside the slide; it is pulled back as the slide returns (cosmetic, hidden in the slide).
+	// The striker sits inside the slide; it is held about 5 mm back when cocked and snaps forward on the shot.
 	D->HammerCockMotion = MakeMove(TEXT("Striker"), FVector(-0.5f, 0.f, 0.f));
-	D->TriggerPullMotion = MakeTurn(TEXT("Trigger"), FVector(0.f, 1.f, 0.f), 12.f);
-	D->SlideStopUpMotion = MakeTurn(TEXT("SlideStop"), FVector(0.f, 1.f, 0.f), -7.f);
-	D->MagReleaseMotion = MakeMove(TEXT("MagRelease"), FVector(0.f, 0.25f, 0.f));
+	D->TriggerPullMotion = MakeTurn(TEXT("Trigger"), FVector(0.f, 1.f, 0.f), 10.f);
+	D->SlideStopUpMotion = MakeTurn(TEXT("SlideStop"), FVector(0.f, 1.f, 0.f), -5.f);
+	D->MagReleaseMotion = MakeMove(TEXT("MagRelease"), FVector(0.f, 0.2f, 0.f));
 	D->SafetyMotion = FHoldoverBoneMotion();
 	D->SelectorSafeFraction = 0.f;
 	D->SelectorSemiFraction = 0.f;
@@ -542,7 +543,7 @@ void UHoldoverGunData::ApplyPresetG17(UHoldoverGunData* D)
 	D->MagazineCapacity = 17;
 	D->MagazineOutDirection = FVector(-0.375f, 0.f, -0.927f); // grip raked about 22 degrees
 	D->MagazineOutTravel = 12.f;
-	D->FollowerOffsetPerRound = FVector(-0.154f, 0.f, -0.38f);
+	D->FollowerOffsetPerRound = FVector(-0.128f, 0.f, -0.315f); // 3.4 mm per round along the raked magazine
 
 	D->Bullet.MuzzleVelocity = 355.f; // 124 grain from a 114 mm barrel
 	D->Bullet.MassGrams = 8.0f;
