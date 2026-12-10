@@ -52,7 +52,7 @@ def load_gun(gun):
     return root
 
 def hold_pose(arm, name):
-    d = json.load(open(os.path.join(REPO, "Holdover/Data/HoldPoses/%s.json" % name)))
+    d = json.load(open(os.environ.get("HOLD_JSON") or os.path.join(REPO, "Holdover/Data/HoldPoses/%s.json" % name)))
     B = arm.data.bones
     rest = {b.name: b.matrix_local.copy() for b in B}
     CS = {}
