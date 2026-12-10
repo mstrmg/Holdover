@@ -215,6 +215,22 @@ GUNS = {
     ),
 }
 
+# Bolt-action rifles (style "bolt"): the shooting hand works the bolt; numbers from docs/weapons/rifle_mosin.md.
+# The gun code turns the bolt (LockingMotion) over the first part of its travel, so the timelines key only the bolt's
+# travel (BoltOpen, which drives the rack through the bolt's track) and fire ActionClose when the hand starts pushing
+# it home (BoltClose); the gun then runs it forward in SpringReturnTime and turns it down.
+GUNS["Rifle_Mosin"] = dict(
+    kind="rifle", style="bolt",
+    bolt="Bolt", bolt_travel=95.0, bolt_turn=-90.0, bolt_turn_frac=0.06, knob=[-76.0, -46.0, 0.0], push_time=0.22,
+    trigger="Trigger", trigger_pull=12.0,
+    floor_latch=[-100.0, 0.0, -84.0], magwell=[-47.0, 0.0, 12.0],
+    grip_socket="GripHand", grip_rake=35.0, support_socket="SupportHand", support_radius=22.0,
+    recoil=dict(rotY=-3.0, tX=-22.0, rotZ=0.5, settle=0.3),
+    ammo_pouch=[170, 100, 90],
+    cycle_gun=dict(tX=60.0, tZ=-45.0, rotX=-12.0),      # rifle eased forward and down off the cheek while the bolt works
+    load_gun=dict(tX=-40.0, tZ=-60.0, rotX=-15.0),      # top of the action turned toward the eyes to load it
+)
+
 # ---------------------------------------------------------------- hand holds
 def grip_hold(g):
     """shooting (right) hand on the pistol grip: palm on the right panel, fingers around the front strap"""
@@ -1091,6 +1107,133 @@ def rifle_actions(g):
         states["DustCoverOpen"] = {g["dust_cover"]: {"rotX": g["dust_open"]}}; states["DustCoverClosed"] = {g["dust_cover"]: {"rotX": 0}}
     return A, states, {"handR": grip_hold(g), "handL": support_hold(g), "fingersR": {"Grip": 1, "IndexTrigger": 0}, "fingersL": {"SupportWrap": 1}}
 
+# ---------------------------------------------------------------- BOLT-ACTION rifles
+def bolt_actions(g):
+    """Bolt-action rifle moves: Fire (no cycling: the bolt is worked by hand), DryFire, BoltOpen (lift the handle and
+    pull the bolt back; it stays open), BoltClose (push it home and turn it down), ClipLoad (strip a clip into the
+    magazine through the open action), RoundLoad (one round), FloorPlateDump, Draw, Holster, Inspect."""
+    A = {}
+    trig, bolt, tr = g["trigger"], g["bolt"], g["bolt_travel"]
+    piv = g["grip_socket"]
+    K0 = g["knob"]
+    # the hand pinches the knob from behind with thumb and index, palm toward the gun, wrist low behind it
+    OFF, FWD, PALM = [-22.0, -6.0, -4.0], [0.75, 0.1, 0.65], [0.0, 1.0, 0.0]
+
+    def knob_hand(t, turn_u, back_mm, interp=None):
+        """right hand on the knob with the bolt turned turn_u (0 shut .. 1 fully up) and pulled back_mm"""
+        R = rot_x(g["bolt_turn"] * turn_u)
+        pos = add(add(mat_vec(R, K0), [-back_mm, 0, 0]), mat_vec(R, OFF))
+        return hand(t, "gun", pos, mat_vec(R, FWD), mat_vec(R, PALM), interp=interp)
+
+    def cycle_gun(a, t_in, t_out, end):
+        for ch, v in g["cycle_gun"].items():
+            a.gun(ch, [K(0, 0), K(t_in, v), K(t_out, v), K(end, 0)], pivot=piv)
+
+    def fire():
+        brk = 0.05
+        a = Action(brk + g["recoil"]["settle"] + 0.08)
+        a.bone(trig, "rotY", [K(0, 0, "easeIn"), K(brk, g["trigger_pull"], "easeOut"), K(brk + 0.10, 0)])
+        a.fingers("R", "IndexTrigger", [K(0, 0.7, "easeIn"), K(brk, 1), K(brk + 0.10, 0.7)])
+        a.ev(brk - 0.002, "HammerDrop").ev(brk, "ShotBreak").ev(brk + 0.09, "TriggerReset")
+        return a.out()
+    A["Fire"] = fire()
+
+    a = Action(0.22)
+    a.bone(trig, "rotY", [K(0, 0, "easeIn"), K(0.07, g["trigger_pull"], "easeOut"), K(0.18, 0)])
+    a.fingers("R", "IndexTrigger", [K(0, 0.7), K(0.07, 1), K(0.18, 0.7)])
+    a.ev(0.07, "Sound:DryFire").ev(0.07, "HammerDrop")
+    A["DryFire"] = a.out()
+
+    # BoltOpen: hand off the grip to the knob, lift it (the gun turns the bolt over the first bolt_turn_frac of the
+    # travel), pull it all the way back, and the hand returns to the grip; the bolt stays open (manual action)
+    turn_mm = tr * g["bolt_turn_frac"]
+    a = Action(0.78)
+    t_grab, t_up, t_back = 0.20, 0.30, 0.44
+    a.hand("R", [hold(0), knob_hand(t_grab - 0.06, 0, 0, "easeOut"), knob_hand(t_grab, 0, 0), knob_hand(t_up - 0.05, 0.5, turn_mm * 0.5),
+                 knob_hand(t_up, 1, turn_mm), knob_hand(t_back, 1, tr, "easeOut"), knob_hand(t_back + 0.05, 1, tr), hold(0.74, "easeOut")])
+    a.bone(bolt, "tX", [K(t_grab, 0, "lin"), K(t_up, -turn_mm, "easeIn"), K(t_back, -tr)])
+    a.fingers("R", "Grip", [K(0, 1), K(0.1, 0), K(t_back + 0.08, 0), K(0.74, 1)])
+    a.fingers("R", "PinchRack", [K(0.08, 0), K(t_grab, 1), K(t_back + 0.04, 1), K(t_back + 0.12, 0)])
+    cycle_gun(a, 0.18, t_back + 0.06, 0.76)
+    a.ev(t_up - 0.02, "Sound:BoltLock").ev(t_up + 0.03, "Sound:ChargeBack").ev(t_back - 0.02, "SlideToRear")
+    A["BoltOpen"] = a.out()
+
+    # BoltClose: hand to the knob at the back, push home (ActionClose: the gun runs the bolt forward, stripping a round,
+    # and turns it down), turn the handle down, hand back to the grip
+    a = Action(0.80)
+    t_grab = 0.20; t_home = t_grab + g["push_time"]
+    a.hand("R", [hold(0), knob_hand(t_grab - 0.06, 1, tr + 10, "easeOut"), knob_hand(t_grab, 1, tr),
+                 knob_hand(t_home - 0.04, 1, turn_mm, "easeIn"), knob_hand(t_home, 0.4, turn_mm * 0.4), knob_hand(t_home + 0.05, 0, 0),
+                 hold(0.76, "easeOut")])
+    a.fingers("R", "Grip", [K(0, 1), K(0.1, 0), K(t_home + 0.08, 0), K(0.76, 1)])
+    a.fingers("R", "PinchRack", [K(0.08, 0), K(t_grab, 1), K(t_home + 0.04, 1), K(t_home + 0.12, 0)])
+    cycle_gun(a, 0.16, t_home + 0.06, 0.78)
+    a.ev(t_grab, "ActionClose").ev(t_home - 0.03, "Sound:BoltForward").ev(t_home + 0.04, "Sound:BoltLock").ev(t_home + 0.05, "InBattery")
+    A["BoltClose"] = a.out()
+
+    # loading through the open action: rifle turned so the top of the receiver faces the eyes, right hand from the
+    # ammo pouch to above the magazine well, thumb pushes the rounds down
+    def load(clip):
+        a = Action(1.7 if clip else 1.2)
+        t_top = 0.75 if clip else 0.55
+        t_push = t_top + (0.25 if clip else 0.12)
+        mw = g["magwell"]
+        end = a.d["duration"] - 0.05
+        for ch, v in g["load_gun"].items():
+            a.gun(ch, [K(0, 0), K(0.3, v), K(t_push + 0.2, v), K(end, 0)], pivot=piv)
+        over_f, over_p = [0.55, -0.3, -0.78], [0.0, 0.25, -0.97]        # fingers forward and down, palm down over the action
+        above = add(mw, [-25, -22, 75 if clip else 50])
+        pressed = add(mw, [-25, -22, 30 if clip else 25])
+        a.hand("R", [hold(0), hand(0.35 if clip else 0.25, "body", g["ammo_pouch"], [0, 0, -1], [-1, 0, 0], interp="easeOut"),
+                     hand(t_top - 0.12, "gun", add(above, [0, -40, 40]), over_f, over_p), hand(t_top, "gun", above, over_f, over_p),
+                     hand(t_push, "gun", pressed, over_f, over_p, interp="easeIn"), hand(t_push + 0.12, "gun", add(above, [0, -30, 20]), over_f, over_p),
+                     hold(end, "easeOut")])
+        a.fingers("R", "Grip", [K(0, 1), K(0.12, 0), K(t_push + 0.15, 0), K(end, 1)])
+        a.fingers("R", "PalmMag", [K(0.2, 0), K(0.35 if clip else 0.25, 1), K(t_top, 1), K(t_top + 0.05, 0)])
+        a.fingers("R", "ThumbPress", [K(t_top - 0.05, 0), K(t_top, 1), K(t_push + 0.05, 1), K(t_push + 0.12, 0)])
+        a.ev(0.35 if clip else 0.25, "Sound:MagPouch")
+        if clip:
+            a.ev(t_top, "Sound:MagBump").ev(t_push, "ClipStrip").ev(t_push, "Sound:MagIn")
+        else:
+            a.ev(t_push, "RoundIn").ev(t_push, "Sound:MagIn")
+        return a.out()
+    A["ClipLoad"] = load(True)
+    A["RoundLoad"] = load(False)
+
+    # floor plate: the support hand comes under the magazine, the thumb presses the latch, the rounds fall into the palm
+    # and out; the gun drops the plate open and swings it shut again by itself (FloorPlateMotion)
+    a = Action(1.0)
+    fl = g["floor_latch"]
+    under_f, under_p = [0.2, -0.95, 0.1], [0.0, 0.0, 1.0]
+    a.hand("L", [hold(0), hand(0.22, "gun", add(fl, [40, 10, -60]), under_f, under_p, interp="easeOut"),
+                 hand(0.32, "gun", add(fl, [30, 10, -30]), under_f, under_p), hand(0.55, "gun", add(fl, [40, 10, -70]), under_f, under_p),
+                 hold(0.92, "easeOut")])
+    a.fingers("L", "SupportWrap", [K(0, 1), K(0.12, 0), K(0.6, 0), K(0.92, 1)]).fingers("L", "ThumbPress", [K(0.24, 0), K(0.32, 1), K(0.42, 1), K(0.5, 0)])
+    for ch, v in (("rotX", 15.0), ("tZ", -40.0)):
+        a.gun(ch, [K(0, 0), K(0.25, v), K(0.6, v), K(0.9, 0)], pivot=piv)
+    a.ev(0.32, "FloorPlateOpen").ev(0.32, "Sound:MagRelease")
+    A["FloorPlateDump"] = a.out()
+
+    def shoulder(up):
+        a = Action(0.6)
+        lo = {"tZ": -170, "tX": -60, "rotY": 30}
+        for ch, v in lo.items():
+            a.gun(ch, [K(0, v), K(0.55, 0)] if up else [K(0, 0), K(0.55, v)], pivot=piv)
+        a.ev(0.55 if up else 0.0, "Shouldered" if up else "LowReady")
+        return a.out()
+    A["Draw"] = shoulder(True)
+    A["Holster"] = shoulder(False)
+
+    a = Action(2.6)
+    a.gun("tX", [K(0, 0), K(0.4, INSP_TX), K(2.2, INSP_TX), K(2.6, 0)], pivot=piv)
+    a.gun("tZ", [K(0, 0), K(0.4, INSP_TZ), K(2.2, INSP_TZ), K(2.6, 0)], pivot=piv)
+    a.gun("rotX", [K(0, 0), K(0.5, -45), K(1.2, -45), K(1.6, 35), K(2.1, 35), K(2.6, 0)])
+    a.gun("rotZ", [K(0, 0), K(0.5, 15), K(1.2, 15), K(1.6, -12), K(2.1, -12), K(2.6, 0)])
+    A["Inspect"] = a.out()
+
+    states = {"BoltHome": {bolt: {"tX": 0, "rotX": 0}}, "BoltLocked": {bolt: {"tX": -tr, "rotX": g["bolt_turn"]}}}
+    return A, states, {"handR": grip_hold(g), "handL": support_hold(g), "fingersR": {"Grip": 1, "IndexTrigger": 0}, "fingersL": {"SupportWrap": 1}}
+
 # ---------------------------------------------------------------- merging actions in sequence
 def shift_keys(keys, dt):
     return [[round(k[0] + dt, 4)] + k[1:] for k in keys]
@@ -1163,6 +1306,7 @@ SOCKETS = {   # socket bones used as hand anchors (gun space, mm), from docs/wea
     "Rifle_FAL":   {"GripHand": [-196.7, 0, -84], "SupportHand": [190, 0, -10]},
     "Rifle_M16":   {"GripHand": [-154.4, 0, -84], "SupportHand": [170, 0, -18]},
     "Carbine_AR":  {"GripHand": [-171, 0, -73], "SupportHand": [150, 0, -10]},
+    "Rifle_Mosin": {"GripHand": [-185, 0, -40], "SupportHand": [170, 0, -20]},
 }
 BODY_Z = 980.0     # body space origin is the pawn root at the feet; the belt numbers above are from the pelvis
 SAMPLE = 1.0 / 60  # where channels with different curves are combined, sample at 60 per second
@@ -1740,7 +1884,7 @@ def add_rare(acts, g):
         return
     rack = "RackSlide" if g["kind"] == "pistol" else "ChargeHandle"
     snd = "Sound:SlideBack" if g["kind"] == "pistol" else "Sound:ChargeBack"
-    r = rare_slip_grab(acts[rack], snd)
+    r = rare_slip_grab(acts[rack], snd) if rack in acts else None
     if r: acts[rack + "_rare1"] = r
     for name in ("MagIn", "ReloadTactical", "ReloadEmpty"):
         if name in acts:
@@ -1769,7 +1913,7 @@ def main():
     for gun, g in GUNS.items():
         if only and gun not in only:
             continue
-        acts, states, holdd = (pistol_actions if g["kind"] == "pistol" else rifle_actions)(g)
+        acts, states, holdd = (pistol_actions if g["kind"] == "pistol" else bolt_actions if g.get("style") == "bolt" else rifle_actions)(g)
         base = [n for n in acts if "_v" not in n]
         for a in acts.values(): fix_fingers(a, holdd)
         naturalize(acts, g, gun)
