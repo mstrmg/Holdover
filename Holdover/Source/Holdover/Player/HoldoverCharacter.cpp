@@ -129,6 +129,22 @@ AHoldoverCharacter::AHoldoverCharacter()
 	ArmsSkin->SetVisibility(false);
 	ArmsSkinMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Characters/Hands/SKM_ArmsSkin.SKM_ArmsSkin")));
 
+	// Clothed body: the upper piece rides on the first-person arms mesh (the chest you see), the lower on the walking body.
+	BodyUpperSkin = CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("BodyUpperSkin"));
+	BodyUpperSkin->SetupAttachment(ArmsMesh);
+	BodyLowerSkin = CreateDefaultSubobject<UPoseableMeshComponent>(TEXT("BodyLowerSkin"));
+	BodyLowerSkin->SetupAttachment(BodyVisible);
+	for (UPoseableMeshComponent* Piece : { BodyUpperSkin.Get(), BodyLowerSkin.Get() })
+	{
+		Piece->SetCastShadow(false);   // BodyShadow casts the body's shadow
+		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Piece->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::FirstPerson;
+		Piece->bUseAttachParentBound = true;   // the reference-pose box can miss the posed body
+		Piece->SetVisibility(false);
+	}
+	BodyUpperSkinMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Characters/Body/SKM_BodyUpper.SKM_BodyUpper")));
+	BodyLowerSkinMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Characters/Body/SKM_BodyLower.SKM_BodyLower")));
+
 	PistolArmsIdle = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS.MF_Pistol_Idle_ADS")));
 	RifleArmsIdle = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS.MF_Rifle_Idle_ADS")));
 
@@ -277,6 +293,23 @@ void AHoldoverCharacter::SetupBody()
 	{
 		UE_LOG(LogHoldover, Warning, TEXT("No realistic arms (%s): showing the mannequin arms. Run tools/unreal/import_hands.py."),
 			*ArmsSkinMesh.ToString());
+	}
+
+	USkeletalMesh* Upper = BodyUpperSkinMesh.IsNull() ? nullptr : BodyUpperSkinMesh.LoadSynchronous();
+	USkeletalMesh* Lower = BodyLowerSkinMesh.IsNull() ? nullptr : BodyLowerSkinMesh.LoadSynchronous();
+	if (Upper)
+	{
+		BodyUpperSkin->SetSkinnedAssetAndUpdate(Upper, true);
+	}
+	if (Lower)
+	{
+		BodyLowerSkin->SetSkinnedAssetAndUpdate(Lower, true);
+	}
+	BodyRig->SetupBodySkins(Upper ? BodyUpperSkin.Get() : nullptr, Lower ? BodyLowerSkin.Get() : nullptr);
+	if (!Upper || !Lower)
+	{
+		UE_LOG(LogHoldover, Warning, TEXT("No clothed body (%s, %s): showing the mannequin body. Run tools/unreal/import_body.py."),
+			*BodyUpperSkinMesh.ToString(), *BodyLowerSkinMesh.ToString());
 	}
 }
 
@@ -674,6 +707,15 @@ void AHoldoverCharacter::UpdateDebugView()
 		BodyVisible->SetVisibility(true);
 		BodyShadow->SetVisibility(true);
 	}
+	// Clothed body: each piece is drawn where its mannequin part would be, and that part is then only posed, not drawn
+	// (its bones still drive the skins). The first-person arms mesh keeps no visible part once the T-shirt is shown,
+	// because the realistic arms already replace its arms.
+	const bool bUpper = bRealisticBody && BodyRig->HasUpperBodySkin() && bSkin;
+	const bool bLower = bRealisticBody && BodyRig->HasLowerBodySkin();
+	BodyUpperSkin->SetVisibility(bUpper && ArmsMesh->IsVisible() && !bArmsOnly);
+	BodyLowerSkin->SetVisibility(bLower && BodyVisible->IsVisible());
+	ArmsMesh->SetHiddenInGame(bUpper);
+	BodyVisible->SetHiddenInGame(bLower);
 	if (View <= 0 || View >= 7)
 	{
 		if (AppliedDebugView != 0)

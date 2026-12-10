@@ -21,3 +21,11 @@ Pipeline (Blender as a Python module, `python3` with `bpy`; paths in the scripts
 
 On the PC the exports go to `art/hands/export/`; `tools/unreal/import_hands.py` imports them into `/Game/Characters/Hands/`
 with a Subsurface Profile skin material (`M_ArmsSkin`, `Tint` parameter for the skin tone).
+6. `arms_realism.py` (2026-12-09): takes an existing `SKM_ArmsSkin` export and makes it look more real without moving the
+   hands (grips unchanged): adult forearm shape (muscle near the elbow, slimmer flat wrist), knuckle bumps, and new 2K maps
+   baked in numpy (`texel_raster.py`): tanned backs and pale undersides, uneven tone, freckles, moles, veins, tendons,
+   creases, pores and arm hair drawn strand by strand. It also moves the collarbone weights onto the upper arm, so the
+   sleeve top turns with the arm when the arms turn down with the view (see `UHoldoverBodyRig::ArmsDownPitchFollow`).
+
+`sim/` is a cloud copy of the game's arm solver for checking eye-view pictures without the PC (see `sim/README.md`).
+The clothed body that goes with these arms is built by `tools/body/build_body.py`.

@@ -100,3 +100,12 @@ Miles asked for the settings menu (assisted mode, key rebinding, graphics preset
 60. Volume groups: Master, Gunshots (shot, action, echo), Gun handling (racking, mags, safety, dry fire), Impacts and brass (bullet hits, brass and mags landing), Forest (ambience). Letting go of a slider plays a sample from your current gun.
 61. Look: dark warm-charcoal panels, off-white text, a muted range-flag amber for whatever is selected; Roboto, the engine's font. Every setting explains itself in a column on the right when the mouse is over it, with its default and, for graphics, a rough cost on the graphics card, processor and memory.
 
+
+## Body and arms (2026-12-09)
+
+Miles: "The body doesn't have a skin it is still the default. The arms are not nearly realistic enough. When looking down, starting at about maybe 45 degrees down, the arms cross and go into each other." The fixes need choices about looks and the eye view; these are mine, each easy to change.
+
+62. Outfit: plain heather-gray T-shirt (the same gray as the arms' sleeves), dark khaki-brown work trousers with a brown leather belt and steel buckle, brown leather ankle boots. No logos or prints. Change: `COLORS` in `tools/body/build_body.py`.
+63. Looking down: the arms and gun now turn down with your view (the gun already did; the arms used to stay with the upright chest), so the arms keep the same shape in front of you at any angle and can no longer cross into each other or the chest. Your chest, belly, legs and feet still show below them. Setting: `ArmsDownPitchFollow` on the body rig (1 = full, 0 = the old way).
+64. While holding a gun ready, the elbows are kept apart (about 10 cm between the forearms) and no further in than the hand-made pose puts them. Aimed poses are unchanged. Settings: `bKeepArmsApart`, `ArmsApartClearance`, `ElbowInwardMargin`, `ElbowOutwardMargin`.
+65. Arms look: a man's forearms with fine dark arm hair, sun-tanned backs, paler undersides, visible veins on the backs of the hands, freckles. Skin tone stays adjustable with `Tint` in `M_ArmsSkin`.
