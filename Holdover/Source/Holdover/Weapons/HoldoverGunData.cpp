@@ -561,8 +561,8 @@ void UHoldoverGunData::ApplyPresetG17(UHoldoverGunData* D)
 		/*Head follow, push, shake*/ 0.04f, 0.04f, 0.10f);
 }
 
-// Mosin-Nagant M91/30-style bolt-action rifle (Miles picked it 2026-12-09). Real-gun numbers until the model is built
-// (docs/weapons/rifle_mosin.md will have the pivots). Five rounds in a fixed box magazine, filled from a five-round
+// Mosin-Nagant M1891-style bolt-action rifle (Miles picked it 2026-12-09; built 2026-12-10, pivots in
+// docs/weapons/rifle_mosin.md). Five rounds in a fixed box magazine, filled from a five-round
 // stripper clip or one at a time through the open bolt; the hinged floor plate dumps them.
 void UHoldoverGunData::ApplyPresetMosin(UHoldoverGunData* D)
 {
@@ -589,7 +589,7 @@ void UHoldoverGunData::ApplyPresetMosin(UHoldoverGunData* D)
 	D->HandPullTime = 0.3f;
 	D->SpringReturnTime = 0.22f;   // the hand's push home, not a spring
 	D->HammerCockMotion = FHoldoverBoneMotion(); // the cocking piece moves with the bolt
-	D->TriggerPullMotion = MakeTurn(TEXT("Trigger"), FVector(0.f, 1.f, 0.f), 10.f);
+	D->TriggerPullMotion = MakeTurn(TEXT("Trigger"), FVector(0.f, 1.f, 0.f), 12.f);
 	D->SlideStopUpMotion = FHoldoverBoneMotion();
 	D->MagReleaseMotion = FHoldoverBoneMotion();
 	D->SafetyMotion = FHoldoverBoneMotion();
@@ -605,13 +605,14 @@ void UHoldoverGunData::ApplyPresetMosin(UHoldoverGunData* D)
 	D->StartingMagazines = 6;     // clips
 	D->StartingLooseRounds = 10;
 	D->bFloorPlateDump = true;
-	D->FloorPlateMotion = MakeTurn(TEXT("FloorPlate"), FVector(0.f, 1.f, 0.f), 70.f);
+	// Hinged at its front end (26.4, 0, -71 mm): the rear swings down about 70 degrees (same sign as the hammers' cocking turn).
+	D->FloorPlateMotion = MakeTurn(TEXT("FloorPlate"), FVector(0.f, 1.f, 0.f), -70.f);
 	D->MagazineBone = NAME_None;
 	D->MagazineRockMotion = FHoldoverBoneMotion();
 	D->MagFollowerBone = TEXT("MagFollower");
-	D->FollowerOffsetPerRound = FVector(0.f, 0.f, -0.75f);
+	D->FollowerOffsetPerRound = FVector(0.f, 0.f, -1.1f); // single column, 11 mm per round; rides on the floor plate
 
-	D->Bullet.MuzzleVelocity = 810.f;  // 148 grain light ball from a 730 mm barrel
+	D->Bullet.MuzzleVelocity = 860.f;  // 148 grain light ball from the M1891's 800 mm barrel
 	D->Bullet.MassGrams = 9.6f;
 	D->Bullet.DiameterMm = 7.92f;
 	D->Bullet.DragCoefficient = 0.27f;
@@ -692,7 +693,7 @@ void UHoldoverGunData::ApplyPresetSKS(UHoldoverGunData* D)
 	D->StartingMagazines = 6;     // clips
 	D->StartingLooseRounds = 10;
 	D->bFloorPlateDump = true;
-	D->FloorPlateMotion = MakeTurn(TEXT("FloorPlate"), FVector(0.f, 1.f, 0.f), 60.f);
+	D->FloorPlateMotion = MakeTurn(TEXT("FloorPlate"), FVector(0.f, 1.f, 0.f), -60.f); // front hinge: the rear drops
 	D->MagazineBone = NAME_None;
 	D->MagazineRockMotion = FHoldoverBoneMotion();
 	D->MagFollowerBone = TEXT("MagFollower");
@@ -844,6 +845,11 @@ void UHoldoverGunData::LoadImportedArt(UHoldoverGunData* D)
 	if (!D->MagazineMesh)
 	{
 		D->MagazineMesh = Cast<UStaticMesh>(Load(TEXT("SM_") + Id + TEXT("_Mag")));
+		if (!D->MagazineMesh && D->bFixedMagazine)
+		{
+			// fixed-magazine rifles: the piece the hand carries to the gun is the stripper clip
+			D->MagazineMesh = Cast<UStaticMesh>(Load(TEXT("SM_") + Id + TEXT("_Clip")));
+		}
 	}
 	if (const FString* Cal = Calibers.Find(D->GunId))
 	{

@@ -5,7 +5,7 @@ Run headless (gun id optional; no id = all guns):
 The gun id can also come from the HOLDOVER_GUN environment variable.
 
 Source files: <repo parent>/art/weapons/<folder>/export/
-  SK_<GunId>.fbx, SM_<GunId>_Mag.fbx, SM_Round_<cal>.fbx, SM_Casing_<cal>.fbx,
+  SK_<GunId>.fbx, SM_<GunId>_Mag.fbx (or SM_<GunId>_Clip.fbx), SM_Round_<cal>.fbx, SM_Casing_<cal>.fbx,
   T_<GunId>_BaseColor.png, T_<GunId>_ORM.png (R=AO, G=Roughness, B=Metallic), T_<GunId>_Normal.png
 Exports are forward X, up Z, 1 Blender m = 100 UU.
 """
@@ -288,8 +288,10 @@ def import_gun(gun):
     else:
         log("ERROR SK_%s did not import as a skeletal mesh (%s)" % (gun, type(sk).__name__))
 
-    for name in ("SM_%s_Mag" % gun, "SM_Round_%s" % cal, "SM_Casing_%s" % cal):
+    for name in ("SM_%s_Mag" % gun, "SM_%s_Clip" % gun, "SM_Round_%s" % cal, "SM_Casing_%s" % cal):
         f = os.path.join(src, name + ".fbx")
+        if name.endswith("_Clip") and not os.path.isfile(f):
+            continue          # only the fixed-magazine rifles (stripper clips) have one
         if not os.path.isfile(f) and not name.endswith("_Mag"):
             # a newer gun can share its round and casing with an older gun of the same caliber
             for other, (ofolder, ocal) in GUNS.items():
