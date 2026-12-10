@@ -1307,6 +1307,7 @@ SOCKETS = {   # socket bones used as hand anchors (gun space, mm), from docs/wea
     "Rifle_M16":   {"GripHand": [-154.4, 0, -84], "SupportHand": [170, 0, -18]},
     "Carbine_AR":  {"GripHand": [-171, 0, -73], "SupportHand": [150, 0, -10]},
     "Rifle_Mosin": {"GripHand": [-185, 0, -40], "SupportHand": [170, 0, -20]},
+    "Rifle_SKS":   {"GripHand": [-228, 0, -50], "SupportHand": [130, 0, -20]},
 }
 BODY_Z = 980.0     # body space origin is the pawn root at the feet; the belt numbers above are from the pelvis
 SAMPLE = 1.0 / 60  # where channels with different curves are combined, sample at 60 per second

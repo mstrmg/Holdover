@@ -46,5 +46,6 @@ Each gun has its own folder under `D:\Claude area\Holdover\art\weapons\<gun>\`:
 | AR-15-style carbine | [carbine_ar.md](carbine_ar.md) | Done: modeled, textured, exported |
 | Glock-style striker pistol | [pistol_g17.md](pistol_g17.md) | Done: modeled, textured, exported (2026-12-10); not yet in the game |
 | Mosin-style bolt-action rifle | [rifle_mosin.md](rifle_mosin.md) | Done: modeled, textured, exported (2026-12-10); not yet in the game |
+| SKS-style carbine | [rifle_sks.md](rifle_sks.md) | Done: modeled, textured, exported (2026-12-10); not yet in the game |
 
 Plan for the next guns (candidates, order, what each needs): [NEW_GUNS_PLAN.md](NEW_GUNS_PLAN.md).

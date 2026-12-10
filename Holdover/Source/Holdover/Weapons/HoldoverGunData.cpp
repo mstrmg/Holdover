@@ -669,6 +669,7 @@ void UHoldoverGunData::ApplyPresetSKS(UHoldoverGunData* D)
 	D->CycleTime = 0.075f;
 	D->HandPullTime = 0.24f;
 	D->SpringReturnTime = 0.045f;
+	// Model built 2026-12-10 (tools/blender/build_sks_v2.py): 1020 mm, 520 mm barrel, carrier travel 90 mm.
 	// Tilting bolt: its rear drops into the receiver to lock, and lifts as the carrier starts back.
 	D->LockingMotion = MakeTurn(TEXT("Bolt"), FVector(0.f, 1.f, 0.f), 5.f);
 	D->LockingTravelFraction = 0.12f;
@@ -677,7 +678,7 @@ void UHoldoverGunData::ApplyPresetSKS(UHoldoverGunData* D)
 	D->SlideStopUpMotion = FHoldoverBoneMotion();
 	D->MagReleaseMotion = FHoldoverBoneMotion();
 	// Safety behind the trigger: pushed forward and up it blocks the trigger.
-	D->SafetyMotion = MakeTurn(TEXT("Safety"), FVector(0.f, 1.f, 0.f), 30.f);
+	D->SafetyMotion = MakeTurn(TEXT("Safety"), FVector(0.f, 1.f, 0.f), 20.f);
 	D->SelectorSafeFraction = 1.f;
 	D->SelectorSemiFraction = 0.f;
 	D->SelectorAutoFraction = 0.f;
@@ -697,7 +698,7 @@ void UHoldoverGunData::ApplyPresetSKS(UHoldoverGunData* D)
 	D->MagazineBone = NAME_None;
 	D->MagazineRockMotion = FHoldoverBoneMotion();
 	D->MagFollowerBone = TEXT("MagFollower");
-	D->FollowerOffsetPerRound = FVector(0.f, 0.f, -0.45f);
+	D->FollowerOffsetPerRound = FVector(0.f, 0.f, -0.5f);
 
 	D->Bullet.MuzzleVelocity = 735.f;
 	D->Bullet.AccuracyMOA = 3.0f;
