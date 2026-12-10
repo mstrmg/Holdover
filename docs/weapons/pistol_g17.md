@@ -43,3 +43,7 @@ Socket bones:
 Rounds eject to the right (-Y). Sight picture: the white dot sits inside the white U when the front blade's top is level with the top of the rear sight (15.45 mm), as on the real pistol; see `renders\sight_picture.png`.
 
 `GripHand` was placed to match the M9's hand position relative to the backstrap and the trigger guard, not the M9's numbers. Check the hold pose on this gun before relying on it.
+
+## Hold pose
+
+`Holdover/Data/HoldPoses/Pistol_G17.json` (2026-12-10) was fitted in the cloud with `tools/hands/sim/grip_fit.py` (PR #74's branch) on a cloud build of this model, starting from the refitted 1911 hold. Thumbs-forward grip: index pad on the trigger, right thumb high on the left of the frame, support thumb forward along the frame under the slide. Wrists at aim: right 33° bend / 9° sideways, left 2° / 13°. The fit used three small options added to `grip_fit.py` (copy with them: `/mnt/project-files/holdover_hands/grips/g17/grip_fit_with_g17_options.py`): `THUMB_TARGET=Frame` (the G17 has no thumb safety), `LHEIGHT=["index_metacarpal_l",-1.5,3.0]` and `LTHUMB_ZMIN=-1.8` (keep the support hand high). Pictures: `/mnt/project-files/holdover_hands/grips/g17/`.
