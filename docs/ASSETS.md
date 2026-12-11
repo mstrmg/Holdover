@@ -12,6 +12,9 @@ Every asset in the game, where it came from, and its license.
 | 1911-style pistol, magazine, .45 ACP round and casing | Blender (Claude, Python) | Original model built from public reference photos and published dimensions (2026-11-28), no third-party meshes or textures, no markings. |
 | M16A2-style rifle (fixed carry handle), magazine, 5.56x45 round and casing | Blender (Claude, Python) | Original model built from public reference photos and published dimensions (2026-11-28), no third-party meshes or textures, no markings. |
 | AR-15-style carbine, magazine, 5.56x45 round and casing | Blender (Claude, Python) | Original model, no third-party meshes or textures. |
+| Glock-style striker pistol and magazine (`Pistol_G17`) | Blender (Claude, Python) | Original model traced from reference photos at true size (2026-12-10), no third-party meshes or textures, no maker markings (only "9x19" and a made-up serial); reuses the M9's 9 mm round and casing. |
+| Mosin-style bolt-action rifle (`Rifle_Mosin`), 5-round stripper clip, 7.62x54R round and casing | Blender (Claude, Python) | Original model traced from a public-domain museum photo at true size (2026-12-10), no third-party meshes or textures, no markings. |
+| SKS-style carbine (`Rifle_SKS`) and its 10-round stripper clip | Blender (Claude, Python) | Original model traced from a public-domain museum photo at true size (2026-12-10), no third-party meshes or textures, no markings. |
 | Paper target on wooden stand, steel plate on post, popper, shooting bench, stool, shooting mat, distance marker signs (5, 10, 25, 50 m) | Blender (Claude, Python) | Original low-poly models in `art/props/` (source `range_props.blend`, FBX per prop). Bullseye paper texture and sign lettering are generated in Blender. Wood and steel use the third-party textures below. |
 | Plate rack, no-shoot target on stand, barricade, sandbag rest (lumpy, redone), ammo can | Blender (Claude, Python) | Original low-poly models in `art/props/`, same source file. The no-shoot paper (red border and X) is generated in Blender. Sandbags and the ammo can use plain procedural colours; the rest use the textures below. |
 | Target frame, cardboard silhouette on stake, lane divider, spent-brass bin, steel gong on frame, bench seat, "FIRING LINE" and "CEASE FIRE" signs | Blender (Claude, Python) | Original low-poly models in `art/props/`, same source file. Sign lettering uses Blender's built-in font converted to mesh. |
@@ -35,6 +38,15 @@ Every asset in the game, where it came from, and its license.
 | Megaplants: European Hornbeam, European Beech, English Oak (trees), Elder, European Spindle (young trees and shrubs), Bracken Fern | Fab, Quixel Megaplants, added in the editor 2026-11-20 (in `/Game/Megaplant_Library/`, untracked Content on Miles's PC) | Fab Standard License (free; accepted by Miles in the Fab window) | Forest range trees, understory and ferns |
 | Wild Grass (medium quality) | Fab, Quixel Megascans, added 2026-11-20 (in `/Game/Fab/Megascans/`) | Fab Standard License (free) | Forest range tall grass along the lane and on the berms |
 | MakeHuman base mesh hm08 (arms and hands), its game-engine rig weights and fingernail mask | MPFB2, https://github.com/makehumancommunity/mpfb2 (`src/mpfb/data/`), downloaded 2026-11-29 | CC0 1.0 (released by Data Collection AB, 2020) | Realistic first-person arms and hands (`SKM_ArmsSkin`, fitted to the mannequin skeleton by `tools/hands/`; skin textures baked from procedural Blender materials) |
+
+Reference photos used only as a guide for gun outlines (not shipped in the game; kept in `art/reference/new_guns/` on Miles's PC, sources in `sources.txt` there):
+
+| Photo | Source | License |
+|---|---|---|
+| Glock 17 Gen 4, right and left sides (`g17_gen4_mod45160304.jpg`, `g17_gen4_mod45160305.jpg`) | Wikimedia Commons, UK Ministry of Defence photos 45160304 and 45160305 | Open Government Licence v1.0; attribution: "Contains public sector information licensed under the Open Government Licence v1.0", Crown copyright, UK MOD |
+| Glock 17 on a transparent background (`g17_transparent_pd`) | Wikimedia Commons | Public domain |
+| Mosin-Nagant M1891 and SKS side views | Wikimedia Commons, Armémuseum (Swedish Army Museum) | Public domain |
+| Winchester Model 1894 side view | Wikimedia Commons | CC0 1.0 |
 
 Other ambientCG textures were downloaded to compare and are not used in any model (for example Planks040, Metal009, Wood094, Ground037). They sit in `art/textures/` and are also CC0.
 

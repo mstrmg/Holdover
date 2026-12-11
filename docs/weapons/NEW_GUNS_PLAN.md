@@ -1,6 +1,8 @@
 # New guns plan (December 2026)
 
-Miles asked (2026-12-09) for a plan first, then the build once his PC is back. Nothing here is built yet: **Miles picks which guns to make.** Adding a gun is a gameplay change, so his pick is the go-ahead.
+Miles asked (2026-12-09) for a plan first, then the build once his PC is back.
+
+**Picked (2026-12-09): 1 striker-fired pistol, 3 bolt-action rifle, 7 SKS-style carbine, and the lever-action rifle from the brainstorm below.** Build order: pistol, bolt-action, SKS, lever-action.
 
 ## What the game has now
 
@@ -56,3 +58,7 @@ Blender runs on only one thread at a time on the PC. Keys 1 to 6 are taken; with
 - Shotgun: barrel length, buckshot or slugs or both.
 - Bolt-action: iron sights only, or with a scope option.
 - Revolver: barrel length, speedloader or only one by one.
+
+## Brainstorm (2026-12-09), for later
+
+Best fits for the hands-on idea: lever-action rifle (picked), double-barrel shotgun (break open, two triggers), single-action cowboy revolver (cock every shot, load through a gate), black-powder muzzleloader (powder, ball, ramrod, cap). Pistols: Luger-style toggle, broomhandle-style (stripper clip), Hi-Power-style or Makarov-style. Rifles: Lee-Enfield-style bolt, G3-style battle rifle, bullpup (AUG-style), Dragunov-style marksman rifle. Submachine guns: Thompson-style drum, Uzi-style open bolt. Other: break-barrel air rifle. Not picked from the first list: pump shotgun, double-action revolver, MP5-style, M1 Garand-style, .22.

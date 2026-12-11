@@ -499,6 +499,302 @@ void UHoldoverGunData::ApplyPresetM16(UHoldoverGunData* D)
 		/*Light*/ 0.45f, /*Smoke*/ 0.8f);
 }
 
+// Glock 17-style striker pistol (Miles picked it 2026-12-09). Numbers from docs/weapons/pistol_g17.md once the model is
+// built; until then the real gun's sizes. Striker fired: no hammer, no safety lever, no second strike on a dud (the slide
+// has to be racked to reset the striker), a short light trigger. The trigger blade safety is part of the trigger pull.
+void UHoldoverGunData::ApplyPresetG17(UHoldoverGunData* D)
+{
+	ApplyPresetM9(D);
+
+	D->GunId = TEXT("Pistol_G17");
+	D->DisplayName = NSLOCTEXT("Holdover", "GunG17", "9 mm striker pistol");
+	D->bIsPistol = true;
+
+	D->FallbackMagazineSize = FVector(3.0f, 2.3f, 12.f);
+
+	D->ActionType = EHoldoverActionType::PistolSlide;
+	D->SlideMotion = MakeMove(TEXT("Slide"), FVector(-6.2f, 0.f, 0.f)); // measured on the model: 62 mm to the frame stop
+	D->LockedBackFraction = 0.935f;  // the slide stop holds it at about 58 mm
+	D->EjectFraction = 0.85f;
+	D->bLastRoundHoldOpen = true;
+	D->bHasSlideStop = true;
+	D->CycleTime = 0.065f;      // light slide, stiff spring
+	D->HandPullTime = 0.17f;
+	D->SpringReturnTime = 0.045f;
+	// Tilting barrel: rides back about 3 mm with the slide, then tips about 2.5 degrees on the locking block cam.
+	// The Barrel bone sits at the muzzle (176 mm), so the tip alone drops the chamber end about 4.5 mm.
+	D->LockingMotion = MakeTurn(TEXT("Barrel"), FVector(0.f, 1.f, 0.f), -2.5f, FVector(-0.3f, 0.f, 0.f));
+	D->LockingTravelFraction = 0.12f;
+	// The striker sits inside the slide; it is held about 5 mm back when cocked and snaps forward on the shot.
+	D->HammerCockMotion = MakeMove(TEXT("Striker"), FVector(-0.5f, 0.f, 0.f));
+	D->TriggerPullMotion = MakeTurn(TEXT("Trigger"), FVector(0.f, 1.f, 0.f), 10.f);
+	D->SlideStopUpMotion = MakeTurn(TEXT("SlideStop"), FVector(0.f, 1.f, 0.f), -5.f);
+	D->MagReleaseMotion = MakeMove(TEXT("MagRelease"), FVector(0.f, 0.2f, 0.f));
+	D->SafetyMotion = FHoldoverBoneMotion();
+	D->SelectorSafeFraction = 0.f;
+	D->SelectorSemiFraction = 0.f;
+	D->SelectorAutoFraction = 0.f;
+	D->bHasSafety = false;
+	D->bSafetyDecocks = false;
+	D->bSafetyBlocksAction = false;
+	D->bDoubleAction = false;   // a dud needs a tap-rack: the trigger cannot strike twice
+	D->bHasFullAuto = false;
+
+	D->MagazineCapacity = 17;
+	D->MagazineOutDirection = FVector(-0.375f, 0.f, -0.927f); // grip raked about 22 degrees
+	D->MagazineOutTravel = 12.f;
+	D->FollowerOffsetPerRound = FVector(-0.128f, 0.f, -0.315f); // 3.4 mm per round along the raked magazine
+
+	D->Bullet.MuzzleVelocity = 355.f; // 124 grain from a 114 mm barrel
+	D->Bullet.MassGrams = 8.0f;
+	D->Bullet.AccuracyMOA = 3.0f;
+	D->Bullet.ZeroDistanceMeters = 25.f;
+
+	D->CaseEjectVelocity = FVector(-40.f, 400.f, 320.f);
+	D->CaseEjectRandom = 70.f;
+
+	D->SwayWeight = 0.9f;   // lighter than the steel-framed pistols
+
+	// Light polymer gun, low bore: a quick snap, a touch more flip than the steel 9 mm, settles fast.
+	SetRecoil(D, /*Pitch*/ 320.f, 0.2f, /*Yaw*/ 40.f, 5.f, /*Roll*/ 25.f, 6.f, /*Back, rise, side*/ 90.f, 25.f, 6.f,
+		/*Stiffness, damping*/ 310.f, 27.f, /*Pivot*/ 6.f, /*Climb*/ 15.f, /*Wander*/ 5.f, 1.f, /*Recovery*/ 42.f, 13.f,
+		/*Head follow, push, shake*/ 0.04f, 0.04f, 0.10f);
+}
+
+// Mosin-Nagant M1891-style bolt-action rifle (Miles picked it 2026-12-09; built 2026-12-10, pivots in
+// docs/weapons/rifle_mosin.md). Five rounds in a fixed box magazine, filled from a five-round
+// stripper clip or one at a time through the open bolt; the hinged floor plate dumps them.
+void UHoldoverGunData::ApplyPresetMosin(UHoldoverGunData* D)
+{
+	ApplyPresetAK(D);
+
+	D->GunId = TEXT("Rifle_Mosin");
+	D->DisplayName = NSLOCTEXT("Holdover", "GunMosin", "7.62x54R bolt-action rifle");
+	D->bIsPistol = false;
+
+	D->FallbackCasingSize = FVector(1.44f, 1.44f, 5.36f);
+	D->FallbackRoundLength = 7.7f;
+	D->FallbackMagazineSize = FVector(8.f, 2.2f, 5.f);
+
+	D->ActionType = EHoldoverActionType::BoltAction;
+	D->bManualAction = true;
+	// The bolt body slides back about 95 mm; the handle first turns up 90 degrees about the bore (unlocking and cocking).
+	D->SlideMotion = MakeMove(TEXT("Bolt"), FVector(-9.5f, 0.f, 0.f));
+	D->LockingMotion = MakeTurn(TEXT("Bolt"), FVector(1.f, 0.f, 0.f), -90.f);
+	D->LockingTravelFraction = 0.06f;
+	D->LockedBackFraction = 1.f;
+	D->EjectFraction = 0.9f;
+	D->bLastRoundHoldOpen = false;
+	D->bHasSlideStop = false;
+	D->HandPullTime = 0.3f;
+	D->SpringReturnTime = 0.22f;   // the hand's push home, not a spring
+	D->HammerCockMotion = FHoldoverBoneMotion(); // the cocking piece moves with the bolt
+	D->TriggerPullMotion = MakeTurn(TEXT("Trigger"), FVector(0.f, 1.f, 0.f), 12.f);
+	D->SlideStopUpMotion = FHoldoverBoneMotion();
+	D->MagReleaseMotion = FHoldoverBoneMotion();
+	D->SafetyMotion = FHoldoverBoneMotion();
+	D->bHasSafety = false;
+	D->bSafetyBlocksAction = false;
+	D->bSafetyDecocks = false;
+	D->bDoubleAction = false;
+	D->bHasFullAuto = false;
+
+	D->bFixedMagazine = true;
+	D->MagazineCapacity = 5;
+	D->ClipRounds = 5;
+	D->StartingMagazines = 6;     // clips
+	D->StartingLooseRounds = 10;
+	D->bFloorPlateDump = true;
+	// Hinged at its front end (26.4, 0, -71 mm): the rear swings down about 70 degrees (same sign as the hammers' cocking turn).
+	D->FloorPlateMotion = MakeTurn(TEXT("FloorPlate"), FVector(0.f, 1.f, 0.f), -70.f);
+	D->MagazineBone = NAME_None;
+	D->MagazineRockMotion = FHoldoverBoneMotion();
+	D->MagFollowerBone = TEXT("MagFollower");
+	D->FollowerOffsetPerRound = FVector(0.f, 0.f, -1.1f); // single column, 11 mm per round; rides on the floor plate
+
+	D->Bullet.MuzzleVelocity = 860.f;  // 148 grain light ball from the M1891's 800 mm barrel
+	D->Bullet.MassGrams = 9.6f;
+	D->Bullet.DiameterMm = 7.92f;
+	D->Bullet.DragCoefficient = 0.27f;
+	D->Bullet.AccuracyMOA = 2.5f;
+	D->Bullet.ZeroDistanceMeters = 50.f;
+
+	// Thrown out by the ejector as the hand pulls the bolt back: a short arc to the right.
+	D->CaseEjectVelocity = FVector(-40.f, 260.f, 140.f);
+	D->CaseEjectRandom = 50.f;
+	D->CaseSpinDegPerSec = 1400.f;
+	D->LiveRoundEjectScale = 0.8f;
+	D->CaseMassGrams = 12.f;
+	D->RoundMassGrams = 22.f;
+
+	D->ReadyOffset = FVector(30.f, 10.f, -12.f);
+	D->AimEyeRelief = 50.f;
+	D->SightRearNotchDepth = 0.15f;
+	D->AimTime = 0.6f;
+	D->SwayWeight = 2.2f;   // long and heavy
+
+	// A big, slow shove into the shoulder; the long heavy rifle barely flips.
+	SetRecoil(D, /*Pitch*/ 120.f, 0.2f, /*Yaw*/ 35.f, 6.f, /*Roll*/ 25.f, 8.f, /*Back, rise, side*/ 110.f, 12.f, 5.f,
+		/*Stiffness, damping*/ 200.f, 22.f, /*Pivot*/ 6.f, /*Climb*/ 16.f, /*Wander*/ 6.f, 1.5f, /*Recovery*/ 22.f, 9.f,
+		/*Head follow, push, shake*/ 0.9f, 1.0f, 0.22f);
+
+	SetFlash(D, EHoldoverMuzzleDevice::Bare, /*Size*/ 14.f, /*Length*/ 22.f, /*Brightness*/ 1.f, /*Fireball*/ 0.4f, /*Faint*/ 0.1f,
+		/*Light*/ 0.7f, /*Smoke*/ 1.6f);
+	D->BrassSoundSet = TEXT("Rifle");
+
+	D->StovepipeChance = 0.f;
+	D->DoubleFeedChance = 0.f;
+	D->DudChance = 0.f;
+}
+
+// SKS-style carbine (Miles picked it 2026-12-09): gas-operated, ten rounds in a fixed magazine filled from a ten-round
+// stripper clip through the open bolt. The follower holds the bolt open when it is empty; a pull on the handle lets it
+// go. The magazine's floor plate swings open to empty it. Same 7.62x39 round as the AK.
+void UHoldoverGunData::ApplyPresetSKS(UHoldoverGunData* D)
+{
+	ApplyPresetAK(D);
+
+	D->GunId = TEXT("Rifle_SKS");
+	D->DisplayName = NSLOCTEXT("Holdover", "GunSKS", "7.62x39 carbine, clip-fed");
+	D->bIsPistol = false;
+
+	D->FallbackMagazineSize = FVector(8.f, 2.6f, 4.f);
+
+	D->ActionType = EHoldoverActionType::BoltCarrier;
+	D->SlideMotion = MakeMove(TEXT("BoltCarrier"), FVector(-9.f, 0.f, 0.f));
+	D->LockedBackFraction = 0.97f;
+	D->EjectFraction = 0.8f;
+	D->bLastRoundHoldOpen = true;
+	D->bHasSlideStop = false;
+	D->CycleTime = 0.075f;
+	D->HandPullTime = 0.24f;
+	D->SpringReturnTime = 0.045f;
+	// Model built 2026-12-10 (tools/blender/build_sks_v2.py): 1020 mm, 520 mm barrel, carrier travel 90 mm.
+	// Tilting bolt: its rear drops into the receiver to lock, and lifts as the carrier starts back.
+	D->LockingMotion = MakeTurn(TEXT("Bolt"), FVector(0.f, 1.f, 0.f), 5.f);
+	D->LockingTravelFraction = 0.12f;
+	D->HammerCockMotion = MakeTurn(TEXT("Hammer"), FVector(0.f, 1.f, 0.f), -50.f);
+	D->TriggerPullMotion = MakeTurn(TEXT("Trigger"), FVector(0.f, 1.f, 0.f), 10.f);
+	D->SlideStopUpMotion = FHoldoverBoneMotion();
+	D->MagReleaseMotion = FHoldoverBoneMotion();
+	// Safety behind the trigger: pushed forward and up it blocks the trigger.
+	D->SafetyMotion = MakeTurn(TEXT("Safety"), FVector(0.f, 1.f, 0.f), 20.f);
+	D->SelectorSafeFraction = 1.f;
+	D->SelectorSemiFraction = 0.f;
+	D->SelectorAutoFraction = 0.f;
+	D->bHasSafety = true;
+	D->bSafetyBlocksAction = false;
+	D->bSafetyDecocks = false;
+	D->bDoubleAction = false;
+	D->bHasFullAuto = false;
+
+	D->bFixedMagazine = true;
+	D->MagazineCapacity = 10;
+	D->ClipRounds = 10;
+	D->StartingMagazines = 6;     // clips
+	D->StartingLooseRounds = 10;
+	D->bFloorPlateDump = true;
+	D->FloorPlateMotion = MakeTurn(TEXT("FloorPlate"), FVector(0.f, 1.f, 0.f), -60.f); // front hinge: the rear drops
+	D->MagazineBone = NAME_None;
+	D->MagazineRockMotion = FHoldoverBoneMotion();
+	D->MagFollowerBone = TEXT("MagFollower");
+	D->FollowerOffsetPerRound = FVector(0.f, 0.f, -0.5f);
+
+	D->Bullet.MuzzleVelocity = 735.f;
+	D->Bullet.AccuracyMOA = 3.0f;
+
+	D->CaseEjectVelocity = FVector(60.f, 520.f, 220.f);
+	D->SwayWeight = 1.7f;
+	D->AimEyeRelief = 50.f;
+
+	// Softer than the AK: heavier rifle, longer barrel, no brake.
+	SetRecoil(D, /*Pitch*/ 130.f, 0.25f, /*Yaw*/ 50.f, 8.f, /*Roll*/ 30.f, 10.f, /*Back, rise, side*/ 70.f, 12.f, 7.f,
+		/*Stiffness, damping*/ 220.f, 22.f, /*Pivot*/ 6.f, /*Climb*/ 14.f, /*Wander*/ 9.f, 2.5f, /*Recovery*/ 26.f, 9.f,
+		/*Head follow, push, shake*/ 0.85f, 0.85f, 0.15f);
+	SetFlash(D, EHoldoverMuzzleDevice::Bare, /*Size*/ 11.f, /*Length*/ 18.f, /*Brightness*/ 1.f, /*Fireball*/ 0.3f, /*Faint*/ 0.15f,
+		/*Light*/ 0.6f, /*Smoke*/ 1.3f);
+}
+
+// Lever-action rifle in .30-30, Winchester 1894-style carbine (Miles added it 2026-12-09). Six rounds in a tube under
+// the barrel, pushed in one at a time through the loading gate on the right of the receiver, with the action open or
+// shut. Lever down opens the bolt, throws the case straight up and cocks the hammer; lever up feeds and locks.
+void UHoldoverGunData::ApplyPresetLever(UHoldoverGunData* D)
+{
+	ApplyPresetAK(D);
+
+	D->GunId = TEXT("Rifle_Lever");
+	D->DisplayName = NSLOCTEXT("Holdover", "GunLever", ".30-30 lever-action rifle");
+	D->bIsPistol = false;
+
+	D->FallbackCasingSize = FVector(1.28f, 1.28f, 5.13f);
+	D->FallbackRoundLength = 6.4f;
+	D->FallbackMagazineSize = FVector(40.f, 1.8f, 1.8f);
+
+	D->ActionType = EHoldoverActionType::LeverAction;
+	D->bManualAction = true;
+	D->SlideMotion = MakeMove(TEXT("Bolt"), FVector(-7.5f, 0.f, 0.f));
+	D->ActionHandleMotion = MakeTurn(TEXT("Lever"), FVector(0.f, 1.f, 0.f), -55.f);
+	// Locking bolt drops out of the bolt's way in the first part of the lever's swing.
+	D->LockingMotion = MakeMove(TEXT("LockingBolt"), FVector(0.f, 0.f, -1.2f));
+	D->LockingTravelFraction = 0.15f;
+	D->LockedBackFraction = 1.f;
+	D->EjectFraction = 0.9f;
+	D->bLastRoundHoldOpen = false;
+	D->bHasSlideStop = false;
+	D->HandPullTime = 0.2f;
+	D->SpringReturnTime = 0.16f;  // lever snapped back up by hand
+	D->HammerCockMotion = MakeTurn(TEXT("Hammer"), FVector(0.f, 1.f, 0.f), -45.f);
+	D->TriggerPullMotion = MakeTurn(TEXT("Trigger"), FVector(0.f, 1.f, 0.f), 8.f);
+	D->SlideStopUpMotion = FHoldoverBoneMotion();
+	D->MagReleaseMotion = FHoldoverBoneMotion();
+	D->SafetyMotion = FHoldoverBoneMotion();
+	D->bHasSafety = false;
+	D->bSafetyBlocksAction = false;
+	D->bSafetyDecocks = false;
+	D->bDoubleAction = false;
+	D->bHasFullAuto = false;
+
+	D->bFixedMagazine = true;
+	D->MagazineCapacity = 6;
+	D->ClipRounds = 0;
+	D->bLoadingGate = true;
+	D->StartingMagazines = 0;
+	D->StartingLooseRounds = 40;
+	D->bFloorPlateDump = false;
+	D->MagazineBone = NAME_None;
+	D->MagazineRockMotion = FHoldoverBoneMotion();
+	D->MagFollowerBone = TEXT("MagFollower");
+	D->FollowerOffsetPerRound = FVector(6.5f, 0.f, 0.f); // each round in the tube pushes the follower forward
+
+	D->Bullet.MuzzleVelocity = 690.f;  // 150 grain flat nose from a 20 inch barrel
+	D->Bullet.MassGrams = 9.7f;
+	D->Bullet.DiameterMm = 7.82f;
+	D->Bullet.DragCoefficient = 0.37f; // blunt flat-nose bullet (safe in a tube magazine)
+	D->Bullet.AccuracyMOA = 3.0f;
+	D->Bullet.ZeroDistanceMeters = 50.f;
+
+	// Top ejection: the case flies up and a little back over the shooter's shoulder.
+	D->CaseEjectVelocity = FVector(-60.f, 40.f, 380.f);
+	D->CaseEjectRandom = 50.f;
+	D->CaseSpinDegPerSec = 1600.f;
+	D->LiveRoundEjectScale = 0.7f;
+	D->CaseMassGrams = 8.f;
+	D->RoundMassGrams = 18.f;
+
+	D->AimEyeRelief = 48.f;
+	D->SwayWeight = 1.5f;
+
+	SetRecoil(D, /*Pitch*/ 140.f, 0.2f, /*Yaw*/ 35.f, 5.f, /*Roll*/ 25.f, 7.f, /*Back, rise, side*/ 85.f, 14.f, 5.f,
+		/*Stiffness, damping*/ 210.f, 22.f, /*Pivot*/ 6.f, /*Climb*/ 15.f, /*Wander*/ 6.f, 1.5f, /*Recovery*/ 24.f, 9.f,
+		/*Head follow, push, shake*/ 0.85f, 0.9f, 0.16f);
+	SetFlash(D, EHoldoverMuzzleDevice::Bare, /*Size*/ 12.f, /*Length*/ 18.f, /*Brightness*/ 1.f, /*Fireball*/ 0.35f, /*Faint*/ 0.15f,
+		/*Light*/ 0.6f, /*Smoke*/ 1.3f);
+
+	D->StovepipeChance = 0.f;
+	D->DoubleFeedChance = 0.f;
+	D->DudChance = 0.f;
+}
+
 bool UHoldoverGunData::ApplyPresetForSlot(UHoldoverGunData* D, int32 Slot)
 {
 	switch (Slot)
@@ -509,6 +805,10 @@ bool UHoldoverGunData::ApplyPresetForSlot(UHoldoverGunData* D, int32 Slot)
 	case 3: ApplyPresetFAL(D); return true;
 	case 4: ApplyPresetAR(D); return true;
 	case 5: ApplyPresetM16(D); return true;
+	case 6: ApplyPresetG17(D); return true;
+	case 7: ApplyPresetMosin(D); return true;
+	case 8: ApplyPresetSKS(D); return true;
+	case 9: ApplyPresetLever(D); return true;
 	default: return false;
 	}
 }
@@ -527,6 +827,10 @@ void UHoldoverGunData::LoadImportedArt(UHoldoverGunData* D)
 		{TEXT("Rifle_FAL"), TEXT("762x51")},
 		{TEXT("Carbine_AR"), TEXT("556")},
 		{TEXT("Rifle_M16"), TEXT("556x45")},
+		{TEXT("Pistol_G17"), TEXT("9mm")},
+		{TEXT("Rifle_Mosin"), TEXT("762x54R")},
+		{TEXT("Rifle_SKS"), TEXT("762x39")},
+		{TEXT("Rifle_Lever"), TEXT("3030")},
 	};
 	const FString Id = D->GunId.ToString();
 	const FString Folder = FString::Printf(TEXT("/Game/Guns/%s/"), *Id);
@@ -542,6 +846,11 @@ void UHoldoverGunData::LoadImportedArt(UHoldoverGunData* D)
 	if (!D->MagazineMesh)
 	{
 		D->MagazineMesh = Cast<UStaticMesh>(Load(TEXT("SM_") + Id + TEXT("_Mag")));
+		if (!D->MagazineMesh && D->bFixedMagazine)
+		{
+			// fixed-magazine rifles: the piece the hand carries to the gun is the stripper clip
+			D->MagazineMesh = Cast<UStaticMesh>(Load(TEXT("SM_") + Id + TEXT("_Clip")));
+		}
 	}
 	if (const FString* Cal = Calibers.Find(D->GunId))
 	{

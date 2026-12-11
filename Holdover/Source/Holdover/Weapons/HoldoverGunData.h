@@ -15,7 +15,9 @@ enum class EHoldoverActionType : uint8
 {
 	PistolSlide,   // M9, 1911: slide with slide stop, locks open on empty mag
 	RotatingBolt,  // AK: no hold-open, charging handle on the carrier
-	BoltCarrier    // AR, FAL: bolt catch locks open on empty mag
+	BoltCarrier,   // AR, FAL: bolt catch locks open on empty mag
+	BoltAction,    // Mosin: turn-bolt worked by hand, lift and pull back to open, push and turn down to close
+	LeverAction    // lever rifle: the lever opens and closes the action, rounds go in through a side gate
 };
 
 /** What sits on the end of the barrel. Each one shapes the flash differently. */
@@ -169,6 +171,41 @@ public:
 	/** Has a slide stop or bolt catch the player can use to lock open or release. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
 	bool bHasSlideStop = true;
+
+	/** Bolt-action and lever-action: a shot does not cycle the gun. The shooter opens the action by hand (it stays
+	 *  open, nothing pushes it home) and closes it again, which feeds the next round. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	bool bManualAction = false;
+
+	/** The magazine is part of the gun (Mosin, SKS, lever tube): it never comes out. It is filled from stripper clips
+	 *  or one round at a time through the open action, or through a loading gate. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine")
+	bool bFixedMagazine = false;
+
+	/** Rounds on one stripper clip (0: this gun is loaded one round at a time). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine", meta = (ClampMin = "0"))
+	int32 ClipRounds = 0;
+
+	/** Rounds go in through a side loading gate, with the action open or shut (lever-action tube). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine")
+	bool bLoadingGate = false;
+
+	/** The fixed magazine's floor plate swings open and every round falls out (Mosin, SKS). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine")
+	bool bFloorPlateDump = false;
+
+	/** Loose rounds carried at the start for guns loaded one round at a time. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine", meta = (ClampMin = "0"))
+	int32 StartingLooseRounds = 0;
+
+	/** A part that moves in step with the bolt's travel, full motion when the action is fully open: the lever of a
+	 *  lever-action rifle. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	FHoldoverBoneMotion ActionHandleMotion;
+
+	/** Floor plate (or magazine cover) swinging open to dump the rounds. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine")
+	FHoldoverBoneMotion FloorPlateMotion;
 
 	/** Seconds for a recoil-driven cycle, rear and back (real guns: 0.04 to 0.1). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action", meta = (ClampMin = "0.01"))
@@ -558,12 +595,16 @@ public:
 	static void ApplyPresetFAL(UHoldoverGunData* Data);
 	static void ApplyPresetAR(UHoldoverGunData* Data);
 	static void ApplyPresetM16(UHoldoverGunData* Data);
+	static void ApplyPresetG17(UHoldoverGunData* Data);
+	static void ApplyPresetMosin(UHoldoverGunData* Data);
+	static void ApplyPresetSKS(UHoldoverGunData* Data);
+	static void ApplyPresetLever(UHoldoverGunData* Data);
 
 	/** Built-in preset for a gun slot: 0 M9, 1 AK, 2 1911, 3 FAL, 4 AR. Returns false for an unknown slot. */
 	static bool ApplyPresetForSlot(UHoldoverGunData* Data, int32 Slot);
 
 	/** Number of built-in gun slots. */
-	static constexpr int32 NumPresetSlots = 6;
+	static constexpr int32 NumPresetSlots = 10;
 
 	/** Fills empty model slots from the imported Blender exports in /Game/Guns/<GunId>/, if they are there,
 	 *  and empty sound lists from /Game/Audio/Guns/<GunId>/. */

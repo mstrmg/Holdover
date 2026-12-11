@@ -100,3 +100,13 @@ Miles asked for the settings menu (assisted mode, key rebinding, graphics preset
 60. Volume groups: Master, Gunshots (shot, action, echo), Gun handling (racking, mags, safety, dry fire), Impacts and brass (bullet hits, brass and mags landing), Forest (ambience). Letting go of a slider plays a sample from your current gun.
 61. Look: dark warm-charcoal panels, off-white text, a muted range-flag amber for whatever is selected; Roboto, the engine's font. Every setting explains itself in a column on the right when the mouse is over it, with its default and, for graphics, a rough cost on the graphics card, processor and memory.
 
+
+## New guns: striker pistol, bolt-action, SKS, lever-action (2026-12-09)
+
+Miles picked these guns (the plan in `docs/weapons/NEW_GUNS_PLAN.md`, numbers 1, 3 and 7, plus the lever-action from the brainstorm). The choices below are mine; each is easy to change.
+
+62. Keys: the striker pistol is gun 7 (key 7), the bolt-action gun 8 (key 8), the SKS gun 9 (key 9), the lever-action gun 10 (key 0). With more guns than number keys, the next ones need the gun pick at the bench (roadmap 33).
+63. Bolt and lever (Miles chose this on 2026-12-09): R opens the bolt (lift and pull back) or swings the lever down, and it stays open; R again closes it, which feeds the next round. Loading: with the bolt open, E pushes a whole stripper clip in (5 rounds Mosin, 10 SKS), or one round at a time when the clips are used up; the lever-action takes one round per press of E through its side gate, action open or shut. Q opens the floor plate of the Mosin or SKS and every round falls out (pick them up with F). The SKS bolt stays open on an empty magazine and closes with a pull on R.
+64. Starting ammunition: Mosin and SKS 6 clips plus 10 loose rounds; lever-action 40 loose rounds. Each gun starts with a full magazine and an empty chamber, like the others.
+65. Striker pistol: no safety lever (V does nothing), a light short trigger, and a dud needs a tap-rack because a striker can't strike twice. 17 rounds.
+66. Until the models are built, the numbers (bolt throw, lever angle, recoil, sway, muzzle velocity, case throw) are the real guns'. The lever-action throws its cases straight up, like the real one.

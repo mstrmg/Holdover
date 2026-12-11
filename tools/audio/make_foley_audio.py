@@ -186,7 +186,7 @@ def main():
     holst = [holster[int(a * SR):int(b * SR)] for a, b in [(2.15, 3.40), (1.05, 1.60)]]
     pouch = [cut(736382, 0.0, 0.72)]
 
-    for gun, racks, other in (("Pistol_M9", glock, hipower), ("Pistol_1911", hipower, glock)):
+    for gun, racks, other in (("Pistol_M9", glock, hipower), ("Pistol_1911", hipower, glock), ("Pistol_G17", glock, glock)):
         d = os.path.join(G, gun)
         save(d, gun + "_SlideBack", variants([r[0] for r in racks], 4, -3.0, maxlen=0.6, refs=[r[3] for r in racks]))
         save(d, gun + "_SlideForward", variants([r[1] for r in racks], 4, -1.0, maxlen=0.55, tail=0.15))

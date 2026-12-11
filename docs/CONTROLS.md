@@ -12,10 +12,11 @@ These are the default keys. Every one can be changed in the menu (Esc or Tab, th
 | Left mouse | Trigger. Hold for full auto on rifles set to auto. |
 | Right mouse (hold) | Aim: bring the sights up to your eye |
 | R (hold) | Rack the slide (pistol) or pull the charging handle (rifle). Hold to keep it back, release to let it fly forward. If the slide is locked open, R slingshots it. |
+| R on the bolt-action and lever-action | Press once to open the bolt (lift and pull back) or swing the lever down: the fired case flies out and the bolt stays open. Press again to close it, which pushes the next round into the chamber. |
 | T | Slide stop / bolt release. Slide locked open: drops it forward. While holding R: locks the slide open. |
-| Q | Drop the magazine on the ground (it stays there with its rounds) |
+| Q | Drop the magazine on the ground (it stays there with its rounds). Bolt-action and SKS: open the floor plate, all the rounds fall out (pick them up with F). |
 | G | Pull the magazine out and put it back in your belt pouch (a retention reload) |
-| E | Take a magazine from the pouch and insert it |
+| E | Take a magazine from the pouch and insert it. Bolt-action and SKS (fixed magazine): with the bolt open, push a stripper clip of rounds in (one round at a time when the clips are used up). Lever-action: push one round through the side gate, action open or shut. |
 | C (hold) | Magazine check: look at the round count |
 | X (hold) | Press check: look into the chamber |
 | V | Safety (pistol: safety/decocker on and off; rifle: steps the selector Safe, Auto, Semi; on the AK, Safe blocks the charging handle, so R only tugs it against the lever) |
@@ -26,6 +27,10 @@ These are the default keys. Every one can be changed in the menu (Esc or Tab, th
 | 4 | FAL-style battle rifle |
 | 5 | AR-15-style carbine |
 | 6 | M16-style rifle |
+| 7 | Striker-fired 9 mm pistol (Glock-style; no hammer, no safety lever) |
+| 8 | Bolt-action rifle (Mosin-style) |
+| 9 | Clip-fed carbine (SKS-style) |
+| 0 | Lever-action rifle (.30-30) |
 | Backspace | Reset: refill pouches, fresh mag in each gun, fresh paper, fallen steel stood back up, score and shot count cleared, brass picked up |
 | Esc or Tab | Pause menu and settings |
 
@@ -54,6 +59,6 @@ Settings, Gameplay, Controls mode: Assisted. Then **E** does the whole reload: t
 - `holdover.DebugShots 1`: score and distance for each paper hit, and the momentum each steel hit gave the plate.
 - `holdover.FlashVariant 0/1/2`: force the muzzle flash kind (faint, normal, with a fireball); `-1` is the normal random mix.
 - `holdover.FlashFreeze 1`: hold the muzzle flash on screen to look at it.
-- `holdover.Gun 0-4`: switch guns (same as keys 1 to 5).
+- `holdover.Gun 0-9`: switch guns (same as keys 1 to 0).
 - `holdover.TestShots 2`: fires every gun and saves pictures of the flash kinds, the case leaving the port in slow motion and the smoke to `Saved/Screenshots/test/fire_*.png`, then quits (`3` = only the M9 and AK).
 - `holdover.TargetShots 1`: shoots every steel target and the 10 m paper with test bullets, photographs the steel swinging and falling, the scoring monitor, and everything again after a reset, into `Saved/Screenshots/targets` with a `report.txt`, then quits (`2` = stays).
