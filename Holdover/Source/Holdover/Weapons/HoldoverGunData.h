@@ -354,6 +354,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling")
 	FRotator ReadyRotation = FRotator(-12.f, -4.f, 0.f);
 
+	/** Raises the low-ready grip point (cm). A stock-wrist rifle's grip sits much closer to the bore than an AK's
+	 *  pistol grip, so with the same grip point the whole gun sat several cm lower and only its front showed. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling")
+	float ReadyGripRaise = 0.f;
+
 	/** Distance from the eye to the rear sight when aiming. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "5"))
 	float AimEyeRelief = 58.f;

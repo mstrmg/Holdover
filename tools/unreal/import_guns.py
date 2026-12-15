@@ -100,6 +100,9 @@ def fbx_options(skeletal):
     else:
         setp(d, "combine_meshes", True)
         setp(d, "auto_generate_collision", True)
+    # Use Blender's normals (sharp edges, custom normals) and MikkTSpace tangents like the Blender bake. Unreal's
+    # default recomputes skeletal normals, which put light diagonal creases on the lever-action's receiver.
+    setp(d, "normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     setp(d, "convert_scene", True)
     setp(d, "force_front_x_axis", FORCE_FRONT_X)
     setp(d, "convert_scene_unit", True)  # Blender exports are in metres -> cm
@@ -218,6 +221,77 @@ def make_instance(gun, dest, textures):
     return mi
 
 
+# Rounds, casings and stripper clips have no UVs on the gun's baked texture, so they get plain materials by their
+# Blender material name (slot name): colour, metalness, roughness.
+PLAIN_MASTER = "/Game/Guns/M_GunPlain"
+PLAIN = [
+    # keyword in the slot name: (name, linear base colour, metallic, roughness)
+    ("Copper", ("Copper", (0.62, 0.30, 0.17), 1.0, 0.35)),
+    ("Lacquer", ("Lacquer", (0.16, 0.14, 0.07), 0.6, 0.45)),     # lacquered steel case (7.62x39)
+    ("Nickel", ("Nickel", (0.55, 0.55, 0.52), 1.0, 0.3)),
+    ("Brass", ("Brass", (0.66, 0.45, 0.17), 1.0, 0.32)),
+    ("Blued", ("Blued", (0.03, 0.03, 0.035), 1.0, 0.45)),
+    ("Steel", ("Steel", (0.20, 0.20, 0.21), 1.0, 0.5)),
+]
+
+
+def ensure_plain_master():
+    if eal.does_asset_exist(PLAIN_MASTER):
+        return eal.load_asset(PLAIN_MASTER)
+    mat = assets.create_asset("M_GunPlain", "/Game/Guns", unreal.Material, unreal.MaterialFactoryNew())
+    MP = unreal.MaterialProperty
+    col = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -500, -200)
+    col.set_editor_property("parameter_name", "BaseColor")
+    col.set_editor_property("default_value", unreal.LinearColor(0.66, 0.45, 0.17, 1.0))
+    mel.connect_material_property(col, "", MP.MP_BASE_COLOR)
+    for i, (pname, prop, val) in enumerate((("Metallic", MP.MP_METALLIC, 1.0), ("Roughness", MP.MP_ROUGHNESS, 0.35))):
+        n = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -500, 50 + 150 * i)
+        n.set_editor_property("parameter_name", pname)
+        n.set_editor_property("default_value", val)
+        mel.connect_material_property(n, "", prop)
+    set_usages(mat)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat)
+    log("created " + PLAIN_MASTER)
+    return mat
+
+
+def plain_instance(slot_name, fallback):
+    """MI_Plain_<kind> for a slot name like Lever_Brass, or None when no keyword matches."""
+    hit = next((v for k, v in PLAIN if k.lower() in slot_name.lower()), None)
+    if hit is None:
+        hit = dict(PLAIN).get(fallback)
+    if hit is None:
+        return None
+    kind, colour, metal, rough = hit
+    path = "/Game/Guns/MI_Plain_" + kind
+    if eal.does_asset_exist(path):
+        return eal.load_asset(path)
+    mi = assets.create_asset("MI_Plain_" + kind, "/Game/Guns", unreal.MaterialInstanceConstant,
+                             unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, ensure_plain_master())
+    mel.set_material_instance_vector_parameter_value(mi, "BaseColor", unreal.LinearColor(colour[0], colour[1], colour[2], 1.0))
+    mel.set_material_instance_scalar_parameter_value(mi, "Metallic", metal)
+    mel.set_material_instance_scalar_parameter_value(mi, "Roughness", rough)
+    mel.update_material_instance(mi)
+    eal.save_loaded_asset(mi)
+    log("created " + path)
+    return mi
+
+
+def assign_plain(sm, fallback, mi_gun):
+    mats = list(sm.get_editor_property("static_materials"))
+    used = []
+    for m in mats:
+        slot = str(m.get_editor_property("material_slot_name"))
+        mi = plain_instance(slot, fallback) or mi_gun
+        m.set_editor_property("material_interface", mi)
+        used.append("%s=%s" % (slot, mi.get_name()))
+    sm.set_editor_property("static_materials", mats)
+    eal.save_loaded_asset(sm)
+    return used
+
+
 def assign(mesh, mi):
     mats = list(mesh.get_editor_property("materials" if isinstance(mesh, unreal.SkeletalMesh) else "static_materials"))
     for m in mats:
@@ -306,9 +380,13 @@ def import_gun(gun):
         run_task(f, dest, fbx_options(False), name)
         sm = eal.load_asset(dest + "/" + name)
         if isinstance(sm, unreal.StaticMesh):
-            n = assign(sm, mi)
             ext = sm.get_bounds().box_extent
-            log("%s: %d slots, size cm X=%.2f Y=%.2f Z=%.2f" % (name, n, ext.x * 2, ext.y * 2, ext.z * 2))
+            if name.endswith("_Mag"):
+                log("%s: %d slots" % (name, assign(sm, mi)))
+            else:
+                fallback = "Steel" if name.endswith("_Clip") else "Brass"
+                log("%s: plain materials %s" % (name, ", ".join(assign_plain(sm, fallback, mi))))
+            log("%s: size cm X=%.2f Y=%.2f Z=%.2f" % (name, ext.x * 2, ext.y * 2, ext.z * 2))
         else:
             log("ERROR %s did not import as a static mesh (%s)" % (name, type(sm).__name__))
 

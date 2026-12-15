@@ -1853,7 +1853,7 @@ void AHoldoverCharacter::UpdateHold(float DeltaSeconds)
 		// Hold the gun where the first-person arms' animation holds it, so the arms keep their natural bent
 		// shape instead of stretching out to a gun held far away.
 		const FVector GripLocal0 = Gun->GetSocketLocal(D->GripHandSocket);
-		const FVector ReadyGrip = D->bIsPistol ? PistolReadyGrip : RifleReadyGrip;
+		const FVector ReadyGrip = (D->bIsPistol ? PistolReadyGrip : RifleReadyGrip) + FVector(0.f, 0.f, D->ReadyGripRaise);
 		Ready.SetLocation(ReadyGrip - Ready.GetRotation().RotateVector(GripLocal0));
 		const float AimGripX = D->bIsPistol ? PistolAimGripForward : RifleAimGripForward;
 		EyeRelief = AimGripX - AimRot.RotateVector(GripLocal0 - Rear).X;

@@ -47,3 +47,10 @@ Rounds eject to the right (-Y). Sight picture: the white dot sits inside the whi
 ## Hold pose
 
 `Holdover/Data/HoldPoses/Pistol_G17.json` (2026-12-10) was fitted in the cloud with `tools/hands/sim/grip_fit.py` (PR #74's branch) on a cloud build of this model, starting from the refitted 1911 hold. Thumbs-forward grip: index pad on the trigger, right thumb high on the left of the frame, support thumb forward along the frame under the slide. Wrists at aim: right 33° bend / 9° sideways, left 2° / 13°. The fit used three small options added to `grip_fit.py` (copy with them: `/mnt/project-files/holdover_hands/grips/g17/grip_fit_with_g17_options.py`): `THUMB_TARGET=Frame` (the G17 has no thumb safety), `LHEIGHT=["index_metacarpal_l",-1.5,3.0]` and `LTHUMB_ZMIN=-1.8` (keep the support hand high). Pictures: `/mnt/project-files/holdover_hands/grips/g17/`.
+
+Refit 2026-12-15 after the first in-game look (right middle finger lying straight along the trigger guard, support
+fingers not wrapping): `grip_fit.py`'s grasp step froze a finger whose segment already touched the gun, so it never
+closed. With the fix from `rifle_fit.py` (only a new touch stops a joint), the hand 0.8 cm lower under the guard
+(`MDROP=0.8`) and the right hand's turn kept within 9 deg (`RAMAX=9`), all fingers wrap and the index pad is on the
+trigger (0.07 cm). Wrists at aim: right 33/10 deg, left 6/25 deg. Script copy: `grips/g17/grip_fit_g17_v2.py`,
+picture `grips/g17/g17_hold_v2_sheet.jpg`.

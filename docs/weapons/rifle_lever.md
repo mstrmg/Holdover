@@ -40,4 +40,9 @@ the butt in the same shoulder pocket as the AK, the eye on the sight line, the r
 top of the lever loop with the knuckles along the bottom of the wrist, middle, ring and little fingers through the loop,
 index on the trigger, thumb over the top; the left hand under the fore-end. Right elbow 7 cm below the shoulder, wrists
 15/1 deg (right) and 31/7 deg (left) at aim. Without `knuckle_mid` the fingers wrapped up over the top of the deep wrist
-and the index pointed up, unable to reach the trigger. Not yet seen in the game.
+and the index pointed up, unable to reach the trigger.
+Refit the same day after the first in-game look (support fingers rising beside the rear sight when aiming, the
+fore-end is only 3 cm wide): `"lsearch": 0.5` tries the support hand lower, further right and rolled up to 20 deg and
+keeps the placement whose closed fingers stay lowest while still touching (chosen: 2 cm right, 1.2 cm lower, rolled 20;
+finger tops 1.4 cm above the bore instead of 1.9, left wrist 34/8 deg). Rolling further hid the fingers but lifted the
+left forearm across the view.

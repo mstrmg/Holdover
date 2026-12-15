@@ -11,7 +11,7 @@ OUTJ (output json), START (where the start pose is written), SKIN_FBX/SKIN_TEX.
    the elbow a little below the shoulder and out to the side, clear of the eye. 3. Refit with grip_fit.py's steps:
    small palm move, fingers closed round the wrist, index pad on the trigger (and the off-trigger alternative), thumb
    along the wrist; support palm under the fore-end, fingers wrapped, thumb along its left side.
-NEW option knuckle_mid=1: knuckle row along the bottom of a deep wrist, metacarpals pointing down (lever-action).
+NEW option lsearch (cm): support hand placed (lower/sideways/rolled) so its closed fingers stay below it; ltip_zmax (cm): support fingers opened until below it (thin fore-end). knuckle_mid=1: knuckle row along the bottom of a deep wrist, metacarpals pointing down (lever-action).
 Env GUARD / FORE name the trigger-guard and fore-end parts (defaults TriggerGuard, Stock; lever-action: Lever, ForeEnd).
 Used 2026-12-15 for Data/HoldPoses/Rifle_Mosin.json, Rifle_SKS.json and Rifle_Lever.json with NEW = the gun's sockets from
 docs/weapons/rifle_mosin.md / rifle_sks.md plus {"hand_turn": 0, "amax_r": 15}.
@@ -260,8 +260,49 @@ CS, L = open_fingers(CS, L, "l", LF)
 allL = palmL + ["thumb_0%d_l" % j for j in (1, 2, 3)] + ["%s_01_l" % f for f in LF]
 CS, L, tL = move_hand_free(CS, L, "l", [GB], palmL, allL, tmax=float(NEW.get("tmax_l", 4.0)), amax=20.0,
                            wrap_bones=["%s_01_l" % f for f in LF])
-for f in LF:
-    CS, L = grasp(CS, L, f, "l", [GB])
+def lhand_search(CS, L, cap):
+    """Thin fore-end: try the support hand lower, further left/right and rolled about the bore, close its fingers at
+    each, and keep the one whose fingers stay below cap (gun-space cm) while palm and fingers still touch."""
+    R3 = G0.to_3x3(); hb = "hand_l"; par = arm.data.bones[hb].parent.name
+    pv = G0 @ (cm(NEW["sup"]))
+    def placed(dy, dz, roll):
+        Rw = (R3 @ Matrix.Rotation(math.radians(roll), 3, 'X') @ R3.inverted()).to_4x4()
+        Mw = Matrix.Translation(pv + R3 @ Vector((0, dy, dz))) @ Rw @ Matrix.Translation(-pv) @ CS[hb]
+        L2 = dict(L); L2[hb] = CS[par].inverted() @ Mw
+        return with_changes(CS, L2, [hb]), L2
+    best = None
+    for dz in (-0.6, -1.2, -1.8, -2.4, -3.0):
+        for dy in (-2.0, -1.0, 0.0, 1.0):
+            # rolled further than 20 deg the game's arm solve lifts the left elbow until the forearm crosses the view
+            for roll in (-10, 0, 10, 20):
+                C2, L2 = placed(dy, dz, roll)
+                C2, L2 = open_fingers(C2, L2, "l", LF)
+                av = np.concatenate([sd([GB], world_pts(C2, b)) for b in palmL + ["%s_01_l" % f for f in LF] if b in LOC]) * 100
+                if np.sum(av < -0.3) > 3: continue          # palm or finger bases inside the wood
+                for f in LF: C2, L2 = grasp(C2, L2, f, "l", [GB])
+                top = max(float(gun_local(world_pts(C2, "%s_0%d_l" % (f, j), True))[:, 2].max()) for f in LF for j in (2, 3))
+                pg = float(np.percentile(np.concatenate([sd([GB], world_pts(C2, b)) for b in palmL if b in LOC]) * 100, 10))
+                fg = np.mean([min(float(sd([GB], world_pts(C2, "%s_0%d_l" % (f, j))).min()) * 100 for j in (2, 3)) for f in LF])
+                c = 10 * max(0, top - cap) ** 2 + 3 * max(pg, 0) ** 2 + 4 * max(fg - 0.2, 0) ** 2 + 0.2 * (dy * dy + dz * dz) + 0.002 * roll * roll
+                if best is None or c < best[0]: best = (c, dy, dz, roll, top, pg, fg, C2, L2)
+    print("LSEARCH dy %.1f dz %.1f roll %d: finger top z %.1f, palm gap %.2f, finger gap %.2f, cost %.2f" % (best[1], best[2], best[3], best[4], best[5], best[6], best[0]))
+    return best[7], best[8]
+
+if NEW.get("lsearch") is not None:
+    CS, L = lhand_search(CS, L, float(NEW["lsearch"]))
+else:
+    for f in LF:
+        CS, L = grasp(CS, L, f, "l", [GB])
+if NEW.get("ltip_zmax") is not None:
+    # a thin fore-end (lever-action, 3 cm) lets the wrapped fingers rise above it, beside the sights in the eye view:
+    # open each finger again until its skin is below this gun-space height (cm)
+    for f in LF:
+        bones = ["%s_0%d_l" % (f, j) for j in (1, 2, 3)]
+        top = lambda C: max(float(gun_local(world_pts(C, b, True))[:, 2].max()) for b in bones)
+        n = 0
+        while top(CS) > NEW["ltip_zmax"] and n < 45:
+            CS, L = curl(CS, L, f, "l", [-1.6, -2.0, -1.4]); n += 1
+        print("LTIP %s_l opened %d deg, top z %.1f, flex %s" % (f, 2 * n, top(CS), [round(a) for a in flex_angles(CS, f, "l")]))
 CS, L = thumb_search(CS, L, "l", [GB], zmax=float(NEW.get("lthumb_zmax", 0.5)), span=40)
 report(CS, [GB], "l", "after")
 

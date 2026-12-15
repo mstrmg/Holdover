@@ -567,6 +567,7 @@ void UHoldoverGunData::ApplyPresetG17(UHoldoverGunData* D)
 void UHoldoverGunData::ApplyPresetMosin(UHoldoverGunData* D)
 {
 	ApplyPresetAK(D);
+	D->ReadyGripRaise = 4.4f; // grip 4.0 cm below the bore, the AK's 8.4: the same bore height at low ready as the AK
 
 	D->GunId = TEXT("Rifle_Mosin");
 	D->DisplayName = NSLOCTEXT("Holdover", "GunMosin", "7.62x54R bolt-action rifle");
@@ -653,6 +654,7 @@ void UHoldoverGunData::ApplyPresetMosin(UHoldoverGunData* D)
 void UHoldoverGunData::ApplyPresetSKS(UHoldoverGunData* D)
 {
 	ApplyPresetAK(D);
+	D->ReadyGripRaise = 3.4f; // grip 5.0 cm below the bore, the AK's 8.4: the same bore height at low ready as the AK
 
 	D->GunId = TEXT("Rifle_SKS");
 	D->DisplayName = NSLOCTEXT("Holdover", "GunSKS", "7.62x39 carbine, clip-fed");
@@ -721,6 +723,7 @@ void UHoldoverGunData::ApplyPresetSKS(UHoldoverGunData* D)
 void UHoldoverGunData::ApplyPresetLever(UHoldoverGunData* D)
 {
 	ApplyPresetAK(D);
+	D->ReadyGripRaise = 4.0f; // grip 4.4 cm below the bore, the AK's 8.4: the same bore height at low ready as the AK
 
 	D->GunId = TEXT("Rifle_Lever");
 	D->DisplayName = NSLOCTEXT("Holdover", "GunLever", ".30-30 lever-action rifle");
