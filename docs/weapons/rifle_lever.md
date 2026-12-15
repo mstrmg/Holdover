@@ -31,3 +31,13 @@ Sockets: `Muzzle` (508, 0, 0), `Chamber` (26, 0, 0), `EjectionPort` (-30, 0, 10,
 
 - Settings: `UHoldoverGunData::ApplyPresetLever` (slot 0). The bolt waits for the locking bolt (`SlideMotionDelay` 0.15 of the travel), so the locking bolt is clear before the bolt moves; the lever follows the whole travel.
 - Moves (`Holdover/Data/GunAnims/Rifle_Lever.json`, from `tools/anim/gen_gun_anims.py`, style "lever"): Fire, DryFire, LeverOpen (the fingers in the loop push it down; the carrier lifts at the end), LeverClose (ActionClose as the hand starts pulling the loop up), RoundLoad (the rifle rolls so the gate faces up, the right thumb pushes a round in and the gate swings in and back), Draw, Holster, Inspect. Not yet checked against the arms.
+
+## Hold pose
+
+`Holdover/Data/HoldPoses/Rifle_Lever.json`, fitted in the cloud on the realistic arms skin with `tools/hands/sim/rifle_fit.py`
+(2026-12-15, `GUARD=Lever FORE=ForeEnd`, NEW = the sockets above plus `{"hand_turn": 0, "amax_r": 15, "knuckle_mid": 1}`):
+the butt in the same shoulder pocket as the AK, the eye on the sight line, the right hand round the stock wrist and the
+top of the lever loop with the knuckles along the bottom of the wrist, middle, ring and little fingers through the loop,
+index on the trigger, thumb over the top; the left hand under the fore-end. Right elbow 7 cm below the shoulder, wrists
+15/1 deg (right) and 31/7 deg (left) at aim. Without `knuckle_mid` the fingers wrapped up over the top of the deep wrist
+and the index pointed up, unable to reach the trigger. Not yet seen in the game.

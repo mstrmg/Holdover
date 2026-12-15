@@ -11,7 +11,9 @@ OUTJ (output json), START (where the start pose is written), SKIN_FBX/SKIN_TEX.
    the elbow a little below the shoulder and out to the side, clear of the eye. 3. Refit with grip_fit.py's steps:
    small palm move, fingers closed round the wrist, index pad on the trigger (and the off-trigger alternative), thumb
    along the wrist; support palm under the fore-end, fingers wrapped, thumb along its left side.
-Used 2026-12-15 for Data/HoldPoses/Rifle_Mosin.json and Rifle_SKS.json with NEW = the gun's sockets from
+NEW option knuckle_mid=1: knuckle row along the bottom of a deep wrist, metacarpals pointing down (lever-action).
+Env GUARD / FORE name the trigger-guard and fore-end parts (defaults TriggerGuard, Stock; lever-action: Lever, ForeEnd).
+Used 2026-12-15 for Data/HoldPoses/Rifle_Mosin.json, Rifle_SKS.json and Rifle_Lever.json with NEW = the gun's sockets from
 docs/weapons/rifle_mosin.md / rifle_sks.md plus {"hand_turn": 0, "amax_r": 15}.
 The game re-solves both arms from the hands, so only the hands and the gun placement matter here."""
 import bpy, os, sys, json, math
@@ -78,7 +80,9 @@ if os.environ.get("START_ONLY"):
 os.environ["HOLD_JSON"] = START
 src = open(os.path.join(HERE, "grip_fit.py")).read()
 helpers = src.split("CS = dict(CS0); L = dict(L0)")[0]
-helpers = helpers.replace('_fv = obj_local_verts("Frame")', '_fv = obj_local_verts("TriggerGuard")')
+# GUARD: the part holding the trigger guard (lever-action: the lever loop); FORE: the part under the support hand
+GUARD = os.environ.get("GUARD", "TriggerGuard"); FORE = os.environ.get("FORE", "Stock")
+helpers = helpers.replace('_fv = obj_local_verts("Frame")', '_fv = obj_local_verts("%s")' % GUARD)
 helpers = helpers.replace('SLIDE_Z = float(obj_local_verts("Slide")[:, 2].min())', 'SLIDE_Z = float(obj_local_verts("Receiver")[:, 2].min())')
 helpers = helpers.replace('SB = obj_bvh(os.environ.get("THUMB_TARGET", "ThumbSafety"))', 'SB = obj_bvh("Stock")')
 # grasp(): a segment that already touches the wood with the finger open (a finger base lying along the stock wrist)
@@ -92,7 +96,10 @@ import numpy as np
 gx = cm(NEW["grip"]).x
 _sv = obj_local_verts("Stock")
 WRIST_TOP = float(_sv[np.abs(_sv[:, 0] - gx) < 2.0, 2].max())
-_sv2 = _sv[np.abs(_sv[:, 0] - cm(NEW["sup"]).x) < 3.0]
+WRIST_BOT = float(_sv[np.abs(_sv[:, 0] - gx) < 2.0, 2].min())
+KNUCKLE_MID = bool(NEW.get("knuckle_mid", 0))
+_fe = obj_local_verts(FORE)
+_sv2 = _fe[np.abs(_fe[:, 0] - cm(NEW["sup"]).x) < 3.0]
 FORE_BOT = float(_sv2[:, 2].min())
 print("RIFLE wrist top z %.1f cm, fore-end bottom z %.1f cm, guard bottom %.1f" % (WRIST_TOP, FORE_BOT, GUARD_Z))
 
@@ -176,7 +183,9 @@ def orient_hand(CS, s, pivot_mm, reach=None):
         return C2
     def cost(x, verbose=False):
         C2 = turned(x)
-        av = np.concatenate([sd([GB], world_pts(C2, b)) for b in allb if b in LOC]) * 100
+        # lever-action: the open fingers poke through the lever loop until they are curled, so only the palm,
+        # thumb and index count for going into the gun here
+        av = np.concatenate([sd([GB], world_pts(C2, b)) for b in allb if b in LOC and not (KNUCKLE_MID and b in wrapb)]) * 100
         pvv = np.concatenate([sd([GB], world_pts(C2, b)) for b in palm if b in LOC]) * 100
         wv = np.concatenate([sd([GB], world_pts(C2, b)) for b in wrapb if b in LOC]) * 100
         E = C2["lowerarm_" + s].translation; H = C2["hand_" + s].translation
@@ -189,10 +198,17 @@ def orient_hand(CS, s, pivot_mm, reach=None):
         # bases under the wrist and round its left side, the thumb over the top, the forearm out to the right
         Gi = Gm.inverted()
         hp = Gi @ H; mk = Gi @ C2["middle_01_" + s].translation; th = Gi @ C2["thumb_03_" + s].translation; el = Gi @ E
-        c += 2.0 * max(0, hp.y + 2.0) ** 2 + 2.0 * max(0, 0.5 - mk.y) ** 2 + 2.0 * max(0, mk.z - (WRIST_TOP - 2.0)) ** 2
+        if KNUCKLE_MID:
+            # a deep wrist with the lever loop under it (lever-action, 4.3 cm): the knuckle row runs along the bottom of
+            # the wrist (fingers curl under it inside the loop and up the left side), metacarpals forward and down;
+            # with the Mosin's terms the fingers went up over the top and the index pointed up
+            c += 2.0 * max(0, hp.y + 2.0) ** 2 + 2.0 * max(0, -2.5 - mk.y) ** 2 + 2.0 * max(0, mk.z - (WRIST_BOT + 1.0)) ** 2
+        else:
+            c += 2.0 * max(0, hp.y + 2.0) ** 2 + 2.0 * max(0, 0.5 - mk.y) ** 2 + 2.0 * max(0, mk.z - (WRIST_TOP - 2.0)) ** 2
         c += 1.0 * max(0, (WRIST_TOP - 0.5) - th.z) ** 2 + 0.5 * max(0, el.y + 12.0) ** 2
         Fg = (Gi.to_3x3() @ (C2["middle_01_" + s].translation - H)).normalized()    # metacarpals: forward, not up
         c += 20.0 * max(0, 0.45 - Fg.x) ** 2 + 1.0 * max(0, el.x - (hp.x - 12.0)) ** 2
+        if KNUCKLE_MID: c += 20.0 * max(0, Fg.z + 0.4) ** 2
         if verbose:
             print("ORIENT shape (gun cm): hand y %.1f, middle knuckle y %.1f z %.1f, thumb tip z %.1f (wrist top %.1f), elbow x %.1f y %.1f (hand x %.1f), metacarpals %s" % (
                 hp.y, mk.y, mk.z, th.z, WRIST_TOP, el.x, el.y, hp.x, [round(v, 2) for v in Fg]))
