@@ -25,3 +25,10 @@ Millimetres, gun space: X forward from the bolt face, Y left, Z up from the bore
 | `MagFollower` | -51, 0, -22 | Child of `FloorPlate`. Moves along Z, about 11 mm per round. |
 
 Sockets: `Muzzle` (800, 0, 0), `Chamber` (28, 0, 0), `EjectionPort` (-47, -10, 8, right side), `SightRear` (110.5, 0, 18.4, bottom of the notch), `SightFront` (763, 0, 17.4, top of the blade), `MagWell` (-47, 0, 12: top of the open action where the clip goes, pointing down), `GripHand` (-185, 0, -40, the wrist of the stock), `SupportHand` (170, 0, -20, fore-end), `Shoulder` (-469.7, 0, -105, butt plate).
+
+## Hold pose
+
+`Holdover/Data/HoldPoses/Rifle_Mosin.json`, fitted in the cloud on the realistic arms skin with `tools/hands/sim/rifle_fit.py`
+(2026-12-15): the butt in the same shoulder pocket as the AK, the eye on this gun's sight line, the right hand wrapped
+round the stock wrist with the index on the trigger and the thumb along the wrist, the left hand under the fore-end;
+elbow 6 cm below the shoulder, wrists 14/9 deg (right) and 22/11 deg (left) at aim. Not yet seen in the game.
