@@ -1203,8 +1203,11 @@ void AHoldoverGun::UpdateVisuals(float Dt)
 {
 	FrameDeltas.Reset();
 
-	// Slide or bolt carrier, and a lever that moves with it.
-	AddMotion(Data->SlideMotion, SlidePos);
+	// Slide or bolt carrier (which may wait for a locking bolt to drop first), and a lever that moves with the action.
+	const float SlideAlpha = Data->SlideMotionDelay > 0.f
+		? FMath::Clamp((SlidePos - Data->SlideMotionDelay) / (1.f - Data->SlideMotionDelay), 0.f, 1.f)
+		: SlidePos;
+	AddMotion(Data->SlideMotion, SlideAlpha);
 	AddMotion(Data->ActionHandleMotion, SlidePos);
 
 	// Barrel unlock (pistol) or bolt rotation (rifle) during the first part of the travel.

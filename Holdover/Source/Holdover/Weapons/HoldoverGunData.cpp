@@ -732,19 +732,22 @@ void UHoldoverGunData::ApplyPresetLever(UHoldoverGunData* D)
 
 	D->ActionType = EHoldoverActionType::LeverAction;
 	D->bManualAction = true;
+	// Model built 2026-12-15 (tools/blender/build_lever_v2.py): 963 mm, 508 mm barrel; numbers from docs/weapons/rifle_lever.md.
 	D->SlideMotion = MakeMove(TEXT("Bolt"), FVector(-7.5f, 0.f, 0.f));
 	D->ActionHandleMotion = MakeTurn(TEXT("Lever"), FVector(0.f, 1.f, 0.f), -55.f);
-	// Locking bolt drops out of the bolt's way in the first part of the lever's swing.
-	D->LockingMotion = MakeMove(TEXT("LockingBolt"), FVector(0.f, 0.f, -1.2f));
+	// The locking bolt drops 13 mm (at 12 it still touches the bolt) in the first part of the lever's swing, and the
+	// bolt only starts back once it is clear.
+	D->LockingMotion = MakeMove(TEXT("LockingBolt"), FVector(0.f, 0.f, -1.3f));
 	D->LockingTravelFraction = 0.15f;
+	D->SlideMotionDelay = 0.15f;
 	D->LockedBackFraction = 1.f;
 	D->EjectFraction = 0.9f;
 	D->bLastRoundHoldOpen = false;
 	D->bHasSlideStop = false;
 	D->HandPullTime = 0.2f;
 	D->SpringReturnTime = 0.16f;  // lever snapped back up by hand
-	D->HammerCockMotion = MakeTurn(TEXT("Hammer"), FVector(0.f, 1.f, 0.f), -45.f);
-	D->TriggerPullMotion = MakeTurn(TEXT("Trigger"), FVector(0.f, 1.f, 0.f), 8.f);
+	D->HammerCockMotion = MakeTurn(TEXT("Hammer"), FVector(0.f, 1.f, 0.f), -45.f);   // -50 hits the receiver
+	D->TriggerPullMotion = MakeTurn(TEXT("Trigger"), FVector(0.f, 1.f, 0.f), 10.f);
 	D->SlideStopUpMotion = FHoldoverBoneMotion();
 	D->MagReleaseMotion = FHoldoverBoneMotion();
 	D->SafetyMotion = FHoldoverBoneMotion();

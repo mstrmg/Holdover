@@ -203,6 +203,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
 	FHoldoverBoneMotion ActionHandleMotion;
 
+	/** Part of the action's travel (0..1) before the slide or bolt starts to move: on a lever-action the first part of
+	 *  the lever's swing only drops the locking bolt, and the bolt follows once it is clear. 0 for everything else. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action", meta = (ClampMin = "0", ClampMax = "0.9"))
+	float SlideMotionDelay = 0.f;
+
 	/** Floor plate (or magazine cover) swinging open to dump the rounds. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine")
 	FHoldoverBoneMotion FloorPlateMotion;
