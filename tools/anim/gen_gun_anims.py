@@ -1307,12 +1307,8 @@ def lever_actions(g):
     piv = g["grip_socket"]; LP = g["lever_pivot"]
     gh = grip_hold(g)
     gpos = add(SOCKETS["Rifle_Lever"][g["grip_socket"]], gh["pos"])
-    # the hand goes with the loop, but only part of the way round (the palm stays near the wrist of the stock)
-    HAND_FOLLOW = 0.6
-    def loop_hand(t, u, interp=None):
-        R = rot_y(g["lever_open"] * u * HAND_FOLLOW)
-        pos = add(LP, mat_vec(R, sub(gpos, LP)))
-        return hand(t, "gun", pos, mat_vec(R, gh["fwd"]), mat_vec(R, gh["palm"]), interp=interp)
+    # the hand goes with the loop, but only part of the way round (the palm stays near the wrist of the stock):
+    # done in the game (UHoldoverGunData::GripHandRidesActionHandle = 0.6), not with hand keys
 
     brk = 0.05
     a = Action(brk + g["recoil"]["settle"] + 0.08)
@@ -1331,7 +1327,8 @@ def lever_actions(g):
     # drives the action (lever, locking bolt, hammer follow it in the gun code); the carrier lifts the next round
     a = Action(0.55)
     t0, t1 = 0.10, 0.30
-    a.hand("R", [hold(0), loop_hand(t0, 0), loop_hand((t0 + t1) / 2, 0.5), loop_hand(t1, 1, "easeOut"), loop_hand(0.55, 1)])
+    # the hand stays in the loop: the game turns it with the lever (GripHandRidesActionHandle), so it
+    # also stays there while the lever is held open; as timeline keys it let go of the lever when the move ended
     a.bone(bolt, "tX", [K(t0, 0, "easeIn"), K(t1, -tr)])
     a.bone(g["carrier"], "rotY", [K(t1 - 0.06, 0, "easeIn"), K(t1, g["carrier_up"])])
     a.bone(g["lever_link"], "rotY", [K(t0, 0, "easeIn"), K(t1, g["link_open"])])
@@ -1344,7 +1341,6 @@ def lever_actions(g):
     # a round, and raises the locking bolt); the trigger finger goes back in
     a = Action(0.45)
     t0 = 0.04; t1 = t0 + g["push_time"]
-    a.hand("R", [loop_hand(0, 1), loop_hand(t0, 1), loop_hand((t0 + t1) / 2, 0.45), loop_hand(t1, 0, "easeOut"), hold(0.42)])
     a.bone(g["carrier"], "rotY", [K(t0, g["carrier_up"], "easeIn"), K(t0 + 0.05, 0)])
     a.bone(g["lever_link"], "rotY", [K(t0, g["link_open"], "easeIn"), K(t1, 0)])
     a.fingers("R", "IndexTrigger", [K(t1, 0), K(0.42, 0.7)])

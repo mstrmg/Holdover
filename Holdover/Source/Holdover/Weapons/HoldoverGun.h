@@ -102,6 +102,10 @@ public:
 	/** Rest transform of a bone or gray-box part in gun space. */
 	bool GetBoneRest(FName Bone, FTransform& OutGunSpace) const;
 
+	/** How a bone is turned from its rest pose right now, in the world: the point it turns about and the turn
+	 *  (the lever-action's lever, so the hand in its loop can go with it). False without the skeletal mesh. */
+	bool GetBoneSwing(FName Bone, FVector& OutPivotWorld, FQuat& OutTurnWorld) const;
+
 	/** Puts a loose magazine into the world (dropped or let go). TopWorld is the top-centre of the mag. */
 	void SpawnLooseMagazine(const FHoldoverMagazine& Mag, const FTransform& TopWorld, const FVector& Velocity);
 

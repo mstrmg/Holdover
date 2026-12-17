@@ -1315,6 +1315,16 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 		LeftDebug = LeftTarget;
 	}
 
+	// Lever-action: the hand in the loop rides part of the way round with the lever.
+	FVector Pivot;
+	FQuat Swing;
+	if (Data->GripHandRidesActionHandle > 0.f && Gun->GetBoneSwing(Data->ActionHandleMotion.Bone, Pivot, Swing))
+	{
+		const FQuat Part = FQuat::Slerp(FQuat::Identity, Swing, Data->GripHandRidesActionHandle).GetNormalized();
+		HandRWorld.SetLocation(Pivot + Part.RotateVector(HandRWorld.GetLocation() - Pivot));
+		HandRWorld.SetRotation((Part * HandRWorld.GetRotation()).GetNormalized());
+	}
+
 	// The firing hand leaves the grip the same way on guns whose right hand works the action or loads rounds.
 	const float AwayR = (Data->bRightHandFollowsTimeline && Anim && Anim->MovesHands())
 		? FMath::Clamp(Anim->GetHandAway(false), 0.f, 1.f) : 0.f;
@@ -1359,7 +1369,9 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 	ArmsMesh->SetWorldTransform(FTransform(ArmsRot, ArmsLoc));
 
 	bElbowFromHand = true;
-	ElbowFromHandWeight = FMath::Lerp(1.f, TimelineElbowFromHand, AwayR);
+	// Away from the grip (clip and round loading) the hand turns palm down over the action: the elbow from the
+	// grip's forearm direction then swung across under the face, so lean on down-and-out instead.
+	ElbowFromHandWeight = FMath::Lerp(1.f, RightTimelineElbowFromHand, AwayR);
 	SolveArmTo(ArmsMesh, RightArm, HandRWorld.GetLocation(), HandRWorld.GetRotation(), false, AwayR > 0.f ? RightDebug : HandRWorld);
 	const float SavedOutward = ElbowOutward;
 	ElbowOutward = ArmsLeftElbowOutward;
@@ -1424,7 +1436,7 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 				}
 			}
 		}
-		const FVector Axis = FingerCurlAxisRight.GetSafeNormal();
+		const FVector Axis = AimSqueezeAxisRight.GetSafeNormal();
 		if (Squeeze > 0.01f && AimSqueezeDegrees > 0.f && !Axis.IsNearlyZero())
 		{
 			for (int32 f = 2; f < 5; ++f)

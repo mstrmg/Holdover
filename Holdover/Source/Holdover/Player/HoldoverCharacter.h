@@ -370,6 +370,7 @@ private:
 	FName HandPropAction;
 	bool bHandPropPicked = false;
 	bool bHandPropDone = false;
+	bool bClipStripped = false;
 	void UpdateTestShots(float DeltaSeconds);
 	void UpdateFireTest();
 	void UpdateActionTest();

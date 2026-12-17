@@ -123,6 +123,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Art")
 	TObjectPtr<UStaticMesh> RoundMesh;
 
+	/** Fixed-magazine rifles: the stripper clip with its rounds, carried in the hand until they are stripped in
+	 *  (SM_<GunId>_ClipLoaded; the empty clip is MagazineMesh). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Art")
+	TObjectPtr<UStaticMesh> ClipLoadedMesh;
+
 	/** Size of the gray-box casing in cm (diameter, diameter, length) when there is no casing mesh. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Art")
 	FVector FallbackCasingSize = FVector(0.99f, 0.99f, 1.92f);
@@ -229,6 +234,11 @@ public:
 	 *  Off for the older guns, whose few right-hand keys (AK safety, press check) were made before the hold poses. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
 	bool bRightHandFollowsTimeline = false;
+
+	/** How much of the action handle's swing the firing hand goes along with (0..1): the lever-action's fingers are
+	 *  in the loop, so the hand rides down with the lever and stays on it while it is held open. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action", meta = (ClampMin = "0", ClampMax = "1"))
+	float GripHandRidesActionHandle = 0.f;
 
 	/** Part of the action's travel (0..1) before the slide or bolt starts to move: on a lever-action the first part of
 	 *  the lever's swing only drops the locking bolt, and the bolt follows once it is clear. 0 for everything else. */

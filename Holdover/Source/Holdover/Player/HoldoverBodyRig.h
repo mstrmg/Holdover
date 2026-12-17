@@ -173,6 +173,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1"))
 	float TimelineElbowFromHand = 1.f;
 
+	/** The same for the firing hand when a timeline takes it off the grip (bolt, clips and rounds on the new rifles). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body", meta = (ClampMin = "0", ClampMax = "1"))
+	float RightTimelineElbowFromHand = 0.2f;
+
 	/** Swing each elbow around its circle (shoulder and hand stay put) to the place nearest the posed one that keeps
 	 *  the wrist inside a real hand's range, and never lift it above the shoulder line toward the face. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms")
@@ -236,7 +240,11 @@ public:
 
 	/** Axis in each finger bone's own space that curls the finger (flip the sign if fingers bend backward). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
-	FVector FingerCurlAxisRight = FVector(0.f, 0.f, 1.f);
+	FVector FingerCurlAxisRight = FVector(0.f, 0.f, -1.f);   // +Z bent the right fingers backward (2026-12-16)
+
+	/** Axis the aimed squeeze turns the right fingers about (kept as it was when the curl axis was flipped). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
+	FVector AimSqueezeAxisRight = FVector(0.f, 0.f, 1.f);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	FVector FingerCurlAxisLeft = FVector(0.f, 0.f, -1.f);

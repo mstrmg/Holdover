@@ -1388,6 +1388,25 @@ bool AHoldoverGun::HasSocket(FName Socket) const
 	return FallbackSockets.Contains(Socket) || FallbackBones.Contains(Socket);
 }
 
+bool AHoldoverGun::GetBoneSwing(FName Bone, FVector& OutPivotWorld, FQuat& OutTurnWorld) const
+{
+	if (!bUseSkeletal || !Mesh || !Data || !Data->GunMesh || Bone.IsNone())
+	{
+		return false;
+	}
+	const int32 Index = Data->GunMesh->GetRefSkeleton().FindBoneIndex(Bone);
+	if (Index == INDEX_NONE || !RefComponent.IsValidIndex(Index))
+	{
+		return false;
+	}
+	const FTransform MeshW = Mesh->GetComponentTransform();
+	const FTransform RestW = RefComponent[Index] * MeshW;
+	const FTransform NowW = Mesh->GetBoneTransformByName(Bone, EBoneSpaces::ComponentSpace) * MeshW;
+	OutPivotWorld = RestW.GetLocation();
+	OutTurnWorld = (NowW.GetRotation() * RestW.GetRotation().Inverse()).GetNormalized();
+	return true;
+}
+
 FTransform AHoldoverGun::GetMeshWorldTransform() const
 {
 	return (bUseSkeletal && Mesh) ? Mesh->GetComponentTransform() : GetActorTransform();

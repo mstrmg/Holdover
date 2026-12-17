@@ -609,6 +609,7 @@ void AHoldoverCharacter::OnAnimEvent(FName EventName)
 	else if (Name == TEXT("ClipStrip"))
 	{
 		LoadFromClip();
+		bClipStripped = true; // the hand now holds the empty clip
 	}
 	else if (Name == TEXT("RoundIn"))
 	{
@@ -697,13 +698,16 @@ void AHoldoverCharacter::UpdateHandProp()
 		HandPropAction = Act;
 		bHandPropPicked = false;
 		bHandPropDone = false;
+		bClipStripped = false;
 	}
 	const FString S = Act.ToString();
 	const bool bClip = S.StartsWith(TEXT("ClipLoad"));
 	const bool bRound = S.StartsWith(TEXT("RoundLoad"));
 	const UHoldoverGunData* D = Gun ? Gun->GetData() : nullptr;
 	// fixed-magazine rifles load SM_<Gun>_Clip as their "magazine" mesh (UHoldoverGunData::LoadImportedArt)
-	UStaticMesh* M = !D ? nullptr : bClip ? D->MagazineMesh.Get() : bRound ? D->RoundMesh.Get() : nullptr;
+	UStaticMesh* M = !D ? nullptr
+		: bClip ? ((!bClipStripped && D->ClipLoadedMesh) ? D->ClipLoadedMesh.Get() : D->MagazineMesh.Get())
+		: bRound ? D->RoundMesh.Get() : nullptr;
 	if (!M || !D->bRightHandFollowsTimeline || !bHandPropPicked || bHandPropDone)
 	{
 		HandProp->SetVisibility(false);
