@@ -240,6 +240,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action", meta = (ClampMin = "0", ClampMax = "1"))
 	float GripHandRidesActionHandle = 0.f;
 
+	/** Raises a round or clip carried in the right hand (cm, gun up): the lever-action's round went in 1.8 cm below
+	 *  its loading gate with the shared placement. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	float HandPropRaise = 0.f;
+
 	/** Part of the action's travel (0..1) before the slide or bolt starts to move: on a lever-action the first part of
 	 *  the lever's swing only drops the locking bolt, and the bolt follows once it is clear. 0 for everything else. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action", meta = (ClampMin = "0", ClampMax = "0.9"))

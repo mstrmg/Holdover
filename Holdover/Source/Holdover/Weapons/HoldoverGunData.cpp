@@ -755,6 +755,7 @@ void UHoldoverGunData::ApplyPresetLever(UHoldoverGunData* D)
 	// The hand in the loop goes 0.6 of the way round with the lever (the palm stays near the stock's wrist), the
 	// same at every moment, so it doesn't let go of the lever while it is held open.
 	D->GripHandRidesActionHandle = 0.6f;
+	D->HandPropRaise = 1.8f;
 	// The locking bolt drops 13 mm (at 12 it still touches the bolt) in the first part of the lever's swing, and the
 	// bolt only starts back once it is clear.
 	D->LockingMotion = MakeMove(TEXT("LockingBolt"), FVector(0.f, 0.f, -1.3f));

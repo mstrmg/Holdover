@@ -462,7 +462,7 @@ void UHoldoverGunAnimator::SampleFingers(float T)
 
 	static const FName Poses[] = {
 		TEXT("Grip"), TEXT("IndexTrigger"), TEXT("SupportWrap"), TEXT("PinchRack"),
-		TEXT("OverhandRack"), TEXT("OverhandRake"), TEXT("PalmMag"), TEXT("PalmMagIndex"), TEXT("ThumbPress"), TEXT("Relaxed") };
+		TEXT("OverhandRack"), TEXT("OverhandRake"), TEXT("PalmMag"), TEXT("PalmMagIndex"), TEXT("ClipHold"), TEXT("ThumbPress"), TEXT("Relaxed") };
 
 	for (const FName& Pose : Poses)
 	{

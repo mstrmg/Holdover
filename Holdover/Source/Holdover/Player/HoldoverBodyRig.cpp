@@ -53,6 +53,9 @@ void UHoldoverBodyRig::InitDefaultPoses()
 	HandPoses.Add(TEXT("OverhandRake"), Pose({ C(-60, 0, 0), C(45, 40, 20), C(45, 40, 20), C(30, 40, 20), C(25, 40, 20) }, 0x1F));
 	HandPoses.Add(TEXT("PalmMag"), Pose({ C(30, 30, 15), C(20, 25, 15), C(55, 60, 35), C(58, 60, 35), C(60, 60, 35) }, 0x1F));
 	HandPoses.Add(TEXT("PalmMagIndex"), Pose({ C(30, 30, 15), C(0, 0, 0), C(55, 60, 35), C(58, 60, 35), C(60, 60, 35) }, 0x1F));
+	// A stripper clip or a round held over the open action: index straight along the side (curled, its tip went into
+	// the stock and receiver), the other fingers loosely round the clip so they stay outside its rounds.
+	HandPoses.Add(TEXT("ClipHold"), Pose({ C(30, 30, 15), C(0, 5, 0), C(35, 40, 20), C(40, 45, 20), C(45, 50, 20) }, 0x1F));
 	// Flat, open hand: the mannequin's reference fingers are bent, so this straightens them a little.
 	HandPoses.Add(TEXT("Open"), Pose({ C(0, 0, 0), C(-10, -20, -10), C(-10, -20, -10), C(-10, -20, -10), C(-10, -20, -10) }, 0x1F));
 	HandPoses.Add(TEXT("ThumbPress"), Pose({ C(0, 0, 0), C(0, 0, 0), C(0, 0, 0), C(0, 0, 0), C(0, 0, 0) }, 0x01));
@@ -387,8 +390,7 @@ void UHoldoverBodyRig::UpdateArms(const FTransform& CamTM)
 	if (bLeftIK)
 	{
 		// The support elbow hangs down under the gun rather than out to the side, so the forearm stays out of view.
-		ElbowKeepOut = 0.f;
-	const float SavedOutward = ElbowOutward;
+		const float SavedOutward = ElbowOutward;
 		ElbowOutward = ArmsLeftElbowOutward;
 		FTransform LeftTarget = Anim->GetHandInCamera(true) * CamTM;
 		LeftTarget.AddToTranslation(GunTM.GetRotation().RotateVector(Data->bIsPistol ? PistolLeftHandOffset : RifleLeftHandOffset));
@@ -1382,6 +1384,7 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 	ElbowFromHandWeight = FMath::Lerp(1.f, RightTimelineElbowFromHand, AwayR);
 	ElbowKeepOut = AwayR;
 	SolveArmTo(ArmsMesh, RightArm, HandRWorld.GetLocation(), HandRWorld.GetRotation(), false, AwayR > 0.f ? RightDebug : HandRWorld);
+	ElbowKeepOut = 0.f;
 	const float SavedOutward = ElbowOutward;
 	ElbowOutward = ArmsLeftElbowOutward;
 	ElbowFromHandWeight = FMath::Lerp(1.f, TimelineElbowFromHand, Away);
