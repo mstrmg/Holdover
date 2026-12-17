@@ -1143,7 +1143,8 @@ bool AHoldoverGun::IsMechanicalBone(FName Bone) const
 		|| Bone == Data->LockingMotion.Bone
 		|| Bone == Data->HammerCockMotion.Bone
 		|| Bone == Data->SlideStopUpMotion.Bone
-		|| Bone == Data->ActionHandleMotion.Bone;
+		|| Bone == Data->ActionHandleMotion.Bone
+		|| Data->ActionLinkedMotions.ContainsByPredicate([Bone](const FHoldoverLinkedMotion& L) { return L.Motion.Bone == Bone; });
 }
 
 bool AHoldoverGun::GetBoneRest(FName Bone, FTransform& OutGunSpace) const
@@ -1209,6 +1210,11 @@ void AHoldoverGun::UpdateVisuals(float Dt)
 		: SlidePos;
 	AddMotion(Data->SlideMotion, SlideAlpha);
 	AddMotion(Data->ActionHandleMotion, SlidePos);
+	for (const FHoldoverLinkedMotion& L : Data->ActionLinkedMotions)
+	{
+		const float Span = FMath::Max(L.EndFraction - L.StartFraction, 0.01f);
+		AddMotion(L.Motion, FMath::Clamp((SlidePos - L.StartFraction) / Span, 0.f, 1.f));
+	}
 
 	// Barrel unlock (pistol) or bolt rotation (rifle) during the first part of the travel.
 	const float LockAlpha = FMath::Clamp(SlidePos / FMath::Max(Data->LockingTravelFraction, 0.01f), 0.f, 1.f);

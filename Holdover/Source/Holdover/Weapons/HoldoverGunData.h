@@ -62,6 +62,23 @@ struct FHoldoverBoneMotion
 	float RotationDegrees = 0.f;
 };
 
+/** A part driven by the action's travel over part of it (0..1): the lever-action's link and cartridge carrier. */
+USTRUCT(BlueprintType)
+struct FHoldoverLinkedMotion
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bone")
+	FHoldoverBoneMotion Motion;
+
+	/** Action travel where the part starts to move and where it reaches its full motion. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bone", meta = (ClampMin = "0", ClampMax = "1"))
+	float StartFraction = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bone", meta = (ClampMin = "0", ClampMax = "1"))
+	float EndFraction = 1.f;
+};
+
 /**
  * Everything that makes one gun that gun. One data asset per gun (Content/Weapons/<Gun>/DA_<Gun>).
  * Defaults are an M9-style 9 mm pistol, so a gun with no asset still works.
@@ -202,6 +219,16 @@ public:
 	 *  lever-action rifle. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
 	FHoldoverBoneMotion ActionHandleMotion;
+
+	/** More parts that follow the action's travel, so they stay where they are while the action is held open
+	 *  (a timeline's keys on them would end with the move and snap them shut). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	TArray<FHoldoverLinkedMotion> ActionLinkedMotions;
+
+	/** The firing hand leaves the grip when a timeline moves it (bolt, lever, clips and rounds loaded by hand).
+	 *  Off for the older guns, whose few right-hand keys (AK safety, press check) were made before the hold poses. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	bool bRightHandFollowsTimeline = false;
 
 	/** Part of the action's travel (0..1) before the slide or bolt starts to move: on a lever-action the first part of
 	 *  the lever's swing only drops the locking bolt, and the bolt follows once it is clear. 0 for everything else. */

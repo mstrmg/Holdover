@@ -567,6 +567,7 @@ void UHoldoverGunData::ApplyPresetG17(UHoldoverGunData* D)
 void UHoldoverGunData::ApplyPresetMosin(UHoldoverGunData* D)
 {
 	ApplyPresetAK(D);
+	D->bRightHandFollowsTimeline = true; // bolt or lever, clips and rounds are worked by the right hand
 	D->ReadyGripRaise = 4.4f; // grip 4.0 cm below the bore, the AK's 8.4: the same bore height at low ready as the AK
 
 	D->GunId = TEXT("Rifle_Mosin");
@@ -654,6 +655,7 @@ void UHoldoverGunData::ApplyPresetMosin(UHoldoverGunData* D)
 void UHoldoverGunData::ApplyPresetSKS(UHoldoverGunData* D)
 {
 	ApplyPresetAK(D);
+	D->bRightHandFollowsTimeline = true; // bolt or lever, clips and rounds are worked by the right hand
 	D->ReadyGripRaise = 3.4f; // grip 5.0 cm below the bore, the AK's 8.4: the same bore height at low ready as the AK
 
 	D->GunId = TEXT("Rifle_SKS");
@@ -723,6 +725,7 @@ void UHoldoverGunData::ApplyPresetSKS(UHoldoverGunData* D)
 void UHoldoverGunData::ApplyPresetLever(UHoldoverGunData* D)
 {
 	ApplyPresetAK(D);
+	D->bRightHandFollowsTimeline = true; // bolt or lever, clips and rounds are worked by the right hand
 	D->ReadyGripRaise = 4.0f; // grip 4.4 cm below the bore, the AK's 8.4: the same bore height at low ready as the AK
 
 	D->GunId = TEXT("Rifle_Lever");
@@ -738,6 +741,17 @@ void UHoldoverGunData::ApplyPresetLever(UHoldoverGunData* D)
 	// Model built 2026-12-15 (tools/blender/build_lever_v2.py): 963 mm, 508 mm barrel; numbers from docs/weapons/rifle_lever.md.
 	D->SlideMotion = MakeMove(TEXT("Bolt"), FVector(-7.5f, 0.f, 0.f));
 	D->ActionHandleMotion = MakeTurn(TEXT("Lever"), FVector(0.f, 1.f, 0.f), -55.f);
+	// The link follows the lever all the way; the carrier tips up only at the end of the stroke (lifting the next
+	// round to the chamber) and drops as soon as the lever starts back. Driven by the action, so both stay open
+	// while the lever is held down (as timeline keys they snapped shut when the opening move ended).
+	{
+		FHoldoverLinkedMotion Link;
+		Link.Motion = MakeTurn(TEXT("LeverLink"), FVector(0.f, 1.f, 0.f), -10.f);
+		FHoldoverLinkedMotion Carrier;
+		Carrier.Motion = MakeTurn(TEXT("Carrier"), FVector(0.f, 1.f, 0.f), -13.f);
+		Carrier.StartFraction = 0.85f;
+		D->ActionLinkedMotions = { Link, Carrier };
+	}
 	// The locking bolt drops 13 mm (at 12 it still touches the bolt) in the first part of the lever's swing, and the
 	// bolt only starts back once it is clear.
 	D->LockingMotion = MakeMove(TEXT("LockingBolt"), FVector(0.f, 0.f, -1.3f));

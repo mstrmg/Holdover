@@ -1315,6 +1315,21 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 		LeftDebug = LeftTarget;
 	}
 
+	// The firing hand leaves the grip the same way on guns whose right hand works the action or loads rounds.
+	const float AwayR = (Data->bRightHandFollowsTimeline && Anim && Anim->MovesHands())
+		? FMath::Clamp(Anim->GetHandAway(false), 0.f, 1.f) : 0.f;
+	FTransform RightDebug = HandRWorld;
+	if (AwayR > 0.f)
+	{
+		const FTransform RightTarget = Anim->GetHandInCamera(false) * CamTM;
+		const FQuat TargetBasis = RightTarget.GetRotation();
+		const FQuat TimelineRot = TargetBasis * HoldoverAnim::HandBasis(RightArm.LocalFingers, RightArm.LocalPalm).Inverse();
+		const FVector TimelineWrist = RightTarget.GetLocation() - TargetBasis.GetAxisX() * PalmToWrist - TargetBasis.GetAxisZ() * PalmDepth;
+		HandRWorld.SetLocation(FMath::Lerp(HandRWorld.GetLocation(), TimelineWrist, AwayR));
+		HandRWorld.SetRotation(FQuat::Slerp(HandRWorld.GetRotation(), TimelineRot, AwayR).GetNormalized());
+		RightDebug = RightTarget;
+	}
+
 	// Small hand life: the support hand's regrip and turn lag lift it off the gun (never into it), the firing hand
 	// creeps a few millimetres down the grip in quick strings of shots.
 	const float LifeDt = GetWorld() ? GetWorld()->GetDeltaSeconds() : 1.f / 60.f;
@@ -1344,7 +1359,8 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 	ArmsMesh->SetWorldTransform(FTransform(ArmsRot, ArmsLoc));
 
 	bElbowFromHand = true;
-	SolveArmTo(ArmsMesh, RightArm, HandRWorld.GetLocation(), HandRWorld.GetRotation(), false, HandRWorld);
+	ElbowFromHandWeight = FMath::Lerp(1.f, TimelineElbowFromHand, AwayR);
+	SolveArmTo(ArmsMesh, RightArm, HandRWorld.GetLocation(), HandRWorld.GetRotation(), false, AwayR > 0.f ? RightDebug : HandRWorld);
 	const float SavedOutward = ElbowOutward;
 	ElbowOutward = ArmsLeftElbowOutward;
 	ElbowFromHandWeight = FMath::Lerp(1.f, TimelineElbowFromHand, Away);
@@ -1370,6 +1386,25 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 			{
 				FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
 				L.SetRotation(FQuat::Slerp(Held[i], L.GetRotation(), Away).GetNormalized());
+			}
+		}
+	}
+	if (AwayR > 0.f && RightArm.Fingers.Num() == 15)
+	{
+		FQuat Held[15];
+		for (int32 i = 0; i < 15; ++i)
+		{
+			const int32 Bone = RightArm.Fingers[i];
+			Held[i] = ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone) ? ArmsMesh->BoneSpaceTransforms[Bone].GetRotation() : FQuat::Identity;
+		}
+		CurlFingers(ArmsMesh, RightArm, Anim->GetFingerWeights(false), false);
+		for (int32 i = 0; i < 15; ++i)
+		{
+			const int32 Bone = RightArm.Fingers[i];
+			if (ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone))
+			{
+				FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
+				L.SetRotation(FQuat::Slerp(Held[i], L.GetRotation(), AwayR).GetNormalized());
 			}
 		}
 	}

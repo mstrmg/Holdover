@@ -252,6 +252,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	FVector RifleReadyGrip = FVector(24.f, 10.f, -24.f);
 
+	/** Where a clip or round carried in the right hand sits from the palm centre: along the fingers, out of the palm (cm). */
+	UPROPERTY(EditAnywhere, Category = "Hold")
+	float HandPropForward = 4.f;
+
+	UPROPERTY(EditAnywhere, Category = "Hold")
+	float HandPropOut = 1.5f;
+
 	/** How far ahead of the eyes the shooting hand is when aiming (cm); the sights still line up with the eye. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	float PistolAimGripForward = 40.f;
@@ -359,6 +366,10 @@ private:
 
 	// Test tools (holdover.DebugView, holdover.TestShots)
 	void UpdateDebugView();
+	void UpdateHandProp();
+	FName HandPropAction;
+	bool bHandPropPicked = false;
+	bool bHandPropDone = false;
 	void UpdateTestShots(float DeltaSeconds);
 	void UpdateFireTest();
 	void UpdateActionTest();
@@ -443,6 +454,10 @@ private:
 	/** Realistic arms and hands drawn in place of ArmsMesh, posed from it every frame. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UPoseableMeshComponent> ArmsSkin;
+
+	/** A stripper clip or a loose round in the right hand, from the pouch to the gun (fixed-magazine rifles). */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> HandProp;
 
 	void UpdateArmsAnimation();
 

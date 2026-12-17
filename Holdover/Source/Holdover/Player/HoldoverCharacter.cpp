@@ -17,6 +17,7 @@
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Animation/AnimSequence.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -127,6 +128,13 @@ AHoldoverCharacter::AHoldoverCharacter()
 	// the shoulders, so with the arms raised to aim it fell outside the view and the arms were culled.
 	ArmsSkin->bUseAttachParentBound = true;
 	ArmsSkin->SetVisibility(false);
+	HandProp = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HandProp"));
+	HandProp->SetupAttachment(Camera);
+	HandProp->SetCastShadow(false);
+	HandProp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HandProp->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::FirstPerson;
+	HandProp->SetVisibility(false);
+
 	ArmsSkinMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/Characters/Hands/SKM_ArmsSkin.SKM_ArmsSkin")));
 
 	PistolArmsIdle = TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(TEXT("/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS.MF_Pistol_Idle_ADS")));
@@ -526,6 +534,10 @@ void AHoldoverCharacter::OnAnimEvent(FName EventName)
 
 	if (Name.StartsWith(TEXT("Sound:")))
 	{
+		if (Name == TEXT("Sound:MagPouch"))
+		{
+			bHandPropPicked = true; // the hand has the clip or round from the pouch
+		}
 		Gun->PlayHandlingSound(FName(*Name.RightChop(6)));
 		return;
 	}
@@ -601,6 +613,7 @@ void AHoldoverCharacter::OnAnimEvent(FName EventName)
 	else if (Name == TEXT("RoundIn"))
 	{
 		LoadOneRound();
+		bHandPropDone = true;
 	}
 	else if (Name == TEXT("FloorPlateOpen"))
 	{
@@ -671,8 +684,43 @@ void AHoldoverCharacter::Tick(float DeltaSeconds)
 	UpdateSway(DeltaSeconds);
 	UpdateLife(DeltaSeconds);
 	UpdateHold(DeltaSeconds);
+	UpdateHandProp();
 	UpdateDebugView();
 	UpdateTestShots(DeltaSeconds);
+}
+
+void AHoldoverCharacter::UpdateHandProp()
+{
+	const FName Act = Animator ? Animator->GetCurrentAction() : NAME_None;
+	if (Act != HandPropAction)
+	{
+		HandPropAction = Act;
+		bHandPropPicked = false;
+		bHandPropDone = false;
+	}
+	const FString S = Act.ToString();
+	const bool bClip = S.StartsWith(TEXT("ClipLoad"));
+	const bool bRound = S.StartsWith(TEXT("RoundLoad"));
+	const UHoldoverGunData* D = Gun ? Gun->GetData() : nullptr;
+	// fixed-magazine rifles load SM_<Gun>_Clip as their "magazine" mesh (UHoldoverGunData::LoadImportedArt)
+	UStaticMesh* M = !D ? nullptr : bClip ? D->MagazineMesh.Get() : bRound ? D->RoundMesh.Get() : nullptr;
+	if (!M || !D->bRightHandFollowsTimeline || !bHandPropPicked || bHandPropDone)
+	{
+		HandProp->SetVisibility(false);
+		return;
+	}
+	if (HandProp->GetStaticMesh() != M)
+	{
+		HandProp->SetStaticMesh(M);
+	}
+	// Held between the thumb and the fingers just past the palm, lined up with the gun as it goes in (the round nose
+	// first, the clip upright over the open action), centred on the mesh's own bounds.
+	const FTransform Palm = Animator->GetHandInCamera(false) * Camera->GetComponentTransform();
+	const FQuat GunRot = Gun->GetMeshWorldTransform().GetRotation();
+	const FVector Grip = Palm.GetLocation() + Palm.GetRotation().GetAxisX() * HandPropForward + Palm.GetRotation().GetAxisZ() * HandPropOut;
+	const FVector Centre = M->GetBounds().Origin;
+	HandProp->SetWorldLocationAndRotation(Grip - GunRot.RotateVector(Centre), GunRot);
+	HandProp->SetVisibility(true);
 }
 
 // =====================================================================
