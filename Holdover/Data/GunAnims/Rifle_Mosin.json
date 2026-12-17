@@ -1470,7 +1470,8 @@
         {"t": 0.35, "name": "Sound:MagPouch"},
         {"t": 0.75, "name": "Sound:MagBump"},
         {"t": 1.0, "name": "ClipStrip"},
-        {"t": 1.0, "name": "Sound:MagIn"}
+        {"t": 1.0, "name": "Sound:MagIn"},
+        {"t": 1.1, "name": "PropAway"}
       ]
     },
     "ClipLoad_v2": {
@@ -1616,7 +1617,8 @@
         {"t": 0.3276, "name": "Sound:MagPouch"},
         {"t": 0.6847, "name": "Sound:MagBump"},
         {"t": 0.8928, "name": "ClipStrip"},
-        {"t": 0.8928, "name": "Sound:MagIn"}
+        {"t": 0.8928, "name": "Sound:MagIn"},
+        {"t": 0.9724, "name": "PropAway"}
       ]
     },
     "ClipLoad_v3": {
@@ -1806,7 +1808,8 @@
         {"t": 0.3606, "name": "Sound:MagPouch"},
         {"t": 0.798, "name": "Sound:MagBump"},
         {"t": 1.0935, "name": "ClipStrip"},
-        {"t": 1.0935, "name": "Sound:MagIn"}
+        {"t": 1.0935, "name": "Sound:MagIn"},
+        {"t": 1.2169, "name": "PropAway"}
       ]
     },
     "ClipLoad_v4": {
@@ -1988,7 +1991,8 @@
         {"t": 0.4498, "name": "Sound:MagPouch"},
         {"t": 0.941, "name": "Sound:MagBump"},
         {"t": 1.2281, "name": "ClipStrip"},
-        {"t": 1.2281, "name": "Sound:MagIn"}
+        {"t": 1.2281, "name": "Sound:MagIn"},
+        {"t": 1.3383, "name": "PropAway"}
       ]
     },
     "ClipLoad_v5": {
@@ -2168,7 +2172,8 @@
         {"t": 0.3625, "name": "Sound:MagPouch"},
         {"t": 0.7879, "name": "Sound:MagBump"},
         {"t": 1.0636, "name": "ClipStrip"},
-        {"t": 1.0636, "name": "Sound:MagIn"}
+        {"t": 1.0636, "name": "Sound:MagIn"},
+        {"t": 1.1762, "name": "PropAway"}
       ]
     },
     "ClipLoad_v6": {
@@ -2341,7 +2346,8 @@
         {"t": 0.357, "name": "Sound:MagPouch"},
         {"t": 0.7679, "name": "Sound:MagBump"},
         {"t": 1.0272, "name": "ClipStrip"},
-        {"t": 1.0272, "name": "Sound:MagIn"}
+        {"t": 1.0272, "name": "Sound:MagIn"},
+        {"t": 1.1315, "name": "PropAway"}
       ]
     },
     "RoundLoad": {

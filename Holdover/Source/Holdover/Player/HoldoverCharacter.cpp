@@ -611,6 +611,10 @@ void AHoldoverCharacter::OnAnimEvent(FName EventName)
 		LoadFromClip();
 		bClipStripped = true; // the hand now holds the empty clip
 	}
+	else if (Name == TEXT("PropAway"))
+	{
+		bHandPropDone = true; // the empty clip is dropped as the hand leaves the action
+	}
 	else if (Name == TEXT("RoundIn"))
 	{
 		LoadOneRound();
@@ -723,7 +727,7 @@ void AHoldoverCharacter::UpdateHandProp()
 	const FQuat GunRot = Gun->GetMeshWorldTransform().GetRotation();
 	const FVector Grip = Palm.GetLocation() + Palm.GetRotation().GetAxisX() * HandPropForward + Palm.GetRotation().GetAxisZ() * HandPropOut;
 	const FVector Centre = M->GetBounds().Origin;
-	HandProp->SetWorldLocationAndRotation(Grip - GunRot.RotateVector(Centre), GunRot);
+	HandProp->SetWorldLocationAndRotation(Grip + GunRot.RotateVector(HandPropGunOffset - Centre), GunRot);
 	HandProp->SetVisibility(true);
 }
 

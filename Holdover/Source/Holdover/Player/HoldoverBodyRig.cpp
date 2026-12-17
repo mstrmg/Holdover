@@ -387,7 +387,8 @@ void UHoldoverBodyRig::UpdateArms(const FTransform& CamTM)
 	if (bLeftIK)
 	{
 		// The support elbow hangs down under the gun rather than out to the side, so the forearm stays out of view.
-		const float SavedOutward = ElbowOutward;
+		ElbowKeepOut = 0.f;
+	const float SavedOutward = ElbowOutward;
 		ElbowOutward = ArmsLeftElbowOutward;
 		FTransform LeftTarget = Anim->GetHandInCamera(true) * CamTM;
 		LeftTarget.AddToTranslation(GunTM.GetRotation().RotateVector(Data->bIsPistol ? PistolLeftHandOffset : RifleLeftHandOffset));
@@ -652,6 +653,13 @@ void UHoldoverBodyRig::SolveArmTo(UPoseableMeshComponent* Mesh, const FArmBones&
 				const float Near = FMath::Min(FMath::PointDistToSegment(EyePos, A, E) - ArmEyeRadius.X,
 					FMath::PointDistToSegment(EyePos, E, HandPos) - ArmEyeRadius.Y);
 				Cost += 20.f * FMath::Square(FMath::Max(0.f, ArmEyeClearance - Near));
+			}
+			if (ElbowKeepOut > 0.f)
+			{
+				// keep the elbow out on its own side of the face (see RightElbowMinOut)
+				const FVector Ref = bEyeCheck ? EyePos : A;
+				const float Out = FVector::DotProduct(E - Ref, bLeft ? -Right : Right);
+				Cost += 60.f * ElbowKeepOut * FMath::Square(FMath::Max(0.f, RightElbowMinOut - Out));
 			}
 			if (Cost < BestCost)
 			{
@@ -1372,6 +1380,7 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 	// Away from the grip (clip and round loading) the hand turns palm down over the action: the elbow from the
 	// grip's forearm direction then swung across under the face, so lean on down-and-out instead.
 	ElbowFromHandWeight = FMath::Lerp(1.f, RightTimelineElbowFromHand, AwayR);
+	ElbowKeepOut = AwayR;
 	SolveArmTo(ArmsMesh, RightArm, HandRWorld.GetLocation(), HandRWorld.GetRotation(), false, AwayR > 0.f ? RightDebug : HandRWorld);
 	const float SavedOutward = ElbowOutward;
 	ElbowOutward = ArmsLeftElbowOutward;
@@ -1423,7 +1432,8 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 	// Trigger finger along the frame, firmer grip when aiming, support fingers opening in a regrip.
 	if (RightArm.Fingers.Num() == 15)
 	{
-		const float Off = FMath::SmoothStep(0.f, 1.f, TriggerOff);
+		// the trigger finger's off-trigger pose belongs to the grip: it fades out as the hand leaves for a bolt, clip or round
+		const float Off = FMath::SmoothStep(0.f, 1.f, TriggerOff) * (1.f - AwayR);
 		if (Off > 0.f && Hold.IndexOff.Num() == 3)
 		{
 			for (int32 j = 0; j < 3; ++j)

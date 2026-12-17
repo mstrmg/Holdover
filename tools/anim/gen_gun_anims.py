@@ -1189,7 +1189,8 @@ def load_action(g, clip):
     a.fingers("R", "ThumbPress", [K(t_top - 0.05, 0), K(t_top, 1), K(t_push + 0.05, 1), K(t_push + 0.12, 0)])
     a.ev(0.35 if clip else 0.25, "Sound:MagPouch")
     if clip:
-        a.ev(t_top, "Sound:MagBump").ev(t_push, "ClipStrip").ev(t_push, "Sound:MagIn")
+        # the empty clip is let go as the hand comes up off the action (PropAway hides it in the hand)
+        a.ev(t_top, "Sound:MagBump").ev(t_push, "ClipStrip").ev(t_push, "Sound:MagIn").ev(t_push + 0.1, "PropAway")
     else:
         a.ev(t_push, "RoundIn").ev(t_push, "Sound:MagIn")
     return a.out()

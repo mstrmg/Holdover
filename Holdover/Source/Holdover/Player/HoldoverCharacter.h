@@ -259,6 +259,11 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Hold")
 	float HandPropOut = 1.5f;
 
+	/** Then moved this far in the gun's axes (cm, forward, right, up) so it sits between thumb and middle fingertip
+	 *  (measured in game 2026-12-17: it hung 1 cm ahead, 2.3 cm right and 0.6 cm above, beside the rifle's centre line). */
+	UPROPERTY(EditAnywhere, Category = "Hold")
+	FVector HandPropGunOffset = FVector(-1.1f, -2.3f, -0.6f);
+
 	/** How far ahead of the eyes the shooting hand is when aiming (cm); the sights still line up with the eye. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	float PistolAimGripForward = 40.f;
