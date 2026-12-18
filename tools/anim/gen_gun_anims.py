@@ -1183,7 +1183,11 @@ def load_action(g, clip):
     # the fingertips reached round the far side of these 4-5 cm wide rifles and showed through the stock and magazine
     above = add(mw, [-25, -42, 75 if clip else 50])
     pressed = add(mw, [-25, -42, 30 if clip else 25])
-    a.hand("R", [hold(0), hand(0.35 if clip else 0.25, "body", g["ammo_pouch"], [0, 0, -1], [-1, 0, 0], interp="easeOut"),
+    t_pouch = 0.35 if clip else 0.25
+    # on the way up from the pouch the hand goes round under the right side of the rifle (14 cm below the action, 11 cm
+    # right of centre): straight from the pouch it passed up through the stock and magazine (round 7, ~0.05 s)
+    a.hand("R", [hold(0), hand(t_pouch, "body", g["ammo_pouch"], [0, 0, -1], [-1, 0, 0], interp="easeOut"),
+                 hand((t_pouch + t_top - 0.12) / 2, "gun", add(mw, [-40, -110, -140]), over_f, over_p),
                  hand(t_top - 0.12, "gun", add(above, [0, -40, 40]), over_f, over_p), hand(t_top, "gun", above, over_f, over_p),
                  hand(t_push, "gun", pressed, over_f, over_p, interp="easeIn"), hand(t_push + 0.12, "gun", add(above, [0, -30, 20]), over_f, over_p),
                  hold(end, "easeOut")])
