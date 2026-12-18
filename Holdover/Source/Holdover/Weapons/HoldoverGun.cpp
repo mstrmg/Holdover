@@ -971,7 +971,16 @@ void AHoldoverGun::OnSlideArrived()
 	{
 		bSlideLocked = true;
 		bLockRequested = false;
-		PlayGunSound(Data->SlideLockSound);
+		if (Data->SlideLockSound)
+		{
+			PlayGunSound(Data->SlideLockSound);
+		}
+		else
+		{
+			// No sound set on the data: use the gun's own SlideLock / BoltLock handling sounds (art/audio/Guns).
+			const FName Lock = Data->HandlingSounds.Contains(TEXT("SlideLock")) ? FName(TEXT("SlideLock")) : FName(TEXT("BoltLock"));
+			PlayHandlingSound(Lock);
+		}
 		OnSlideLocked.Broadcast(this);
 	}
 }
