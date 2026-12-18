@@ -53,9 +53,15 @@ void UHoldoverBodyRig::InitDefaultPoses()
 	HandPoses.Add(TEXT("OverhandRake"), Pose({ C(-60, 0, 0), C(45, 40, 20), C(45, 40, 20), C(30, 40, 20), C(25, 40, 20) }, 0x1F));
 	HandPoses.Add(TEXT("PalmMag"), Pose({ C(30, 30, 15), C(20, 25, 15), C(55, 60, 35), C(58, 60, 35), C(60, 60, 35) }, 0x1F));
 	HandPoses.Add(TEXT("PalmMagIndex"), Pose({ C(30, 30, 15), C(0, 0, 0), C(55, 60, 35), C(58, 60, 35), C(60, 60, 35) }, 0x1F));
+	// A stripper clip or a round held over the open action: index straight along the side (curled, its tip went into
+	// the stock and receiver), the other fingers loosely round the clip so they stay outside its rounds.
+	HandPoses.Add(TEXT("ClipHold"), Pose({ C(30, 30, 15), C(0, 5, 0), C(35, 40, 20), C(40, 45, 20), C(45, 50, 20) }, 0x1F));
 	// Flat, open hand: the mannequin's reference fingers are bent, so this straightens them a little.
 	HandPoses.Add(TEXT("Open"), Pose({ C(0, 0, 0), C(-10, -20, -10), C(-10, -20, -10), C(-10, -20, -10), C(-10, -20, -10) }, 0x1F));
 	HandPoses.Add(TEXT("ThumbPress"), Pose({ C(0, 0, 0), C(0, 0, 0), C(0, 0, 0), C(0, 0, 0), C(0, 0, 0) }, 0x01));
+	// Thumb folded back away from the palm (as in OverhandRake), for a hand coming onto a rifle grip from the right
+	// side: lifted only (ThumbPress) it pointed across the palm and went through the stock.
+	HandPoses.Add(TEXT("ThumbClear"), Pose({ C(-60, 0, 0), C(0, 0, 0), C(0, 0, 0), C(0, 0, 0), C(0, 0, 0) }, 0x01));
 }
 
 void UHoldoverBodyRig::Setup(USkeletalMeshComponent* InDriver, UPoseableMeshComponent* InVisible, UPoseableMeshComponent* InShadow,
@@ -652,6 +658,13 @@ void UHoldoverBodyRig::SolveArmTo(UPoseableMeshComponent* Mesh, const FArmBones&
 				const float Near = FMath::Min(FMath::PointDistToSegment(EyePos, A, E) - ArmEyeRadius.X,
 					FMath::PointDistToSegment(EyePos, E, HandPos) - ArmEyeRadius.Y);
 				Cost += 20.f * FMath::Square(FMath::Max(0.f, ArmEyeClearance - Near));
+			}
+			if (ElbowKeepOut > 0.f)
+			{
+				// keep the elbow out on its own side of the face (see RightElbowMinOut)
+				const FVector Ref = bEyeCheck ? EyePos : A;
+				const float Out = FVector::DotProduct(E - Ref, bLeft ? -Right : Right);
+				Cost += 60.f * ElbowKeepOut * FMath::Square(FMath::Max(0.f, RightElbowMinOut - Out));
 			}
 			if (Cost < BestCost)
 			{
@@ -1315,6 +1328,31 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 		LeftDebug = LeftTarget;
 	}
 
+	// Lever-action: the hand in the loop rides part of the way round with the lever.
+	FVector Pivot;
+	FQuat Swing;
+	if (Data->GripHandRidesActionHandle > 0.f && Gun->GetBoneSwing(Data->ActionHandleMotion.Bone, Pivot, Swing))
+	{
+		const FQuat Part = FQuat::Slerp(FQuat::Identity, Swing, Data->GripHandRidesActionHandle).GetNormalized();
+		HandRWorld.SetLocation(Pivot + Part.RotateVector(HandRWorld.GetLocation() - Pivot));
+		HandRWorld.SetRotation((Part * HandRWorld.GetRotation()).GetNormalized());
+	}
+
+	// The firing hand leaves the grip the same way on guns whose right hand works the action or loads rounds.
+	const float AwayR = (Data->bRightHandFollowsTimeline && Anim && Anim->MovesHands())
+		? FMath::Clamp(Anim->GetHandAway(false), 0.f, 1.f) : 0.f;
+	FTransform RightDebug = HandRWorld;
+	if (AwayR > 0.f)
+	{
+		const FTransform RightTarget = Anim->GetHandInCamera(false) * CamTM;
+		const FQuat TargetBasis = RightTarget.GetRotation();
+		const FQuat TimelineRot = TargetBasis * HoldoverAnim::HandBasis(RightArm.LocalFingers, RightArm.LocalPalm).Inverse();
+		const FVector TimelineWrist = RightTarget.GetLocation() - TargetBasis.GetAxisX() * PalmToWrist - TargetBasis.GetAxisZ() * PalmDepth;
+		HandRWorld.SetLocation(FMath::Lerp(HandRWorld.GetLocation(), TimelineWrist, AwayR));
+		HandRWorld.SetRotation(FQuat::Slerp(HandRWorld.GetRotation(), TimelineRot, AwayR).GetNormalized());
+		RightDebug = RightTarget;
+	}
+
 	// Small hand life: the support hand's regrip and turn lag lift it off the gun (never into it), the firing hand
 	// creeps a few millimetres down the grip in quick strings of shots.
 	const float LifeDt = GetWorld() ? GetWorld()->GetDeltaSeconds() : 1.f / 60.f;
@@ -1344,7 +1382,12 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 	ArmsMesh->SetWorldTransform(FTransform(ArmsRot, ArmsLoc));
 
 	bElbowFromHand = true;
-	SolveArmTo(ArmsMesh, RightArm, HandRWorld.GetLocation(), HandRWorld.GetRotation(), false, HandRWorld);
+	// Away from the grip (clip and round loading) the hand turns palm down over the action: the elbow from the
+	// grip's forearm direction then swung across under the face, so lean on down-and-out instead.
+	ElbowFromHandWeight = FMath::Lerp(1.f, RightTimelineElbowFromHand, AwayR);
+	ElbowKeepOut = AwayR;
+	SolveArmTo(ArmsMesh, RightArm, HandRWorld.GetLocation(), HandRWorld.GetRotation(), false, AwayR > 0.f ? RightDebug : HandRWorld);
+	ElbowKeepOut = 0.f;
 	const float SavedOutward = ElbowOutward;
 	ElbowOutward = ArmsLeftElbowOutward;
 	ElbowFromHandWeight = FMath::Lerp(1.f, TimelineElbowFromHand, Away);
@@ -1373,10 +1416,30 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 			}
 		}
 	}
+	if (AwayR > 0.f && RightArm.Fingers.Num() == 15)
+	{
+		FQuat Held[15];
+		for (int32 i = 0; i < 15; ++i)
+		{
+			const int32 Bone = RightArm.Fingers[i];
+			Held[i] = ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone) ? ArmsMesh->BoneSpaceTransforms[Bone].GetRotation() : FQuat::Identity;
+		}
+		CurlFingers(ArmsMesh, RightArm, Anim->GetFingerWeights(false), false);
+		for (int32 i = 0; i < 15; ++i)
+		{
+			const int32 Bone = RightArm.Fingers[i];
+			if (ArmsMesh->BoneSpaceTransforms.IsValidIndex(Bone))
+			{
+				FTransform& L = ArmsMesh->BoneSpaceTransforms[Bone];
+				L.SetRotation(FQuat::Slerp(Held[i], L.GetRotation(), AwayR).GetNormalized());
+			}
+		}
+	}
 	// Trigger finger along the frame, firmer grip when aiming, support fingers opening in a regrip.
 	if (RightArm.Fingers.Num() == 15)
 	{
-		const float Off = FMath::SmoothStep(0.f, 1.f, TriggerOff);
+		// the trigger finger's off-trigger pose belongs to the grip: it fades out as the hand leaves for a bolt, clip or round
+		const float Off = FMath::SmoothStep(0.f, 1.f, TriggerOff) * (1.f - AwayR);
 		if (Off > 0.f && Hold.IndexOff.Num() == 3)
 		{
 			for (int32 j = 0; j < 3; ++j)
@@ -1389,7 +1452,7 @@ bool UHoldoverBodyRig::UpdateArmsFromHold(UPoseableMeshComponent* ArmsMesh, cons
 				}
 			}
 		}
-		const FVector Axis = FingerCurlAxisRight.GetSafeNormal();
+		const FVector Axis = AimSqueezeAxisRight.GetSafeNormal();
 		if (Squeeze > 0.01f && AimSqueezeDegrees > 0.f && !Axis.IsNearlyZero())
 		{
 			for (int32 f = 2; f < 5; ++f)

@@ -374,6 +374,20 @@ void AHoldoverGun::EndRack()
 	bRackHeld = false;
 	HandSlideTarget = -1.f;
 
+	if (Data->bManualAction && (Motion == EHoldoverSlideMotion::HandHeld
+		|| (Motion == EHoldoverSlideMotion::HandPulling && bExtractedThisStroke)))
+	{
+		// Bolt or lever: no spring brings it home. It stays open where the hand left it until it is closed by hand.
+		if (Motion == EHoldoverSlideMotion::HandPulling)
+		{
+			OnReachedRear(false);
+		}
+		Motion = EHoldoverSlideMotion::Idle;
+		bFeeding = false;
+		bSlideLocked = true;
+		return;
+	}
+
 	if (Motion == EHoldoverSlideMotion::HandHeld)
 	{
 		ReleaseFromRear();
@@ -414,9 +428,79 @@ void AHoldoverGun::PressSlideStop()
 	}
 }
 
+void AHoldoverGun::CloseAction()
+{
+	if (!Data->bManualAction || !bSlideLocked || Motion != EHoldoverSlideMotion::Idle)
+	{
+		return;
+	}
+	// Pushed home by hand: the bolt face strips the top round from the magazine on the way (if the chamber is clear).
+	bSlideLocked = false;
+	StartReturnToBattery();
+}
+
+int32 AHoldoverGun::LoadRounds(int32 Count)
+{
+	if (!Data->bFixedMagazine || Count <= 0)
+	{
+		return 0;
+	}
+	const bool bOpen = bSlideLocked || Motion == EHoldoverSlideMotion::HandHeld;
+	if (!bOpen && !Data->bLoadingGate)
+	{
+		return 0; // the top of the magazine is under the bolt
+	}
+	bHasMagazine = true;
+	Magazine.Capacity = Data->MagazineCapacity;
+	const int32 In = FMath::Clamp(Count, 0, FMath::Max(Data->MagazineCapacity - Magazine.Rounds, 0));
+	Magazine.Rounds += In;
+	return In;
+}
+
+int32 AHoldoverGun::DumpMagazine()
+{
+	if (!Data->bFixedMagazine || !Data->bFloorPlateDump || Magazine.Rounds <= 0)
+	{
+		return 0;
+	}
+	FloorPlateVisual = 1.f;
+	const int32 Out = Magazine.Rounds;
+	Magazine.Rounds = 0;
+
+	UWorld* World = GetWorld();
+	UHoldoverDebrisSubsystem* Debris = World ? World->GetSubsystem<UHoldoverDebrisSubsystem>() : nullptr;
+	if (Debris)
+	{
+		// They fall out of the bottom of the magazine, one after another, and scatter on the ground.
+		const FTransform GunTM = GetActorTransform();
+		const FVector Well = GetSocketWorldTransform(Data->MagWellSocket).GetLocation();
+		const FVector Down = GunTM.TransformVectorNoScale(Data->MagazineOutDirection.GetSafeNormal());
+		const FVector Inherit = GetOwner() ? GetOwner()->GetVelocity() : FVector::ZeroVector;
+		const FQuat Lie = Data->RoundMesh ? FQuat::Identity : FRotator(-90.f, 0.f, 0.f).Quaternion();
+		FVector Size = Data->FallbackCasingSize;
+		Size.Z = Data->FallbackRoundLength;
+		for (int32 i = 0; i < Out; ++i)
+		{
+			const FVector At = Well + Down * (3.f + i * 0.4f) + GunTM.TransformVectorNoScale(FVector(FMath::FRandRange(-1.5f, 1.5f), 0.f, 0.f));
+			const FVector Vel = Inherit + Down * FMath::FRandRange(40.f, 90.f)
+				+ FVector(FMath::FRandRange(-25.f, 25.f), FMath::FRandRange(-25.f, 25.f), 0.f);
+			const FVector Spin(FMath::FRandRange(-300.f, 300.f), FMath::FRandRange(-300.f, 300.f), FMath::FRandRange(-300.f, 300.f));
+			if (AHoldoverLoosePiece* Piece = Debris->Eject(EHoldoverPieceKind::LiveRound, Data->RoundMesh, Size, Data->RoundMassGrams * 0.001f,
+				FTransform(GunTM.GetRotation() * Lie, At), Vel, Spin))
+			{
+				Piece->SoundSet = Data->BrassSoundSet;
+				Piece->GunId = Data->GunId;
+			}
+			++StatLiveRounds;
+		}
+	}
+	PlayGunSound(Data->MagOutSound);
+	return Out;
+}
+
 void AHoldoverGun::DropMagazine()
 {
-	if (!bHasMagazine)
+	if (!bHasMagazine || Data->bFixedMagazine)
 	{
 		return;
 	}
@@ -475,7 +559,7 @@ void AHoldoverGun::SpawnLooseMagazine(const FHoldoverMagazine& Mag, const FTrans
 
 bool AHoldoverGun::RemoveMagazineToHand(FHoldoverMagazine& OutMag)
 {
-	if (!bHasMagazine)
+	if (!bHasMagazine || Data->bFixedMagazine)
 	{
 		return false;
 	}
@@ -496,7 +580,7 @@ bool AHoldoverGun::RemoveMagazineToHand(FHoldoverMagazine& OutMag)
 
 bool AHoldoverGun::InsertMagazine(const FHoldoverMagazine& Mag)
 {
-	if (bHasMagazine)
+	if (bHasMagazine || Data->bFixedMagazine)
 	{
 		return false;
 	}
@@ -594,8 +678,11 @@ void AHoldoverGun::Fire()
 		Picture.Reset();
 	}
 
-	// Recoil drives the slide or bolt back.
-	Motion = EHoldoverSlideMotion::Cycling;
+	// Recoil drives the slide or bolt back; a bolt or lever stays shut on the fired case until the hand works it.
+	if (!Data->bManualAction)
+	{
+		Motion = EHoldoverSlideMotion::Cycling;
+	}
 	bExtractedThisStroke = false;
 	bExtractionFailed = false;
 
@@ -652,9 +739,14 @@ void AHoldoverGun::LaunchBullet()
 
 bool AHoldoverGun::ShouldLockOpen() const
 {
+	if (Data->bManualAction)
+	{
+		return false; // a bolt or lever stays open only where the hand leaves it (EndRack)
+	}
 	if (!Data->bHasSlideStop)
 	{
-		return false;
+		// No catch to work by hand, but the follower can still hold the bolt open on an empty magazine (SKS).
+		return Data->bLastRoundHoldOpen && bHasMagazine && !bMagSeating && Magazine.Rounds <= 0;
 	}
 	if (bLockRequested)
 	{
@@ -879,7 +971,16 @@ void AHoldoverGun::OnSlideArrived()
 	{
 		bSlideLocked = true;
 		bLockRequested = false;
-		PlayGunSound(Data->SlideLockSound);
+		if (Data->SlideLockSound)
+		{
+			PlayGunSound(Data->SlideLockSound);
+		}
+		else
+		{
+			// No sound set on the data: use the gun's own SlideLock / BoltLock handling sounds (art/audio/Guns).
+			const FName Lock = Data->HandlingSounds.Contains(TEXT("SlideLock")) ? FName(TEXT("SlideLock")) : FName(TEXT("BoltLock"));
+			PlayHandlingSound(Lock);
+		}
 		OnSlideLocked.Broadcast(this);
 	}
 }
@@ -1050,7 +1151,9 @@ bool AHoldoverGun::IsMechanicalBone(FName Bone) const
 	return Bone == Data->SlideMotion.Bone
 		|| Bone == Data->LockingMotion.Bone
 		|| Bone == Data->HammerCockMotion.Bone
-		|| Bone == Data->SlideStopUpMotion.Bone;
+		|| Bone == Data->SlideStopUpMotion.Bone
+		|| Bone == Data->ActionHandleMotion.Bone
+		|| Data->ActionLinkedMotions.ContainsByPredicate([Bone](const FHoldoverLinkedMotion& L) { return L.Motion.Bone == Bone; });
 }
 
 bool AHoldoverGun::GetBoneRest(FName Bone, FTransform& OutGunSpace) const
@@ -1110,8 +1213,17 @@ void AHoldoverGun::UpdateVisuals(float Dt)
 {
 	FrameDeltas.Reset();
 
-	// Slide or bolt carrier.
-	AddMotion(Data->SlideMotion, SlidePos);
+	// Slide or bolt carrier (which may wait for a locking bolt to drop first), and a lever that moves with the action.
+	const float SlideAlpha = Data->SlideMotionDelay > 0.f
+		? FMath::Clamp((SlidePos - Data->SlideMotionDelay) / (1.f - Data->SlideMotionDelay), 0.f, 1.f)
+		: SlidePos;
+	AddMotion(Data->SlideMotion, SlideAlpha);
+	AddMotion(Data->ActionHandleMotion, SlidePos);
+	for (const FHoldoverLinkedMotion& L : Data->ActionLinkedMotions)
+	{
+		const float Span = FMath::Max(L.EndFraction - L.StartFraction, 0.01f);
+		AddMotion(L.Motion, FMath::Clamp((SlidePos - L.StartFraction) / Span, 0.f, 1.f));
+	}
 
 	// Barrel unlock (pistol) or bolt rotation (rifle) during the first part of the travel.
 	const float LockAlpha = FMath::Clamp(SlidePos / FMath::Max(Data->LockingTravelFraction, 0.01f), 0.f, 1.f);
@@ -1130,6 +1242,9 @@ void AHoldoverGun::UpdateVisuals(float Dt)
 
 	MagReleaseVisual = FMath::FInterpTo(MagReleaseVisual, 0.f, Dt, 8.f);
 	AddMotion(Data->MagReleaseMotion, MagReleaseVisual);
+
+	FloorPlateVisual = FMath::FInterpTo(FloorPlateVisual, 0.f, Dt, 2.5f);
+	AddMotion(Data->FloorPlateMotion, FloorPlateVisual);
 
 	SelectorVisual = FMath::FInterpTo(SelectorVisual, Data->GetSelectorFraction(FireMode), Dt, 25.f);
 	AddMotion(Data->SafetyMotion, SelectorVisual);
@@ -1280,6 +1395,25 @@ bool AHoldoverGun::HasSocket(FName Socket) const
 		return true;
 	}
 	return FallbackSockets.Contains(Socket) || FallbackBones.Contains(Socket);
+}
+
+bool AHoldoverGun::GetBoneSwing(FName Bone, FVector& OutPivotWorld, FQuat& OutTurnWorld) const
+{
+	if (!bUseSkeletal || !Mesh || !Data || !Data->GunMesh || Bone.IsNone())
+	{
+		return false;
+	}
+	const int32 Index = Data->GunMesh->GetRefSkeleton().FindBoneIndex(Bone);
+	if (Index == INDEX_NONE || !RefComponent.IsValidIndex(Index))
+	{
+		return false;
+	}
+	const FTransform MeshW = Mesh->GetComponentTransform();
+	const FTransform RestW = RefComponent[Index] * MeshW;
+	const FTransform NowW = Mesh->GetBoneTransformByName(Bone, EBoneSpaces::ComponentSpace) * MeshW;
+	OutPivotWorld = RestW.GetLocation();
+	OutTurnWorld = (NowW.GetRotation() * RestW.GetRotation().Inverse()).GetNormalized();
+	return true;
 }
 
 FTransform AHoldoverGun::GetMeshWorldTransform() const

@@ -35,6 +35,10 @@ void UHoldoverInputSet::Build()
 	SelectFAL = MakeAction(TEXT("IA_SelectFAL"), false);
 	SelectAR = MakeAction(TEXT("IA_SelectAR"), false);
 	SelectM16 = MakeAction(TEXT("IA_SelectM16"), false);
+	SelectG17 = MakeAction(TEXT("IA_SelectG17"), false);
+	SelectMosin = MakeAction(TEXT("IA_SelectMosin"), false);
+	SelectSKS = MakeAction(TEXT("IA_SelectSKS"), false);
+	SelectLever = MakeAction(TEXT("IA_SelectLever"), false);
 	ResetRange = MakeAction(TEXT("IA_ResetRange"), false);
 	Reload = MakeAction(TEXT("IA_Reload"), false);
 	Menu = MakeAction(TEXT("IA_Menu"), false);
@@ -134,6 +138,10 @@ void UHoldoverInputSet::MapCommon(UInputMappingContext* C, const UHoldoverUserSe
 	MapBinding(C, Settings, TEXT("Gun4"), SelectFAL);
 	MapBinding(C, Settings, TEXT("Gun5"), SelectAR);
 	MapBinding(C, Settings, TEXT("Gun6"), SelectM16);
+	MapBinding(C, Settings, TEXT("Gun7"), SelectG17);
+	MapBinding(C, Settings, TEXT("Gun8"), SelectMosin);
+	MapBinding(C, Settings, TEXT("Gun9"), SelectSKS);
+	MapBinding(C, Settings, TEXT("Gun10"), SelectLever);
 	MapBinding(C, Settings, TEXT("ResetRange"), ResetRange);
 	MapBinding(C, Settings, TEXT("Menu"), Menu);
 }

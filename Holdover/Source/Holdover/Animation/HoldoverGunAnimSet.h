@@ -12,7 +12,7 @@
  */
 namespace HoldoverAnim
 {
-	enum class EEase : uint8 { Linear, Smooth, Step };
+	enum class EEase : uint8 { Linear, Smooth, Step, In, Out };   // In: slow start, full speed at the next key; Out: full speed away, slow stop
 	enum class ESpace : uint8 { Gun, Camera, Body };
 
 	struct FVecKey

@@ -50,6 +50,8 @@ for s in "rl":
 # ---------------- timeline sampling ----------------
 def ease(a, e):
     a = min(max(a, 0.0), 1.0)
+    if e == "in": return a * a
+    if e == "out": return 1 - (1 - a) * (1 - a)
     return a * a * (3 - 2 * a) if e == "smooth" else (0.0 if e == "step" else a)
 def aa_quat(v):
     ax = Vector(v["axis"]); return Quaternion(ax.normalized(), math.radians(v["deg"])) if ax.length > 0 else Quaternion()

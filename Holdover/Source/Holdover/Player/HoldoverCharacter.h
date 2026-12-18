@@ -40,7 +40,7 @@ public:
 
 	AHoldoverGun* GetGun() const { return Gun; }
 
-	/** Switches to the gun in the given slot (0 = M9, 1 = AK, 2 = 1911, 3 = FAL, 4 = AR). */
+	/** Switches to the gun in the given slot (0 = M9, 1 = AK, 2 = 1911, 3 = FAL, 4 = AR, 5 = M16, 6 = G17, 7 = Mosin, 8 = SKS, 9 = lever). */
 	void SelectGun(int32 Slot);
 
 	/** Refills the pouches, puts a full mag in the gun with an empty chamber, clears the range. */
@@ -252,6 +252,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	FVector RifleReadyGrip = FVector(24.f, 10.f, -24.f);
 
+	/** Where a clip or round carried in the right hand sits from the palm centre: along the fingers, out of the palm (cm). */
+	UPROPERTY(EditAnywhere, Category = "Hold")
+	float HandPropForward = 4.f;
+
+	UPROPERTY(EditAnywhere, Category = "Hold")
+	float HandPropOut = 1.5f;
+
+	/** Then moved this far in the gun's axes (cm, forward, right, up) so it sits between thumb and middle fingertip
+	 *  (measured in game 2026-12-17: it hung 1 cm ahead, 2.3 cm right and 0.6 cm above, beside the rifle's centre line). */
+	UPROPERTY(EditAnywhere, Category = "Hold")
+	FVector HandPropGunOffset = FVector(-1.1f, -2.3f, -0.6f);
+
 	/** How far ahead of the eyes the shooting hand is when aiming (cm); the sights still line up with the eye. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	float PistolAimGripForward = 40.f;
@@ -311,12 +323,21 @@ private:
 	void OnSelectFAL();
 	void OnSelectAR();
 	void OnSelectM16();
+	void OnSelectG17();
+	void OnSelectMosin();
+	void OnSelectSKS();
+	void OnSelectLever();
 	void OnResetRange();
 	void OnMenu();
 
 	// Assisted mode: one key reloads. The steps (old mag out, new mag in, slide dropped) run one after the other.
 	void OnAssistedReload();
 	void RunAssistQueue();
+
+	/** Fixed magazines (Mosin, SKS, lever tube): a stripper clip or one round through the open action or the gate. */
+	void LoadFixedMagazine();
+	void LoadFromClip();
+	void LoadOneRound();
 	TArray<FName> AssistQueue;
 	TWeakObjectPtr<AHoldoverGun> AssistGun;
 
@@ -350,6 +371,11 @@ private:
 
 	// Test tools (holdover.DebugView, holdover.TestShots)
 	void UpdateDebugView();
+	void UpdateHandProp();
+	FName HandPropAction;
+	bool bHandPropPicked = false;
+	bool bHandPropDone = false;
+	bool bClipStripped = false;
 	void UpdateTestShots(float DeltaSeconds);
 	void UpdateFireTest();
 	void UpdateActionTest();
@@ -434,6 +460,10 @@ private:
 	/** Realistic arms and hands drawn in place of ArmsMesh, posed from it every frame. */
 	UPROPERTY(VisibleAnywhere, Category = "Components")
 	TObjectPtr<UPoseableMeshComponent> ArmsSkin;
+
+	/** A stripper clip or a loose round in the right hand, from the pouch to the gun (fixed-magazine rifles). */
+	UPROPERTY(VisibleAnywhere, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> HandProp;
 
 	void UpdateArmsAnimation();
 

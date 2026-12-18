@@ -15,7 +15,9 @@ enum class EHoldoverActionType : uint8
 {
 	PistolSlide,   // M9, 1911: slide with slide stop, locks open on empty mag
 	RotatingBolt,  // AK: no hold-open, charging handle on the carrier
-	BoltCarrier    // AR, FAL: bolt catch locks open on empty mag
+	BoltCarrier,   // AR, FAL: bolt catch locks open on empty mag
+	BoltAction,    // Mosin: turn-bolt worked by hand, lift and pull back to open, push and turn down to close
+	LeverAction    // lever rifle: the lever opens and closes the action, rounds go in through a side gate
 };
 
 /** What sits on the end of the barrel. Each one shapes the flash differently. */
@@ -58,6 +60,23 @@ struct FHoldoverBoneMotion
 	/** Full rotation in degrees. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bone")
 	float RotationDegrees = 0.f;
+};
+
+/** A part driven by the action's travel over part of it (0..1): the lever-action's link and cartridge carrier. */
+USTRUCT(BlueprintType)
+struct FHoldoverLinkedMotion
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bone")
+	FHoldoverBoneMotion Motion;
+
+	/** Action travel where the part starts to move and where it reaches its full motion. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bone", meta = (ClampMin = "0", ClampMax = "1"))
+	float StartFraction = 0.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Bone", meta = (ClampMin = "0", ClampMax = "1"))
+	float EndFraction = 1.f;
 };
 
 /**
@@ -103,6 +122,11 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Art")
 	TObjectPtr<UStaticMesh> RoundMesh;
+
+	/** Fixed-magazine rifles: the stripper clip with its rounds, carried in the hand until they are stripped in
+	 *  (SM_<GunId>_ClipLoaded; the empty clip is MagazineMesh). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Art")
+	TObjectPtr<UStaticMesh> ClipLoadedMesh;
 
 	/** Size of the gray-box casing in cm (diameter, diameter, length) when there is no casing mesh. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Art")
@@ -169,6 +193,67 @@ public:
 	/** Has a slide stop or bolt catch the player can use to lock open or release. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
 	bool bHasSlideStop = true;
+
+	/** Bolt-action and lever-action: a shot does not cycle the gun. The shooter opens the action by hand (it stays
+	 *  open, nothing pushes it home) and closes it again, which feeds the next round. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	bool bManualAction = false;
+
+	/** The magazine is part of the gun (Mosin, SKS, lever tube): it never comes out. It is filled from stripper clips
+	 *  or one round at a time through the open action, or through a loading gate. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine")
+	bool bFixedMagazine = false;
+
+	/** Rounds on one stripper clip (0: this gun is loaded one round at a time). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine", meta = (ClampMin = "0"))
+	int32 ClipRounds = 0;
+
+	/** Rounds go in through a side loading gate, with the action open or shut (lever-action tube). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine")
+	bool bLoadingGate = false;
+
+	/** The fixed magazine's floor plate swings open and every round falls out (Mosin, SKS). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine")
+	bool bFloorPlateDump = false;
+
+	/** Loose rounds carried at the start for guns loaded one round at a time. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine", meta = (ClampMin = "0"))
+	int32 StartingLooseRounds = 0;
+
+	/** A part that moves in step with the bolt's travel, full motion when the action is fully open: the lever of a
+	 *  lever-action rifle. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	FHoldoverBoneMotion ActionHandleMotion;
+
+	/** More parts that follow the action's travel, so they stay where they are while the action is held open
+	 *  (a timeline's keys on them would end with the move and snap them shut). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	TArray<FHoldoverLinkedMotion> ActionLinkedMotions;
+
+	/** The firing hand leaves the grip when a timeline moves it (bolt, lever, clips and rounds loaded by hand).
+	 *  Off for the older guns, whose few right-hand keys (AK safety, press check) were made before the hold poses. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	bool bRightHandFollowsTimeline = false;
+
+	/** How much of the action handle's swing the firing hand goes along with (0..1): the lever-action's fingers are
+	 *  in the loop, so the hand rides down with the lever and stays on it while it is held open. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action", meta = (ClampMin = "0", ClampMax = "1"))
+	float GripHandRidesActionHandle = 0.f;
+
+	/** Moves a round or clip carried in the right hand from its shared place (cm, gun axes: forward, right, up): the
+	 *  lever-action's round went in 1.8 cm below its gate; the Mosin and SKS hold the clip 2 cm left of a hand kept
+	 *  further right, so the fingertips stay on the near side of the rifle. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
+	FVector HandPropShift = FVector::ZeroVector;
+
+	/** Part of the action's travel (0..1) before the slide or bolt starts to move: on a lever-action the first part of
+	 *  the lever's swing only drops the locking bolt, and the bolt follows once it is clear. 0 for everything else. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action", meta = (ClampMin = "0", ClampMax = "0.9"))
+	float SlideMotionDelay = 0.f;
+
+	/** Floor plate (or magazine cover) swinging open to dump the rounds. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Magazine")
+	FHoldoverBoneMotion FloorPlateMotion;
 
 	/** Seconds for a recoil-driven cycle, rear and back (real guns: 0.04 to 0.1). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action", meta = (ClampMin = "0.01"))
@@ -311,6 +396,11 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling")
 	FRotator ReadyRotation = FRotator(-12.f, -4.f, 0.f);
+
+	/** Raises the low-ready grip point (cm). A stock-wrist rifle's grip sits much closer to the bore than an AK's
+	 *  pistol grip, so with the same grip point the whole gun sat several cm lower and only its front showed. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling")
+	float ReadyGripRaise = 0.f;
 
 	/** Distance from the eye to the rear sight when aiming. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Handling", meta = (ClampMin = "5"))
@@ -558,12 +648,16 @@ public:
 	static void ApplyPresetFAL(UHoldoverGunData* Data);
 	static void ApplyPresetAR(UHoldoverGunData* Data);
 	static void ApplyPresetM16(UHoldoverGunData* Data);
+	static void ApplyPresetG17(UHoldoverGunData* Data);
+	static void ApplyPresetMosin(UHoldoverGunData* Data);
+	static void ApplyPresetSKS(UHoldoverGunData* Data);
+	static void ApplyPresetLever(UHoldoverGunData* Data);
 
 	/** Built-in preset for a gun slot: 0 M9, 1 AK, 2 1911, 3 FAL, 4 AR. Returns false for an unknown slot. */
 	static bool ApplyPresetForSlot(UHoldoverGunData* Data, int32 Slot);
 
 	/** Number of built-in gun slots. */
-	static constexpr int32 NumPresetSlots = 6;
+	static constexpr int32 NumPresetSlots = 10;
 
 	/** Fills empty model slots from the imported Blender exports in /Game/Guns/<GunId>/, if they are there,
 	 *  and empty sound lists from /Game/Audio/Guns/<GunId>/. */

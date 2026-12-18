@@ -173,6 +173,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0", ClampMax = "1"))
 	float TimelineElbowFromHand = 1.f;
 
+	/** The same for the firing hand when a timeline takes it off the grip (bolt, clips and rounds on the new rifles). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body", meta = (ClampMin = "0", ClampMax = "1"))
+	float RightTimelineElbowFromHand = 0.2f;
+
+	/** While a timeline has the firing hand off the grip, the right elbow is kept at least this far (cm) to the
+	 *  right of the eyes: loading clips over the action, the wrist limits otherwise swung it across under the face
+	 *  and the forearm came into view from the left. Weighted by how far the hand has left the grip. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms", meta = (ClampMin = "0"))
+	float RightElbowMinOut = 8.f;
+
+	/** Set per solve by UpdateArmsFromHold: how strongly the elbow-out rule above applies (0 = off). */
+	float ElbowKeepOut = 0.f;
+
 	/** Swing each elbow around its circle (shoulder and hand stay put) to the place nearest the posed one that keeps
 	 *  the wrist inside a real hand's range, and never lift it above the shoulder line toward the face. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Arms")
@@ -236,7 +249,11 @@ public:
 
 	/** Axis in each finger bone's own space that curls the finger (flip the sign if fingers bend backward). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
-	FVector FingerCurlAxisRight = FVector(0.f, 0.f, 1.f);
+	FVector FingerCurlAxisRight = FVector(0.f, 0.f, -1.f);   // +Z bent the right fingers backward (2026-12-16)
+
+	/** Axis the aimed squeeze turns the right fingers about (the same as the curl axis). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
+	FVector AimSqueezeAxisRight = FVector(0.f, 0.f, -1.f);   // +Z opened the fingers 2 deg instead of closing them
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body")
 	FVector FingerCurlAxisLeft = FVector(0.f, 0.f, -1.f);
