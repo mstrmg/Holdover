@@ -2645,12 +2645,21 @@ void AHoldoverCharacter::OnAssistedReload()
 		// Open the action if it has to be, load, and (bolt or lever) close it again.
 		const UHoldoverGunData* D = Gun->GetData();
 		const bool bNeedOpen = !D->bLoadingGate && !Gun->IsActionOpen();
-		if (bNeedOpen && D->bManualAction)
+		// Self-loader (SKS): a pull on the charging handle locks the bolt back only on an empty magazine (the follower
+		// holds it), so the key can open it then; with rounds still in the magazine the bolt can't stay open and the
+		// key does nothing, as it did before.
+		const bool bSelfLoaderLocks = !D->bManualAction && D->bLastRoundHoldOpen && Gun->HasMagazine() && Gun->GetMagazine().Rounds <= 0;
+		if (bNeedOpen && !D->bManualAction && !bSelfLoaderLocks)
+		{
+			AssistQueue.Reset();
+			return;
+		}
+		if (bNeedOpen)
 		{
 			AssistQueue.Add(TEXT("Rack"));
 		}
 		AssistQueue.Add(TEXT("Insert"));
-		if (D->bManualAction ? (bNeedOpen || Gun->IsActionOpen()) : Gun->IsActionOpen())
+		if (bNeedOpen || Gun->IsActionOpen())
 		{
 			AssistQueue.Add(TEXT("Rack"));
 		}

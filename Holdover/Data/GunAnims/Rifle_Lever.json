@@ -1144,12 +1144,12 @@
         {"t": 1.03, "pose": "ClipHold", "weight": 1, "ease": "smooth"},
         {"t": 1.05, "pose": "ThumbPress", "weight": 0, "ease": "smooth"},
         {"t": 1.11, "pose": "ClipHold", "weight": 0, "ease": "smooth"},
+        {"t": 1.11, "pose": "ThumbClear", "weight": 0, "ease": "smooth"},
         {"t": 1.17, "pose": "Grip", "weight": 0, "ease": "smooth"},
-        {"t": 1.17, "pose": "ThumbPress", "weight": 0, "ease": "smooth"},
-        {"t": 1.25, "pose": "ThumbPress", "weight": 1, "ease": "smooth"},
-        {"t": 1.3, "pose": "ThumbPress", "weight": 1, "ease": "smooth"},
+        {"t": 1.21, "pose": "ThumbClear", "weight": 1, "ease": "smooth"},
+        {"t": 1.3, "pose": "ThumbClear", "weight": 1, "ease": "smooth"},
         {"t": 1.35, "pose": "Grip", "weight": 1, "ease": "smooth"},
-        {"t": 1.35, "pose": "ThumbPress", "weight": 0, "ease": "smooth"}
+        {"t": 1.35, "pose": "ThumbClear", "weight": 0, "ease": "smooth"}
       ],
       "events": [
         {"t": 0.25, "name": "Sound:MagPouch"},
@@ -1255,12 +1255,12 @@
         {"t": 0.8988, "pose": "ClipHold", "weight": 1, "ease": "smooth"},
         {"t": 0.914, "pose": "ThumbPress", "weight": 0, "ease": "smooth"},
         {"t": 0.9591, "pose": "ClipHold", "weight": 0, "ease": "smooth"},
+        {"t": 0.9591, "pose": "ThumbClear", "weight": 0, "ease": "smooth"},
         {"t": 1.0035, "pose": "Grip", "weight": 0, "ease": "smooth"},
-        {"t": 1.0035, "pose": "ThumbPress", "weight": 0, "ease": "smooth"},
-        {"t": 1.0617, "pose": "ThumbPress", "weight": 1, "ease": "smooth"},
-        {"t": 1.0976, "pose": "ThumbPress", "weight": 1, "ease": "smooth"},
+        {"t": 1.0327, "pose": "ThumbClear", "weight": 1, "ease": "smooth"},
+        {"t": 1.0976, "pose": "ThumbClear", "weight": 1, "ease": "smooth"},
         {"t": 1.1332, "pose": "Grip", "weight": 1, "ease": "smooth"},
-        {"t": 1.1332, "pose": "ThumbPress", "weight": 0, "ease": "smooth"}
+        {"t": 1.1332, "pose": "ThumbClear", "weight": 0, "ease": "smooth"}
       ],
       "events": [
         {"t": 0.2345, "name": "Sound:MagPouch"},
@@ -1438,12 +1438,12 @@
         {"t": 1.1566, "pose": "ClipHold", "weight": 1, "ease": "smooth"},
         {"t": 1.1824, "pose": "ThumbPress", "weight": 0, "ease": "smooth"},
         {"t": 1.2604, "pose": "ClipHold", "weight": 0, "ease": "smooth"},
+        {"t": 1.2604, "pose": "ThumbClear", "weight": 0, "ease": "smooth"},
         {"t": 1.3394, "pose": "Grip", "weight": 0, "ease": "smooth"},
-        {"t": 1.3394, "pose": "ThumbPress", "weight": 0, "ease": "smooth"},
-        {"t": 1.4463, "pose": "ThumbPress", "weight": 1, "ease": "smooth"},
-        {"t": 1.5137, "pose": "ThumbPress", "weight": 1, "ease": "smooth"},
+        {"t": 1.3927, "pose": "ThumbClear", "weight": 1, "ease": "smooth"},
+        {"t": 1.5137, "pose": "ThumbClear", "weight": 1, "ease": "smooth"},
         {"t": 1.5817, "pose": "Grip", "weight": 1, "ease": "smooth"},
-        {"t": 1.5817, "pose": "ThumbPress", "weight": 0, "ease": "smooth"}
+        {"t": 1.5817, "pose": "ThumbClear", "weight": 0, "ease": "smooth"}
       ],
       "events": [
         {"t": 0.2569, "name": "Sound:MagPouch"},
@@ -1585,12 +1585,12 @@
         {"t": 0.9821, "pose": "ClipHold", "weight": 1, "ease": "smooth"},
         {"t": 1.0018, "pose": "ThumbPress", "weight": 0, "ease": "smooth"},
         {"t": 1.0611, "pose": "ClipHold", "weight": 0, "ease": "smooth"},
+        {"t": 1.0611, "pose": "ThumbClear", "weight": 0, "ease": "smooth"},
         {"t": 1.1206, "pose": "Grip", "weight": 0, "ease": "smooth"},
-        {"t": 1.1206, "pose": "ThumbPress", "weight": 0, "ease": "smooth"},
-        {"t": 1.2002, "pose": "ThumbPress", "weight": 1, "ease": "smooth"},
-        {"t": 1.2501, "pose": "ThumbPress", "weight": 1, "ease": "smooth"},
+        {"t": 1.1604, "pose": "ThumbClear", "weight": 1, "ease": "smooth"},
+        {"t": 1.2501, "pose": "ThumbClear", "weight": 1, "ease": "smooth"},
         {"t": 1.3001, "pose": "Grip", "weight": 1, "ease": "smooth"},
-        {"t": 1.3001, "pose": "ThumbPress", "weight": 0, "ease": "smooth"}
+        {"t": 1.3001, "pose": "ThumbClear", "weight": 0, "ease": "smooth"}
       ],
       "events": [
         {"t": 0.2337, "name": "Sound:MagPouch"},
@@ -1751,12 +1751,12 @@
         {"t": 1.0461, "pose": "ClipHold", "weight": 1, "ease": "smooth"},
         {"t": 1.0666, "pose": "ThumbPress", "weight": 0, "ease": "smooth"},
         {"t": 1.1283, "pose": "ClipHold", "weight": 0, "ease": "smooth"},
+        {"t": 1.1283, "pose": "ThumbClear", "weight": 0, "ease": "smooth"},
         {"t": 1.1901, "pose": "Grip", "weight": 0, "ease": "smooth"},
-        {"t": 1.1901, "pose": "ThumbPress", "weight": 0, "ease": "smooth"},
-        {"t": 1.2725, "pose": "ThumbPress", "weight": 1, "ease": "smooth"},
-        {"t": 1.3241, "pose": "ThumbPress", "weight": 1, "ease": "smooth"},
+        {"t": 1.2313, "pose": "ThumbClear", "weight": 1, "ease": "smooth"},
+        {"t": 1.3241, "pose": "ThumbClear", "weight": 1, "ease": "smooth"},
         {"t": 1.3757, "pose": "Grip", "weight": 1, "ease": "smooth"},
-        {"t": 1.3757, "pose": "ThumbPress", "weight": 0, "ease": "smooth"}
+        {"t": 1.3757, "pose": "ThumbClear", "weight": 0, "ease": "smooth"}
       ],
       "events": [
         {"t": 0.2522, "name": "Sound:MagPouch"},
@@ -1907,12 +1907,12 @@
         {"t": 1.0061, "pose": "ClipHold", "weight": 1, "ease": "smooth"},
         {"t": 1.0237, "pose": "ThumbPress", "weight": 0, "ease": "smooth"},
         {"t": 1.0761, "pose": "ClipHold", "weight": 0, "ease": "smooth"},
+        {"t": 1.0761, "pose": "ThumbClear", "weight": 0, "ease": "smooth"},
         {"t": 1.1279, "pose": "Grip", "weight": 0, "ease": "smooth"},
-        {"t": 1.1279, "pose": "ThumbPress", "weight": 0, "ease": "smooth"},
-        {"t": 1.1962, "pose": "ThumbPress", "weight": 1, "ease": "smooth"},
-        {"t": 1.2384, "pose": "ThumbPress", "weight": 1, "ease": "smooth"},
+        {"t": 1.1622, "pose": "ThumbClear", "weight": 1, "ease": "smooth"},
+        {"t": 1.2384, "pose": "ThumbClear", "weight": 1, "ease": "smooth"},
         {"t": 1.2804, "pose": "Grip", "weight": 1, "ease": "smooth"},
-        {"t": 1.2804, "pose": "ThumbPress", "weight": 0, "ease": "smooth"}
+        {"t": 1.2804, "pose": "ThumbClear", "weight": 0, "ease": "smooth"}
       ],
       "events": [
         {"t": 0.2581, "name": "Sound:MagPouch"},

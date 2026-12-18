@@ -59,6 +59,9 @@ void UHoldoverBodyRig::InitDefaultPoses()
 	// Flat, open hand: the mannequin's reference fingers are bent, so this straightens them a little.
 	HandPoses.Add(TEXT("Open"), Pose({ C(0, 0, 0), C(-10, -20, -10), C(-10, -20, -10), C(-10, -20, -10), C(-10, -20, -10) }, 0x1F));
 	HandPoses.Add(TEXT("ThumbPress"), Pose({ C(0, 0, 0), C(0, 0, 0), C(0, 0, 0), C(0, 0, 0), C(0, 0, 0) }, 0x01));
+	// Thumb folded back away from the palm (as in OverhandRake), for a hand coming onto a rifle grip from the right
+	// side: lifted only (ThumbPress) it pointed across the palm and went through the stock.
+	HandPoses.Add(TEXT("ThumbClear"), Pose({ C(-60, 0, 0), C(0, 0, 0), C(0, 0, 0), C(0, 0, 0), C(0, 0, 0) }, 0x01));
 }
 
 void UHoldoverBodyRig::Setup(USkeletalMeshComponent* InDriver, UPoseableMeshComponent* InVisible, UPoseableMeshComponent* InShadow,

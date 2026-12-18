@@ -94,6 +94,7 @@ FINGER_POSES = {
     "PalmMagIndex": {"thumb": [30, 20, 10], "index": [0, 0, 0],    "middle": [60, 70, 35], "ring": [65, 75, 35], "pinky": [70, 75, 30]},
     "ClipHold":     {"thumb": [30, 30, 15], "index": [0, 5, 0],    "middle": [35, 40, 20], "ring": [40, 45, 20], "pinky": [45, 50, 20]},
     "ThumbPress":   {"thumb": [-10, 0, 0]},
+    "ThumbClear":   {"thumb": [-60, 0, 0]},   # folded back away from the palm
     "Relaxed":      {"thumb": [5, 5, 5],    "index": [10, 15, 10], "middle": [15, 20, 10], "ring": [20, 20, 10], "pinky": [20, 25, 10]},
     # flat, open hand (the mannequin's reference fingers are bent; this straightens them)
     "Open":         {"thumb": [0, 0, 0],    "index": [-10, -20, -10], "middle": [-10, -20, -10], "ring": [-10, -20, -10], "pinky": [-10, -20, -10]},
@@ -1201,10 +1202,10 @@ def load_action(g, clip):
     a.fingers("R", "Grip", [K(0, 1), K(0.12, 0), K(t_back, 0), K(end, 1)])
     # held through the push (with only the thumb pressing) so the index stays straight along the side of the gun
     a.fingers("R", "ClipHold", [K(0.2, 0), K(0.35 if clip else 0.25, 1), K(t_push + 0.1, 1), K(t_push + 0.18, 0)])
-    # the thumb stays lifted on the way back and wraps only once the hand is on the grip (closing on the way it went
-    # through the stock, round 10)
-    a.fingers("R", "ThumbPress", [K(t_top - 0.05, 0), K(t_top, 1), K(t_push + 0.05, 1), K(t_push + 0.12, 0),
-                                  K(t_back, 0), K(t_back + 0.08, 1), K(end - 0.05, 1), K(end, 0)])
+    a.fingers("R", "ThumbPress", [K(t_top - 0.05, 0), K(t_top, 1), K(t_push + 0.05, 1), K(t_push + 0.12, 0)])
+    # the thumb folds back out of the way on the way back and wraps only once the hand is on the grip (closing on the
+    # way it went through the stock, round 10; only lifted, it still pointed across the palm into it, round 11)
+    a.fingers("R", "ThumbClear", [K(t_back - 0.06, 0), K(t_back + 0.04, 1), K(end - 0.05, 1), K(end, 0)])
     a.ev(0.35 if clip else 0.25, "Sound:MagPouch")
     if clip:
         # the empty clip is let go as the hand comes up off the action (PropAway hides it in the hand)
@@ -1387,8 +1388,8 @@ def lever_actions(g):
                  hold(end, "easeOut")])
     a.fingers("R", "Grip", [K(0, 1), K(0.12, 0), K(t_back, 0), K(end, 1)])
     a.fingers("R", "ClipHold", [K(0.15, 0), K(0.25, 1), K(t_push + 0.1, 1), K(t_push + 0.18, 0)])
-    a.fingers("R", "ThumbPress", [K(t_at - 0.05, 0), K(t_at, 1), K(t_push + 0.05, 1), K(t_push + 0.12, 0),
-                                  K(t_back, 0), K(t_back + 0.08, 1), K(end - 0.05, 1), K(end, 0)])
+    a.fingers("R", "ThumbPress", [K(t_at - 0.05, 0), K(t_at, 1), K(t_push + 0.05, 1), K(t_push + 0.12, 0)])
+    a.fingers("R", "ThumbClear", [K(t_back - 0.06, 0), K(t_back + 0.04, 1), K(end - 0.05, 1), K(end, 0)])
     a.bone(g["gate"], "rotZ", [K(t_at + 0.04, 0, "easeIn"), K(t_at + 0.10, g["gate_push"]), K(t_push + 0.02, g["gate_push"]), K(t_push + 0.06, 0)])
     a.ev(0.25, "Sound:MagPouch").ev(t_at + 0.08, "Sound:MagBump").ev(t_push, "RoundIn").ev(t_push, "Sound:MagIn")
     A["RoundLoad"] = a.out()
