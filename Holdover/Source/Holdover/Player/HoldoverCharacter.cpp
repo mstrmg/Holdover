@@ -538,6 +538,13 @@ void AHoldoverCharacter::OnAnimEvent(FName EventName)
 		{
 			bHandPropPicked = true; // the hand has the clip or round from the pouch
 		}
+		// The timeline always has the slide or bolt run home after a pull, but on an empty magazine the gun may have
+		// locked it back instead (SKS charged empty, a pistol racked on an empty mag): then it made the lock sound and
+		// must not also slam forward.
+		if ((Name == TEXT("Sound:SlideForward") || Name == TEXT("Sound:BoltForward")) && Gun->IsSlideLocked())
+		{
+			return;
+		}
 		Gun->PlayHandlingSound(FName(*Name.RightChop(6)));
 		return;
 	}
