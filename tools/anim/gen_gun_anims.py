@@ -264,7 +264,7 @@ GUNS["Rifle_Lever"] = dict(
     magwell=[-36.0, -14.6, -16.4],
     grip_socket="GripHand", grip_rake=35.0, support_socket="SupportHand", support_radius=20.0,
     recoil=dict(rotY=-3.5, tX=-20.0, rotZ=0.5, settle=0.28),
-    ammo_pouch=[140, -200, 70],   # 3 cm further out than the bolt guns: the forearm sank into the chest
+    ammo_pouch=[150, -220, 70],   # further out than the bolt guns: the forearm sank into the side of the chest
     load_gun=dict(tX=-40.0, tZ=-60.0, rotX=-35.0),     # rolled so the loading gate on the right faces up toward the eyes
 )
 
@@ -1201,7 +1201,10 @@ def load_action(g, clip):
     a.fingers("R", "Grip", [K(0, 1), K(0.12, 0), K(t_back, 0), K(end, 1)])
     # held through the push (with only the thumb pressing) so the index stays straight along the side of the gun
     a.fingers("R", "ClipHold", [K(0.2, 0), K(0.35 if clip else 0.25, 1), K(t_push + 0.1, 1), K(t_push + 0.18, 0)])
-    a.fingers("R", "ThumbPress", [K(t_top - 0.05, 0), K(t_top, 1), K(t_push + 0.05, 1), K(t_push + 0.12, 0)])
+    # the thumb stays lifted on the way back and wraps only once the hand is on the grip (closing on the way it went
+    # through the stock, round 10)
+    a.fingers("R", "ThumbPress", [K(t_top - 0.05, 0), K(t_top, 1), K(t_push + 0.05, 1), K(t_push + 0.12, 0),
+                                  K(t_back, 0), K(t_back + 0.08, 1), K(end - 0.05, 1), K(end, 0)])
     a.ev(0.35 if clip else 0.25, "Sound:MagPouch")
     if clip:
         # the empty clip is let go as the hand comes up off the action (PropAway hides it in the hand)
@@ -1368,6 +1371,7 @@ def lever_actions(g):
     # the gate and the thumb pushes it forward into the tube (the gate swings in and snaps back)
     a = Action(1.4)     # round 9: 0.15 s more for the way up (it was the fastest of the loads)
     mw = g["magwell"]; t_at = 0.75; t_push = 0.93; end = 1.35
+    t_back = t_push + 0.12 + (end - t_push - 0.12) * 0.4
     for ch, v in g["load_gun"].items():
         a.gun(ch, [K(0, 0), K(0.3, v), K(t_push + 0.2, v), K(end, 0)], pivot=piv)
     side_f, side_p = [0.95, 0.0, -0.3], [0.0, 1.0, 0.0]          # fingers forward along the receiver, palm toward it
@@ -1375,13 +1379,16 @@ def lever_actions(g):
     # -38 the curled fingertips reached 6.6 cm left of centre, through the receiver
     # up from the pouch round under the right side of the rifle (straight up, the forearm cut 4 cm into it)
     a.hand("R", [hold(0), hand(0.25, "body", g["ammo_pouch"], [0, 0, -1], [-1, 0, 0], interp="accel"),
-                 hand((0.25 + t_at - 0.12) / 2, "gun", add(mw, [-90, -130, -140]), side_f, side_p, interp="decel"),
+                 hand((0.25 + t_at - 0.12) / 2, "gun", add(mw, [-90, -160, -170]), side_f, side_p, interp="decel"),
                  hand(t_at - 0.12, "gun", add(mw, [-95, -100, 20]), side_f, side_p), hand(t_at, "gun", add(mw, [-90, -68, 0]), side_f, side_p),
                  hand(t_push, "gun", add(mw, [-60, -66, 0]), side_f, side_p, interp="easeIn"),
-                 hand(t_push + 0.12, "gun", add(mw, [-90, -90, 10]), side_f, side_p), hold(end, "easeOut")])
-    a.fingers("R", "Grip", [K(0, 1), K(0.12, 0), K(t_push + 0.15, 0), K(end, 1)])
+                 hand(t_push + 0.12, "gun", add(mw, [-90, -90, 10]), side_f, side_p, interp="accel"),
+                 hand(t_back, "gun", add(mw, [-110, -130, -40]), side_f, side_p, interp="decel"),   # out round the right side
+                 hold(end, "easeOut")])
+    a.fingers("R", "Grip", [K(0, 1), K(0.12, 0), K(t_back, 0), K(end, 1)])
     a.fingers("R", "ClipHold", [K(0.15, 0), K(0.25, 1), K(t_push + 0.1, 1), K(t_push + 0.18, 0)])
-    a.fingers("R", "ThumbPress", [K(t_at - 0.05, 0), K(t_at, 1), K(t_push + 0.05, 1), K(t_push + 0.12, 0)])
+    a.fingers("R", "ThumbPress", [K(t_at - 0.05, 0), K(t_at, 1), K(t_push + 0.05, 1), K(t_push + 0.12, 0),
+                                  K(t_back, 0), K(t_back + 0.08, 1), K(end - 0.05, 1), K(end, 0)])
     a.bone(g["gate"], "rotZ", [K(t_at + 0.04, 0, "easeIn"), K(t_at + 0.10, g["gate_push"]), K(t_push + 0.02, g["gate_push"]), K(t_push + 0.06, 0)])
     a.ev(0.25, "Sound:MagPouch").ev(t_at + 0.08, "Sound:MagBump").ev(t_push, "RoundIn").ev(t_push, "Sound:MagIn")
     A["RoundLoad"] = a.out()
