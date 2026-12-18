@@ -264,7 +264,7 @@ GUNS["Rifle_Lever"] = dict(
     magwell=[-36.0, -14.6, -16.4],
     grip_socket="GripHand", grip_rake=35.0, support_socket="SupportHand", support_radius=20.0,
     recoil=dict(rotY=-3.5, tX=-20.0, rotZ=0.5, settle=0.28),
-    ammo_pouch=[120, -170, 70],
+    ammo_pouch=[140, -200, 70],   # 3 cm further out than the bolt guns: the forearm sank into the chest
     load_gun=dict(tX=-40.0, tZ=-60.0, rotX=-35.0),     # rolled so the loading gate on the right faces up toward the eyes
 )
 
@@ -1171,8 +1171,9 @@ def rifle_actions(g):
 # ammo pouch to above the magazine well, thumb pushes the rounds down
 def load_action(g, clip):
     piv = g["grip_socket"]
-    a = Action(1.7 if clip else 1.2)
-    t_top = 0.75 if clip else 0.55
+    # round 9: the way up took 0.15 s for a round (9 m/s peak, whippy); 0.15 s more for both
+    a = Action(1.85 if clip else 1.4)
+    t_top = 0.9 if clip else 0.72
     t_push = t_top + (0.25 if clip else 0.12)
     mw = g["magwell"]
     end = a.d["duration"] - 0.05
@@ -1184,6 +1185,7 @@ def load_action(g, clip):
     above = add(mw, [-25, -42, 75 if clip else 50])
     pressed = add(mw, [-25, -42, 30 if clip else 25])
     t_pouch = 0.35 if clip else 0.25
+    t_back = t_push + 0.12 + (end - t_push - 0.12) * 0.4
     # on the way up from the pouch the hand goes round under the right side of the rifle (14 cm below the action, 11 cm
     # right of centre): straight from the pouch it passed up through the stock and magazine (round 7, ~0.05 s)
     # (round 8: with smoothstep on both halves the hand stopped dead at that point; it now speeds up out of the pouch
@@ -1191,9 +1193,12 @@ def load_action(g, clip):
     a.hand("R", [hold(0), hand(t_pouch, "body", g["ammo_pouch"], [0, 0, -1], [-1, 0, 0], interp="accel"),
                  hand((t_pouch + t_top - 0.12) / 2, "gun", add(mw, [-40, -110, -140]), over_f, over_p, interp="decel"),
                  hand(t_top - 0.12, "gun", add(above, [0, -40, 40]), over_f, over_p), hand(t_top, "gun", above, over_f, over_p),
-                 hand(t_push, "gun", pressed, over_f, over_p, interp="easeIn"), hand(t_push + 0.12, "gun", add(above, [0, -30, 20]), over_f, over_p),
+                 hand(t_push, "gun", pressed, over_f, over_p, interp="easeIn"),
+                 hand(t_push + 0.12, "gun", add(above, [0, -30, 20]), over_f, over_p, interp="accel"),
+                 # back to the grip out round the right side (straight down over the top the fingers went through the stock)
+                 hand(t_back, "gun", add(mw, [-110, -110, -30]), over_f, over_p, interp="decel"),
                  hold(end, "easeOut")])
-    a.fingers("R", "Grip", [K(0, 1), K(0.12, 0), K(t_push + 0.15, 0), K(end, 1)])
+    a.fingers("R", "Grip", [K(0, 1), K(0.12, 0), K(t_back, 0), K(end, 1)])
     # held through the push (with only the thumb pressing) so the index stays straight along the side of the gun
     a.fingers("R", "ClipHold", [K(0.2, 0), K(0.35 if clip else 0.25, 1), K(t_push + 0.1, 1), K(t_push + 0.18, 0)])
     a.fingers("R", "ThumbPress", [K(t_top - 0.05, 0), K(t_top, 1), K(t_push + 0.05, 1), K(t_push + 0.12, 0)])
@@ -1361,14 +1366,16 @@ def lever_actions(g):
 
     # RoundLoad: the rifle rolls so the gate faces up; the right hand brings a round from the pouch, sets its nose in
     # the gate and the thumb pushes it forward into the tube (the gate swings in and snaps back)
-    a = Action(1.25)
-    mw = g["magwell"]; t_at = 0.60; t_push = 0.78; end = 1.2
+    a = Action(1.4)     # round 9: 0.15 s more for the way up (it was the fastest of the loads)
+    mw = g["magwell"]; t_at = 0.75; t_push = 0.93; end = 1.35
     for ch, v in g["load_gun"].items():
         a.gun(ch, [K(0, 0), K(0.3, v), K(t_push + 0.2, v), K(end, 0)], pivot=piv)
     side_f, side_p = [0.95, 0.0, -0.3], [0.0, 1.0, 0.0]          # fingers forward along the receiver, palm toward it
     # the palm 3 cm further right than the round (the game's HandPropShift puts the round 3 cm left of the hand): at
     # -38 the curled fingertips reached 6.6 cm left of centre, through the receiver
-    a.hand("R", [hold(0), hand(0.25, "body", g["ammo_pouch"], [0, 0, -1], [-1, 0, 0], interp="easeOut"),
+    # up from the pouch round under the right side of the rifle (straight up, the forearm cut 4 cm into it)
+    a.hand("R", [hold(0), hand(0.25, "body", g["ammo_pouch"], [0, 0, -1], [-1, 0, 0], interp="accel"),
+                 hand((0.25 + t_at - 0.12) / 2, "gun", add(mw, [-90, -130, -140]), side_f, side_p, interp="decel"),
                  hand(t_at - 0.12, "gun", add(mw, [-95, -100, 20]), side_f, side_p), hand(t_at, "gun", add(mw, [-90, -68, 0]), side_f, side_p),
                  hand(t_push, "gun", add(mw, [-60, -66, 0]), side_f, side_p, interp="easeIn"),
                  hand(t_push + 0.12, "gun", add(mw, [-90, -90, 10]), side_f, side_p), hold(end, "easeOut")])
