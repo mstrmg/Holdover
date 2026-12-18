@@ -29,7 +29,7 @@ Every gun action (firing, racking, reloads, checks, safety, malfunction clears, 
 
 ### Keys
 
-Every animated value is a list of keys `{"t": seconds, "v": value, "ease": "linear" | "smooth" | "step"}`. `ease` says how the value travels **from this key to the next** (`smooth` = smoothstep, slow start and stop; `linear` = constant speed, used for spring-driven parts; `step` = jump at the next key). Before the first key a track holds the first value; after the last key it holds the last value.
+Every animated value is a list of keys `{"t": seconds, "v": value, "ease": "linear" | "smooth" | "step" | "in" | "out"}`. `ease` says how the value travels **from this key to the next** (`smooth` = smoothstep, slow start and stop; `linear` = constant speed, used for spring-driven parts; `step` = jump at the next key; `in` = slow start, full speed on arrival; `out` = full speed away, slow stop. An `in` key followed by an `out` key makes a hand sweep through the middle key without stopping). Before the first key a track holds the first value; after the last key it holds the last value.
 
 `"v": null` on a track's **first** key means "whatever this bone was at when the action started" (a hammer that may be down or already cocked when the slide is racked). It never appears elsewhere.
 

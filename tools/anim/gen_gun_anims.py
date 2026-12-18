@@ -227,7 +227,7 @@ GUNS["Rifle_Mosin"] = dict(
     floor_latch=[-100.0, 0.0, -84.0], magwell=[-47.0, 0.0, 12.0],
     grip_socket="GripHand", grip_rake=35.0, support_socket="SupportHand", support_radius=22.0,
     recoil=dict(rotY=-3.0, tX=-22.0, rotZ=0.5, settle=0.3),
-    ammo_pouch=[170, 100, 90],
+    ammo_pouch=[120, -170, 70],
     cycle_gun=dict(tX=60.0, tZ=-45.0, rotX=-12.0),      # rifle eased forward and down off the cheek while the bolt works
     load_gun=dict(tX=-40.0, tZ=-60.0, rotX=-15.0),      # top of the action turned toward the eyes to load it
 )
@@ -247,7 +247,7 @@ GUNS["Rifle_SKS"] = dict(
     floor_latch=[-60.0, 0.0, -88.0], magwell=[-30.0, 0.0, 6.0],
     grip_socket="GripHand", grip_rake=34.0, support_socket="SupportHand", support_radius=22.0,
     recoil=dict(rotY=-3.5, tX=-18.0, rotZ=0.5, settle=0.24),
-    mag_pouch=[170, 100, 90], ammo_pouch=[170, 100, 90],
+    mag_pouch=[170, 100, 90], ammo_pouch=[120, -170, 70],
     load_gun=dict(tX=-40.0, tZ=-60.0, rotX=-15.0),
 )
 
@@ -264,7 +264,7 @@ GUNS["Rifle_Lever"] = dict(
     magwell=[-36.0, -14.6, -16.4],
     grip_socket="GripHand", grip_rake=35.0, support_socket="SupportHand", support_radius=20.0,
     recoil=dict(rotY=-3.5, tX=-20.0, rotZ=0.5, settle=0.28),
-    ammo_pouch=[170, 100, 90],
+    ammo_pouch=[120, -170, 70],
     load_gun=dict(tX=-40.0, tZ=-60.0, rotX=-35.0),     # rolled so the loading gate on the right faces up toward the eyes
 )
 
@@ -1186,8 +1186,10 @@ def load_action(g, clip):
     t_pouch = 0.35 if clip else 0.25
     # on the way up from the pouch the hand goes round under the right side of the rifle (14 cm below the action, 11 cm
     # right of centre): straight from the pouch it passed up through the stock and magazine (round 7, ~0.05 s)
-    a.hand("R", [hold(0), hand(t_pouch, "body", g["ammo_pouch"], [0, 0, -1], [-1, 0, 0], interp="easeOut"),
-                 hand((t_pouch + t_top - 0.12) / 2, "gun", add(mw, [-40, -110, -140]), over_f, over_p),
+    # (round 8: with smoothstep on both halves the hand stopped dead at that point; it now speeds up out of the pouch
+    # and slows only on the way in)
+    a.hand("R", [hold(0), hand(t_pouch, "body", g["ammo_pouch"], [0, 0, -1], [-1, 0, 0], interp="accel"),
+                 hand((t_pouch + t_top - 0.12) / 2, "gun", add(mw, [-40, -110, -140]), over_f, over_p, interp="decel"),
                  hand(t_top - 0.12, "gun", add(above, [0, -40, 40]), over_f, over_p), hand(t_top, "gun", above, over_f, over_p),
                  hand(t_push, "gun", pressed, over_f, over_p, interp="easeIn"), hand(t_push + 0.12, "gun", add(above, [0, -30, 20]), over_f, over_p),
                  hold(end, "easeOut")])
@@ -1477,13 +1479,16 @@ SOCKETS = {   # socket bones used as hand anchors (gun space, mm), from docs/wea
 }
 BODY_Z = 980.0     # body space origin is the pawn root at the feet; the belt numbers above are from the pelvis
 SAMPLE = 1.0 / 60  # where channels with different curves are combined, sample at 60 per second
-EASE = {None: "smooth", "ease": "smooth", "easeIn": "smooth", "easeOut": "smooth", "lin": "linear", "step": "step"}
+# "easeIn"/"easeOut" were written before the game had one-sided eases and stay smoothstep; "accel" (slow start, full
+# speed at the next key) and "decel" (full speed away, slow stop) let a hand pass through a key without stopping
+EASE = {None: "smooth", "ease": "smooth", "easeIn": "smooth", "easeOut": "smooth", "lin": "linear", "step": "step",
+        "accel": "in", "decel": "out"}
 
 def shape(interp, u):
     if interp == "lin": return u
     if interp == "step": return 0.0
-    if interp == "easeIn": return u * u
-    if interp == "easeOut": return 1 - (1 - u) * (1 - u)
+    if interp in ("easeIn", "accel"): return u * u
+    if interp in ("easeOut", "decel"): return 1 - (1 - u) * (1 - u)
     return u * u * (3 - 2 * u)
 
 def resolve_cur(keys):
@@ -1539,7 +1544,7 @@ def combine(chans, names, to_value):
             ip, a0, a1, changes = ch_interp_at(ks, t)
             if changes: moving.append((ip, a0, a1))
         ips = {EASE[m[0]] for m in moving}
-        exact = all(m[0] in (None, "ease", "lin", "step") for m in moving) and len(ips) <= 1 and \
+        exact = all(m[0] in (None, "ease", "lin", "step", "accel", "decel") for m in moving) and len(ips) <= 1 and \
             all(m[0] == "lin" or (abs(m[1] - t) < 1e-9 and abs(m[2] - tn) < 1e-9) for m in moving)
         if exact:
             out.append({"t": round(t, 4), "v": val(t), "ease": ips.pop() if ips else "linear"})
@@ -1693,7 +1698,7 @@ def check_export(gun, data):
             if ts != sorted(ts): errs.append("%s %s %s: keys out of order" % (gun, name, where))
             if ts and (ts[0] < -1e-9 or ts[-1] > d + 1e-6): errs.append("%s %s %s: key outside 0..%s" % (gun, name, where, d))
             for k in keys:
-                if k.get("ease", "smooth") not in ("linear", "smooth", "step"): errs.append("%s %s %s: bad ease" % (gun, name, where))
+                if k.get("ease", "smooth") not in ("linear", "smooth", "step", "in", "out"): errs.append("%s %s %s: bad ease" % (gun, name, where))
         for b, tr in a.get("bones", {}).items():
             for c, keys in tr.items(): ok(b + "." + c, keys)
         for c in ("loc", "rot"):

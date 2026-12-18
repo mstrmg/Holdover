@@ -28,6 +28,8 @@ WRIST_BACK, WRIST_DOWN = 45.0, 12.0
 def ease(name, u):
     if name == "linear": return u
     if name == "step": return 0.0
+    if name == "in": return u * u
+    if name == "out": return 1 - (1 - u) * (1 - u)
     return u * u * (3 - 2 * u)
 
 def quat(v):

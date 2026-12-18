@@ -78,6 +78,8 @@ namespace HoldoverAnim
 		const FString E = Str(O, TEXT("ease"));
 		if (E == TEXT("smooth")) return EEase::Smooth;
 		if (E == TEXT("step")) return EEase::Step;
+		if (E == TEXT("in")) return EEase::In;
+		if (E == TEXT("out")) return EEase::Out;
 		return EEase::Linear;
 	}
 
@@ -473,6 +475,8 @@ namespace HoldoverAnim
 		{
 		case EEase::Smooth: return Alpha * Alpha * (3.f - 2.f * Alpha);
 		case EEase::Step: return 0.f;
+		case EEase::In: return Alpha * Alpha;
+		case EEase::Out: return 1.f - (1.f - Alpha) * (1.f - Alpha);
 		default: return Alpha;
 		}
 	}
