@@ -567,6 +567,7 @@ void UHoldoverGunData::ApplyPresetG17(UHoldoverGunData* D)
 void UHoldoverGunData::ApplyPresetMosin(UHoldoverGunData* D)
 {
 	ApplyPresetAK(D);
+	D->HandPropShift = FVector(0.f, -2.f, 0.f); // the loading hand is kept 2 cm right of the clip (gen_gun_anims load_action)
 	D->bRightHandFollowsTimeline = true; // bolt or lever, clips and rounds are worked by the right hand
 	D->ReadyGripRaise = 4.4f; // grip 4.0 cm below the bore, the AK's 8.4: the same bore height at low ready as the AK
 
@@ -655,6 +656,7 @@ void UHoldoverGunData::ApplyPresetMosin(UHoldoverGunData* D)
 void UHoldoverGunData::ApplyPresetSKS(UHoldoverGunData* D)
 {
 	ApplyPresetAK(D);
+	D->HandPropShift = FVector(0.f, -2.f, 0.f); // the loading hand is kept 2 cm right of the clip (gen_gun_anims load_action)
 	D->bRightHandFollowsTimeline = true; // bolt or lever, clips and rounds are worked by the right hand
 	D->ReadyGripRaise = 3.4f; // grip 5.0 cm below the bore, the AK's 8.4: the same bore height at low ready as the AK
 
@@ -755,7 +757,7 @@ void UHoldoverGunData::ApplyPresetLever(UHoldoverGunData* D)
 	// The hand in the loop goes 0.6 of the way round with the lever (the palm stays near the stock's wrist), the
 	// same at every moment, so it doesn't let go of the lever while it is held open.
 	D->GripHandRidesActionHandle = 0.6f;
-	D->HandPropRaise = 1.8f;
+	D->HandPropShift = FVector(0.f, -3.f, 1.8f); // round raised to its gate; the loading hand is kept 3 cm right of it (gen_gun_anims RoundLoad)
 	// The locking bolt drops 13 mm (at 12 it still touches the bolt) in the first part of the lever's swing, and the
 	// bolt only starts back once it is clear.
 	D->LockingMotion = MakeMove(TEXT("LockingBolt"), FVector(0.f, 0.f, -1.3f));

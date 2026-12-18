@@ -240,10 +240,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action", meta = (ClampMin = "0", ClampMax = "1"))
 	float GripHandRidesActionHandle = 0.f;
 
-	/** Raises a round or clip carried in the right hand (cm, gun up): the lever-action's round went in 1.8 cm below
-	 *  its loading gate with the shared placement. */
+	/** Moves a round or clip carried in the right hand from its shared place (cm, gun axes: forward, right, up): the
+	 *  lever-action's round went in 1.8 cm below its gate; the Mosin and SKS hold the clip 2 cm left of a hand kept
+	 *  further right, so the fingertips stay on the near side of the rifle. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Action")
-	float HandPropRaise = 0.f;
+	FVector HandPropShift = FVector::ZeroVector;
 
 	/** Part of the action's travel (0..1) before the slide or bolt starts to move: on a lever-action the first part of
 	 *  the lever's swing only drops the locking bolt, and the bolt follows once it is clear. 0 for everything else. */

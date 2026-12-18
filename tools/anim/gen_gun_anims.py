@@ -1179,8 +1179,10 @@ def load_action(g, clip):
     for ch, v in g["load_gun"].items():
         a.gun(ch, [K(0, 0), K(0.3, v), K(t_push + 0.2, v), K(end, 0)], pivot=piv)
     over_f, over_p = [0.55, -0.3, -0.78], [0.0, 0.25, -0.97]        # fingers forward and down, palm down over the action
-    above = add(mw, [-25, -22, 75 if clip else 50])
-    pressed = add(mw, [-25, -22, 30 if clip else 25])
+    # the hand 4.2 cm right of the clip (the game's HandPropShift puts the clip 2 cm left of the hand to match): at 2.2
+    # the fingertips reached round the far side of these 4-5 cm wide rifles and showed through the stock and magazine
+    above = add(mw, [-25, -42, 75 if clip else 50])
+    pressed = add(mw, [-25, -42, 30 if clip else 25])
     a.hand("R", [hold(0), hand(0.35 if clip else 0.25, "body", g["ammo_pouch"], [0, 0, -1], [-1, 0, 0], interp="easeOut"),
                  hand(t_top - 0.12, "gun", add(above, [0, -40, 40]), over_f, over_p), hand(t_top, "gun", above, over_f, over_p),
                  hand(t_push, "gun", pressed, over_f, over_p, interp="easeIn"), hand(t_push + 0.12, "gun", add(above, [0, -30, 20]), over_f, over_p),
@@ -1358,10 +1360,12 @@ def lever_actions(g):
     for ch, v in g["load_gun"].items():
         a.gun(ch, [K(0, 0), K(0.3, v), K(t_push + 0.2, v), K(end, 0)], pivot=piv)
     side_f, side_p = [0.95, 0.0, -0.3], [0.0, 1.0, 0.0]          # fingers forward along the receiver, palm toward it
+    # the palm 3 cm further right than the round (the game's HandPropShift puts the round 3 cm left of the hand): at
+    # -38 the curled fingertips reached 6.6 cm left of centre, through the receiver
     a.hand("R", [hold(0), hand(0.25, "body", g["ammo_pouch"], [0, 0, -1], [-1, 0, 0], interp="easeOut"),
-                 hand(t_at - 0.12, "gun", add(mw, [-95, -70, 20]), side_f, side_p), hand(t_at, "gun", add(mw, [-90, -38, 0]), side_f, side_p),
-                 hand(t_push, "gun", add(mw, [-60, -36, 0]), side_f, side_p, interp="easeIn"),
-                 hand(t_push + 0.12, "gun", add(mw, [-90, -60, 10]), side_f, side_p), hold(end, "easeOut")])
+                 hand(t_at - 0.12, "gun", add(mw, [-95, -100, 20]), side_f, side_p), hand(t_at, "gun", add(mw, [-90, -68, 0]), side_f, side_p),
+                 hand(t_push, "gun", add(mw, [-60, -66, 0]), side_f, side_p, interp="easeIn"),
+                 hand(t_push + 0.12, "gun", add(mw, [-90, -90, 10]), side_f, side_p), hold(end, "easeOut")])
     a.fingers("R", "Grip", [K(0, 1), K(0.12, 0), K(t_push + 0.15, 0), K(end, 1)])
     a.fingers("R", "ClipHold", [K(0.15, 0), K(0.25, 1), K(t_push + 0.1, 1), K(t_push + 0.18, 0)])
     a.fingers("R", "ThumbPress", [K(t_at - 0.05, 0), K(t_at, 1), K(t_push + 0.05, 1), K(t_push + 0.12, 0)])

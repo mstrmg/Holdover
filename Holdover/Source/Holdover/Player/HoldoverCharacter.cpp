@@ -727,7 +727,7 @@ void AHoldoverCharacter::UpdateHandProp()
 	const FQuat GunRot = Gun->GetMeshWorldTransform().GetRotation();
 	const FVector Grip = Palm.GetLocation() + Palm.GetRotation().GetAxisX() * HandPropForward + Palm.GetRotation().GetAxisZ() * HandPropOut;
 	const FVector Centre = M->GetBounds().Origin;
-	HandProp->SetWorldLocationAndRotation(Grip + GunRot.RotateVector(HandPropGunOffset + FVector(0.f, 0.f, D->HandPropRaise) - Centre), GunRot);
+	HandProp->SetWorldLocationAndRotation(Grip + GunRot.RotateVector(HandPropGunOffset + D->HandPropShift - Centre), GunRot);
 	HandProp->SetVisibility(true);
 }
 
